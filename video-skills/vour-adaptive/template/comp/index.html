@@ -34,6 +34,19 @@ html, body { height: 100%; overflow: hidden; background: #000; }
 .hw { display: inline-block; margin: 0 0.12em; }
 .hl-shadow .hl-lead, .hl-shadow .hl-key { text-shadow: 0 2px 6px rgba(0,0,0,0.45), 0 8px 30px rgba(0,0,0,0.5); }
 
+/* split headline (graphite): each line centred on its own y */
+.hl-split { top: 0; bottom: 0; transform: none; }
+.hl-split > .hl-lead, .hl-split > .hl-key { position: absolute; left: 0; right: 0; transform: translateY(-50%); }
+
+/* graphite register: pale grey graph-paper card (Graphite's paper, light streaks, swoosh and grid) */
+.g-card { position: absolute; inset: 0; overflow: hidden; background: #dcdcdc; }
+.g-cin { position: absolute; inset: 0; transform-origin: 50% 50%; }
+.g-bg { position: absolute; inset: 0; background: radial-gradient(ellipse 80% 65% at 50% 46%, #e8e8e8 0%, #dedede 55%, #cdcdcd 100%); }
+.g-streak { position: absolute; left: -30%; top: -30%; width: 160%; height: 160%; filter: blur(16px); opacity: 0.9;
+  background: repeating-linear-gradient(118deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.55) 5%, rgba(255,255,255,0) 10%,
+    rgba(0,0,0,0.05) 15%, rgba(255,255,255,0) 21%, rgba(255,255,255,0.35) 25%, rgba(255,255,255,0) 31%); }
+.g-sw, .g-grid { position: absolute; left: 0; top: 0; }
+
 /* caption: same font, size and line for every register; dark pill keeps it legible on light and dark stages */
 .cap, .cta { position: absolute; left: 50%; transform: translate(-50%, -50%); width: max-content; white-space: nowrap;
   font-family: var(--font); font-weight: 800; font-size: var(--cap-size); line-height: 1.1; letter-spacing: -0.02em; display: none; }

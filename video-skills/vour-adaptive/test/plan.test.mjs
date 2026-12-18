@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { PLAN } from '../template/comp/assets/plan.js';
 import { REGISTERS, AVAILABLE, H_LAYOUTS, SWAP_H, PHASE, DARK } from '../lib/registers.mjs';
 import { validatePlan, normalizeForFormat, planToMarkdown, cuesFromPlan } from '../lib/plan.mjs';
+import { GRAPHITE_OBJECTS } from '../lib/graphite-objects.mjs';
 
 const clone = (o) => JSON.parse(JSON.stringify(o));
 const mini = (beats, extra = {}) => ({
@@ -126,4 +127,21 @@ test('cuesFromPlan honours explicit sfx, first beat and auto', () => {
   ]);
   const c = cuesFromPlan(p, { canvas: 'c.wav' });
   assert.deepEqual(c.cues.map((x) => [x.file, x.at]), [['boom.wav', 0], ['hit.wav', 1.4], ['c.wav', 4]]);
+});
+
+test('graphite beat with an unknown object is an error', () => {
+  const p = clone(PLAN); p.beats[1].obj = 'nope';
+  assert.match(validatePlan(p).errors.join('\n'), /beat 1: unknown object "nope"/);
+});
+
+test('graphite beat without obj is an error', () => {
+  const p = clone(PLAN); delete p.beats[1].obj;
+  assert.match(validatePlan(p).errors.join('\n'), /beat 1: graphite beat needs obj/);
+});
+
+test('every known graphite object validates', () => {
+  for (const obj of GRAPHITE_OBJECTS) {
+    const p = clone(PLAN); p.beats[1].obj = obj;
+    assert.deepEqual(validatePlan(p).errors, [], obj);
+  }
 });

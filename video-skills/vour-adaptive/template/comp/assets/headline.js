@@ -28,31 +28,44 @@ function line(cls, words) {
 /**
  * Render beat.lead / beat.keyword into el (#headline) at time t.
  * opts: {signature, y (0..1 centre of the block, default 0.5), ink (lead colour, default #fff), shadow (bool)}.
+ * Split layout (graphite: title above a stage element, keyword below it): leadY / keyY place each line's centre
+ * independently (0..1 of the frame height) instead of y; leadSize / keySize (px) override --lead-size / --key-size;
+ * cx / maxW (px) centre the block horizontally with that width (the lines are fitted to maxW).
  */
 export function renderHeadline(el, beat, t, opts = {}) {
   const lead = beat?.lead || [];
   const keyword = beat?.keyword || [];
   if (!lead.length && !keyword.length) { el.innerHTML = ''; el.__beat = null; return; }
   const { signature = null, y = 0.5, ink = '#ffffff', shadow = false } = opts;
+  const { leadY = null, keyY = null, leadSize = null, keySize = null, cx = null, maxW = null } = opts;
+  const split = leadY != null || keyY != null;
   let block = el.firstElementChild;
   if (el.__beat !== beat || !block) {
     el.__beat = beat;
     el.innerHTML = '';
     block = document.createElement('div');
-    block.className = 'hl' + (shadow ? ' hl-shadow' : '');
-    if (lead.length) block.appendChild(line('hl-lead', lead));
+    block.className = 'hl' + (shadow ? ' hl-shadow' : '') + (split ? ' hl-split' : '');
+    if (cx != null && maxW != null) Object.assign(block.style, { left: (cx - maxW / 2).toFixed(1) + 'px', right: 'auto', width: maxW + 'px' });
+    if (leadSize != null) block.style.setProperty('--lead-size', leadSize.toFixed(1) + 'px');
+    if (keySize != null) block.style.setProperty('--key-size', keySize.toFixed(1) + 'px');
+    if (lead.length) {
+      const l = line('hl-lead', lead);
+      if (split) l.style.top = ((leadY ?? 0.5) * 100).toFixed(2) + '%';
+      block.appendChild(l);
+    }
     if (keyword.length) {
       const key = line('hl-key', keyword);
       key.style.fontFamily = signature ? `var(--sig-${signature})` : 'var(--font)';
       key.style.fontStyle = ITALIC.has(signature) ? 'italic' : 'normal';
       key.style.fontWeight = signature ? (ITALIC.has(signature) ? '700' : '400') : '800';
+      if (split) key.style.top = ((keyY ?? 0.5) * 100).toFixed(2) + '%';
       block.appendChild(key);
     }
     el.appendChild(block);
-    const maxW = block.clientWidth || (el.clientWidth || 1080) * 0.88;
-    block.querySelectorAll('.hl-lead, .hl-key').forEach((n) => fit(n, maxW));
+    const fitW = block.clientWidth || (el.clientWidth || 1080) * 0.88;
+    block.querySelectorAll('.hl-lead, .hl-key').forEach((n) => fit(n, fitW));
   }
-  block.style.top = (y * 100).toFixed(2) + '%';
+  if (!split) block.style.top = (y * 100).toFixed(2) + '%';
   block.querySelector('.hl-lead')?.style.setProperty('color', ink);
   const words = [...lead, ...keyword];
   block.querySelectorAll('.hw').forEach((w, i) => {

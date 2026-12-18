@@ -200,3 +200,53 @@ test('seeking 7 → 2 → 7 (and 6 → 12 → 6) gives identical DOM', { skip },
     assert.equal(again, first);
   }
 });
+
+test('graphite beat: seeking a → b → a gives identical DOM and identical WebGL pixels', { skip }, async () => {
+  const r = await probe(proj, `
+    const { renderAt } = window.__va;
+    const hash = async () => { const d = new TextEncoder().encode(q('#gl').toDataURL('image/png'));
+      return [...new Uint8Array(await crypto.subtle.digest('SHA-256', d))].map((x) => x.toString(16).padStart(2, '0')).join(''); };
+    const ser = async () => JSON.stringify({ stage: q('#stage').outerHTML, headline: q('#headline').innerHTML,
+      glwrap: q('#glwrap').getAttribute('style'), talk: cs('#talk').opacity, gl: await hash() });
+    const run = async (a, b) => { renderAt(a); const x = await ser(); renderAt(b); const mid = await ser(); renderAt(a); return [x, mid, await ser()]; };
+    return { inBeat: await run(2.2, 4.6), viaFace: await run(3.15, 7), viaFirst: await run(4.6, 0.5) };`);
+  for (const [first, mid, again] of [r.inBeat, r.viaFace, r.viaFirst]) {
+    assert.notEqual(mid, first, 'probe seek did not change the frame');
+    assert.equal(again, first);
+  }
+});
+
+test('graphite beat: the 3D layer draws an object, hides the take, and the browser object list matches GRAPHITE_OBJECTS', { skip }, async () => {
+  const { GRAPHITE_OBJECTS } = await import('../lib/graphite-objects.mjs');
+  const r = await probe(proj, `
+    const { renderAt } = window.__va;
+    renderAt(3.15);
+    const gl = q('#gl'); const c = document.createElement('canvas'); c.width = gl.width; c.height = gl.height;
+    const g = c.getContext('2d'); g.drawImage(gl, 0, 0);
+    const px = g.getImageData(0, 0, c.width, c.height).data;
+    let filled = 0; for (let i = 3; i < px.length; i += 4) if (px[i] > 8) filled++;
+    const { graphiteObjects } = await import('./assets/graphite3d.js');
+    const glwrapShown = cs('#glwrap').display; const talk = cs('#talk').opacity;
+    renderAt(7); const glwrapOnFace = cs('#glwrap').display;
+    return { filled: filled / (px.length / 4), graphiteObjects, glwrapShown, talk, glwrapOnFace };`);
+  assert.ok(r.filled > 0.05, `3D canvas only ${(r.filled * 100).toFixed(1)} % drawn`);
+  assert.equal(r.glwrapShown, 'block');
+  assert.equal(r.talk, '0');
+  assert.equal(r.glwrapOnFace, 'none');
+  assert.deepEqual(r.graphiteObjects, GRAPHITE_OBJECTS);
+});
+
+test('WebGL is created only when a register in the plan declares uses3D', { skip }, async () => {
+  const r = await probe(proj, `
+    const { createRuntime } = await import('./assets/runtime.js');
+    const { PLAN } = window.__va;
+    const host = () => { const h = document.createElement('div'); h.style.cssText = 'position:absolute;left:0;top:0;width:1080px;height:1920px;visibility:hidden';
+      h.innerHTML = '<div id="stage"></div><video id="talk"></video><div id="subject"></div><div id="glwrap"><canvas id="gl"></canvas></div><div id="headline"></div><div id="caps"></div>';
+      document.body.appendChild(h); return h; };
+    const seen = async (uses3D) => { let three; const reg = { name: 'x', uses3D, init(ctx) { three = ctx.three; }, mount() { return null; }, render() {} };
+      const regs = Object.fromEntries([...new Set(PLAN.beats.map((b) => b.register))].map((n) => [n, reg]));
+      await createRuntime({ root: host(), plan: PLAN, registers: regs }).ready; return three === null ? 'none' : typeof three?.renderer; };
+    return { flat: await seen(false), threeD: await seen(true) };`);
+  assert.equal(r.flat, 'none');
+  assert.equal(r.threeD, 'object');
+});

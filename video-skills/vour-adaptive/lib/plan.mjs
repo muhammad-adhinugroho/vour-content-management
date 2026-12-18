@@ -2,6 +2,7 @@
 // Pure functions over plain JSON-compatible data; no I/O.
 
 import { REGISTERS, AVAILABLE, H_LAYOUTS, SWAP_H, PHASE } from './registers.mjs';
+import { GRAPHITE_OBJECTS } from './graphite-objects.mjs';
 
 /**
  * @typedef {[string, number]} Word        word text and its start time in seconds
@@ -39,7 +40,7 @@ const fmt = (n) => String(Math.round(n * 1000) / 1000);
 const clock = (n) => n.toFixed(2);
 
 /** Per-beat checks. Each takes (beat, index, plan, errors, warnings). Add new checks (objects, assets) here. */
-const BEAT_CHECKS = [checkRegister, checkScreenMedia, checkHLayout];
+const BEAT_CHECKS = [checkRegister, checkScreenMedia, checkHLayout, checkGraphiteObject];
 
 function checkRegister(beat, i, plan, errors) {
   const r = beat.register;
@@ -61,6 +62,12 @@ function checkHLayout(beat, i, plan, errors) {
   if (plan.format === 'h' && AVAILABLE.has(beat.register) && !H_LAYOUTS.has(beat.register)) {
     errors.push(`beat ${i}: ${beat.register} has no 16:9 layout; run normalizeForFormat (swaps to ${SWAP_H[beat.register] ?? 'canvas'})`);
   }
+}
+
+function checkGraphiteObject(beat, i, plan, errors) {
+  if (beat.register !== 'graphite') return;
+  if (beat.obj == null || beat.obj === '') errors.push(`beat ${i}: graphite beat needs obj (one of: ${GRAPHITE_OBJECTS.join(', ')})`);
+  else if (!GRAPHITE_OBJECTS.includes(beat.obj)) errors.push(`beat ${i}: unknown object "${beat.obj}" (graphite objects: ${GRAPHITE_OBJECTS.join(', ')})`);
 }
 
 /** @param {Plan} plan @returns {{errors: string[], warnings: string[]}} */

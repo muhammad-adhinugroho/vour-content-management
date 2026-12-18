@@ -220,6 +220,22 @@ function step(label, args) {
   if (r.status !== 0) die(`selftest: ${label} failed\n${r.stderr}`);
 }
 
+// A finished Graphite export to compare the graphite register against, and a card time in it (the globe card).
+const GRAPHITE_REF = process.env.VA_GRAPHITE_REF
+  ?? join(SKILL, '..', '..', 'workspace', 'edits', 'Comparisons', 'Awareness-Duo', 'Graphite', 'out', 'final.mp4');
+const GRAPHITE_REF_T = process.env.VA_GRAPHITE_REF_T ?? '10.9';
+
+/** work/compare_graphite.png: the first graphite beat's snapshot beside a card frame of the Graphite reference, both 960 px tall. */
+function compareGraphite(proj, plan, mids, files) {
+  const i = plan.beats.findIndex((b) => b.register === 'graphite');
+  if (i < 0) return;
+  if (!existsSync(GRAPHITE_REF)) { console.log(`no Graphite reference at ${GRAPHITE_REF} (set VA_GRAPHITE_REF); skipped compare_graphite.png`); return; }
+  const out = join(proj, 'work', 'compare_graphite.png');
+  run(FFMPEG, ['-y', '-v', 'error', '-i', files[i], '-ss', GRAPHITE_REF_T, '-i', GRAPHITE_REF,
+    '-filter_complex', '[0:v]scale=-2:960[a];[1:v]scale=-2:960[b];[a][b]hstack=inputs=2', '-frames:v', '1', out]);
+  console.log(`compare_graphite.png: ${mids[i].label} beside ${GRAPHITE_REF} at ${GRAPHITE_REF_T} s → ${out}`);
+}
+
 async function cmdSelftest(dir) {
   const format = opt('format', 'v');
   const proj = dir ?? join(mkdtempSync(join(tmpdir(), 'va-selftest-')), 'video');
@@ -241,6 +257,7 @@ async function cmdSelftest(dir) {
     console.log(`${stamp(mids[i].t).padStart(6)} s  ${mids[i].label.padEnd(18)} luma mean ${mean.toFixed(1)} std ${std.toFixed(1)}  ${f}`);
     if (std < 2) bad.push(`${mids[i].label} at ${stamp(mids[i].t)} s is uniform (luma std ${std.toFixed(2)})`);
   });
+  compareGraphite(proj, plan, mids, files);
   for (const b of bad) console.error(`error: ${b}`);
   if (bad.length) process.exit(1);
   console.log(`selftest ok: ${proj}`);

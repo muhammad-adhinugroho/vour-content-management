@@ -58,6 +58,8 @@ export function createRuntime({ root, plan, registers }) {
     ctx.subject.innerHTML = '';
     ctx.headline.innerHTML = '';
     ctx.headline.__beat = null;
+    // the 3D layer is positioned and sized by the register that uses it; start every beat from the stylesheet
+    ctx.glwrap.removeAttribute('style');
     ctx.glwrap.style.display = 'none';
   }
 
@@ -90,7 +92,8 @@ export function createRuntime({ root, plan, registers }) {
       accent, accentInk: inkFor(accent), font: v('--font'), sigGraphite: v('--sig-graphite'), sigCanvas: v('--sig-canvas'),
       capY: Number(v(vertical ? '--cap-y-v' : '--cap-y-h')), W, H,
     };
-    ctx.three = await makeThree(W, H);
+    // WebGL only when a register in this plan draws 3D (graphite, lightbox); other plans never load three
+    if (used.some((name) => registers[name].uses3D)) ctx.three = await makeThree(W, H);
     for (const name of used) await registers[name].init?.(ctx);
     isReady = true;
   })();

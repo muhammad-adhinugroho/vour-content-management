@@ -29,19 +29,36 @@ function stats(buf) {
   return { mean, std: Math.sqrt(sq / buf.length) };
 }
 
+/** Share of pixels in a region whose horizontal + vertical luma step exceeds `step` (edges: lines, object detail). */
+function edgeDensity(png, [x, y, w, h], step = 24) {
+  const buf = gray(png, `${w}:${h}:${x}:${y}`);
+  let n = 0;
+  for (let j = 0; j < h - 1; j++) {
+    for (let i = 0; i < w - 1; i++) {
+      const k = j * w + i;
+      if (Math.abs(buf[k + 1] - buf[k]) + Math.abs(buf[k + w] - buf[k]) > step) n++;
+    }
+  }
+  return n / ((w - 1) * (h - 1));
+}
+
 let root;
 let proj;
+let projH;
 let result;
+let resultH;
 before(() => {
   if (skip) return;
   root = mkdtempSync(join(tmpdir(), 'va-render-'));
   proj = join(root, 'selftest');
   result = spawnSync('node', [va, 'selftest', proj], { encoding: 'utf8', timeout: 900_000 });
+  projH = join(root, 'selftest-h');
+  resultH = spawnSync('node', [va, 'selftest', projH, '--format', 'h'], { encoding: 'utf8', timeout: 900_000 });
 });
 after(() => { if (root && !process.env.VA_KEEP) rmSync(root, { recursive: true, force: true }); });
 
-const snapAt = (t) => join(proj, 'work', 'snap', `at-${Math.round(t * 1000) / 1000}s.png`);
-const resolved = async () => (await import(pathToFileURL(join(proj, 'comp', 'assets', 'plan.resolved.js')).href)).PLAN;
+const snapAt = (t, p = proj) => join(p, 'work', 'snap', `at-${Math.round(t * 1000) / 1000}s.png`);
+const resolved = async (p = proj) => (await import(pathToFileURL(join(p, 'comp', 'assets', 'plan.resolved.js')).href)).PLAN;
 const mid = (b) => Math.round(((b.on + b.off) / 2) * 1000) / 1000;
 
 test('selftest exits 0 and writes one PNG per beat midpoint', { skip }, async () => {
@@ -74,4 +91,47 @@ test('a face beat of a 16:9 take in a 9:16 project is cropped, not letterboxed',
 test('plan.resolved.js is what the page renders', { skip }, () => {
   const html = readFileSync(join(proj, 'comp', 'assets', 'runtime.js'), 'utf8');
   assert.match(html, /from '\.\/plan\.resolved\.js'/);
+});
+
+/** Graphite card at the example plan's graphite midpoint: grey paper, and more detail in the centre than at the edge. */
+async function checkGraphiteCard(p, [W, H]) {
+  const plan = await resolved(p);
+  const beat = plan.beats.find((b) => b.register === 'graphite');
+  assert.equal(beat.obj, 'clock');
+  const png = snapAt(mid(beat), p);
+  assert.ok(existsSync(png), `missing graphite snapshot at ${mid(beat)} s`);
+  const { mean } = stats(gray(png));
+  assert.ok(mean >= 200 && mean <= 235, `graphite frame mean luma ${mean.toFixed(1)} outside 200-235`);
+  const centre = edgeDensity(png, [Math.round(W * 0.35), Math.round(H * 0.35), Math.round(W * 0.3), Math.round(H * 0.3)]);
+  const bw = Math.round(W * 0.06), by = Math.round(H * 0.3), bh = Math.round(H * 0.4);
+  const border = Math.max(edgeDensity(png, [0, by, bw, bh]), edgeDensity(png, [W - bw, by, bw, bh]));
+  assert.ok(centre > border, `centre edge density ${centre.toFixed(4)} not above card border ${border.toFixed(4)}`);
+  // the object itself: the middle of the grid (object over grid lines) has far more contrast than a corner cell (grid lines only).
+  // Grid square per layout, as in registers/graphite.js: 9:16 side 0.48 W centred (0.42 W, 0.405 H); 16:9 side 0.6 H centred (0.5 W, 0.42 H).
+  const [gx, gy, g] = W < H ? [0.42 * W, 0.405 * H, 0.48 * W] : [0.5 * W, 0.42 * H, 0.6 * H];
+  const box = (cx, cy, s) => `${Math.round(s)}:${Math.round(s)}:${Math.round(cx - s / 2)}:${Math.round(cy - s / 2)}`;
+  const middle = stats(gray(png, box(gx, gy, g * 0.3))).std;
+  const corner = stats(gray(png, box(gx - g * 0.375, gy + g * 0.375, g * 0.25))).std;
+  assert.ok(middle > 2 * corner && middle > 35, `grid middle luma std ${middle.toFixed(1)} vs corner cell ${corner.toFixed(1)}: no 3D object`);
+  // the graph paper: the grid's left major line is a dark column (searched ±16 px, the card push scale moves it)
+  const x0 = Math.round(gx - g / 2), y0 = Math.round(gy - g / 2 + g * 0.05), lh = Math.round(g * 0.15);
+  const strip = gray(png, `33:${lh}:${x0 - 16}:${y0}`);
+  const cols = Array.from({ length: 33 }, (_, i) => { let s = 0; for (let j = 0; j < lh; j++) s += strip[j * 33 + i]; return s / lh; });
+  assert.ok(Math.min(...cols) < 180, `no grid line near x ${x0} (darkest column mean ${Math.min(...cols).toFixed(1)})`);
+}
+
+test('graphite beat (9:16): grey card, 3D object in the centre', { skip }, async () => {
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  await checkGraphiteCard(proj, [1080, 1920]);
+});
+
+test('graphite beat (16:9): grey card, 3D object in the centre', { skip }, async () => {
+  assert.equal(resultH.status, 0, resultH.stdout + resultH.stderr);
+  await checkGraphiteCard(projH, [1920, 1080]);
+});
+
+test('selftest writes the graphite comparison sheet', { skip }, () => {
+  assert.match(result.stdout, /compare_graphite\.png|no Graphite reference/);
+  if (/no Graphite reference/.test(result.stdout)) return;
+  assert.ok(existsSync(join(proj, 'work', 'compare_graphite.png')));
 });
