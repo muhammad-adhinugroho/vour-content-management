@@ -1,0 +1,4 @@
+interface:
+  display_name: "Tech Education"
+  short_description: "Edit tutorial coding, programming, arsitektur, API, database, Git atau penjelasan teknis bertahap"
+  default_prompt: "Gunakan $tech-education untuk mengedit rekaman ini sesuai isi dan bahasa sumber."

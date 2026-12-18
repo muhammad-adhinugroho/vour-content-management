@@ -1,0 +1,19 @@
+{
+  "style": "amethyst",
+  "from": "Pinterest 598838081746649743 '2-D Motion Reel' (Art_of_Elite), scanned 2026-12-07",
+  "rules": [
+    { "id": "pace", "hard": true, "rule": "median poster 1.0-1.8 s, none longer than 4.5 s (reference: median 1.2 s, longest 4.4 s, 33 cuts a minute)" },
+    { "id": "bloom", "hard": true, "rule": "cuts go through the white bloom (out ~0.15 s to white, in ~0.2-0.4 s out of white and blur); at most one tilt between two posters per video" },
+    { "id": "page", "hard": true, "rule": "lavender gradient ground (#efe3f8 top to #d6b2f2 bottom) with the dashed grid band; never dark except the one violet stage poster" },
+    { "id": "display", "hard": true, "rule": "one display word (1-2 words) per poster: italic condensed serif caps in the violet gradient, letters wiping in left to right out of a blur, each on its spoken word" },
+    { "id": "small", "hard": true, "rule": "small lines in the neutral sans, words blur in on their onset; never more than 6 words of small type on screen" },
+    { "id": "one-red", "hard": false, "rule": "a red display word at most twice a video, for a negation (DIDN'T, NO)" },
+    { "id": "objects", "hard": true, "rule": "every poster without the speaker carries one object (glass, silhouettes, stage, heartbeat, phones): it rises from below with motion blur" },
+    { "id": "petals", "hard": false, "rule": "one or two blurred violet petals in the corners of most posters, turning slowly, never the same corner twice in a row" },
+    { "id": "face-colour", "hard": true, "rule": "the speaker is a cut-out in their real colour: nothing recolours, dims or blurs them except the white bloom at a cut", "check": "eyes + measure skin vs the raw take within 2 levels" },
+    { "id": "face-share", "hard": false, "rule": "face mode: speaker on screen 55-70 % of the time; posters between them carry the objects" },
+    { "id": "safe", "hard": true, "rule": "type between 5 % and 62 % of the height; nothing that matters in the right 120 px below the middle" },
+    { "id": "loudness", "hard": true, "rule": "-14 LUFS, true peak at or under -1 dBTP" },
+    { "id": "content", "hard": true, "rule": "never the reference's words, chess composition, statue, brand logos or end logo" }
+  ]
+}

@@ -1,0 +1,18 @@
+Copy everything between the two lines and paste it into Claude Code.
+------------------------------------------------------------
+Install the free "Eyeshine" Claude Code skill for me. It makes narrated faceless horror shorts (9:16) rendered in Blender on my computer: a foggy moonlit pine forest, people only as dark silhouettes, the creature only as two glowing eyes in the fog. It all runs on my computer for free.
+
+1. FIND IT. I downloaded it from Skool / Google Drive. Look in ~/Downloads first, then ~/Desktop, for anything named like "eyeshine-skill" (a .zip or a folder). If it's a zip, unzip it into a new temporary folder. Find the folder eyeshine whose SKILL.md has "name: eyeshine" at the top. If you can't find it, ask me where it is.
+
+2. INSTALL IT to ~/.claude/skills/eyeshine/ (on Windows: C:\Users\<me>\.claude\skills\eyeshine\). If that folder already exists, rename the old one to eyeshine.backup-<today's date> first. Copy the whole folder: SKILL.md, README.md, LICENSE, scripts/, blender/, template/, reference/ and assets/.
+
+3. CHECK BLENDER. It needs Blender 5 (free). If Blender isn't installed, tell me to download Blender 5.2 LTS from https://www.blender.org/download/lts/ (Mac: open the .dmg and drag Blender into Applications; Windows: run the installer, or: winget install BlenderFoundation.Blender) and wait until I say it's done.
+
+4. SET IT UP: run  node ~/.claude/skills/eyeshine/scripts/es.mjs setup  and keep going until it prints "All set". It makes its own private Python and downloads the free forest assets (Poly Haven), the MakeHuman people, two free BlenderKit models, the voice and the word-timing model: about 3.5 GB and 10-20 minutes the first time. It also adds the free MPFB extension (MakeHuman for Blender) to Blender. If it says something is MISSING (ffmpeg, Node or Blender), tell me the one command it prints (Mac: brew install ffmpeg node, Windows: winget install Gyan.FFmpeg OpenJS.NodeJS) and run it only after I say yes. Then run setup again.
+
+5. TELL ME in plain words what you installed and where. Then tell me to start a NEW session so the skill loads, and to say:
+"make me an Eyeshine story about <my idea>"
+Warn me that Blender renders every frame, so a 60-second story takes hours (overnight) and a 30-second one about half that.
+
+Rules: don't change anything outside ~/.claude/skills/eyeshine, ~/.cache/eyeshine, ~/.cache/huggingface (the word-timing model) and Blender's extensions (MPFB), except installing the free tools step 4 needs, after I say yes. Never post, send, publish or upload anything during setup.
+------------------------------------------------------------

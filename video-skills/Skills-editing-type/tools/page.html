@@ -1,0 +1,78 @@
+<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Ruang editing · Referensi dan aset</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1250px;padding:28px;background:#15161a;color:#f2f1ed;font:16px/1.5 system-ui}button,select,input{font:inherit;color:inherit;background:#27292f;padding:9px 13px;border:1px solid #43464f;border-radius:8px;max-width:100%}button,select{cursor:pointer}button:hover,button.on{background:#dcfa8a;color:#15161a}a,b,small{color:#dcfa8a}h1,h2{line-height:1.2;margin:12px 0 18px}nav{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}main{display:grid;grid-template-columns:minmax(240px,320px) 1fr;gap:32px}#still,video{width:100%;aspect-ratio:9/16;border-radius:12px;background-size:1000% 1000%;display:block}#slider{width:100%;padding:0;accent-color:#dcfa8a}#beats{display:grid;gap:5px;max-height:390px;overflow:auto}#beats button{text-align:left;font-size:14px}#beats span{font:13px monospace;display:inline-block;min-width:130px}#cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(195px,1fr));gap:12px;margin-top:20px}article{padding:15px;background:#222329;border-radius:12px;overflow-wrap:anywhere;font-size:14px}article img,.icon{width:100%;height:160px;object-fit:contain;background:#393a42;border-radius:6px;margin-bottom:10px}.icon{display:grid;place-items:center;color:#b7b6cb;letter-spacing:3px}#metrics{font:13px/1.5 monospace}#guide{max-width:76ch}hr{margin:32px 0;border:0;border-top:1px solid #42434d}[hidden]{display:none!important}@media(max-width:690px){main{grid-template-columns:1fr}body{padding:15px}#still,video{max-width:230px;margin:auto}}
+</style>
+<small>EDIT VIDEO　 /　 PUSTAKA LOKAL</small>
+<h1>Referensi Talking Head</h1>
+<a href="tech/index.html">Buka studio teknologi · 6 skill dan 40 komponen →</a>
+<nav id="tabs"></nav><main><div>
+<div id="still" role="img" aria-label="Pratinjau frame"></div><video hidden controls playsinline preload="none"></video>
+<input id="slider" aria-label="Frame" type="range" min="0" value="0">
+<nav><button id="back">← 1</button><button id="next">1 →</button><button id="play">Putar video</button></nav>
+<div id="metrics"></div><p id="cue"></p></div>
+<section><small id="meta"></small><h2 id="title"></h2><p id="summary"></p><nav id="matches"></nav><div id="beats"></div><p id="links"></p></section></main>
+<hr><section id="collection"><h2>Gaya dan aset</h2>
+<nav><select id="filter" aria-label="Gaya"></select><input type="search" id="search" placeholder="Cari aset atau fungsi" aria-label="Cari aset"></nav>
+<div id="guide"></div><p id="count"></p><a href="asset-map.csv">Pemetaan CSV</a> · <a href="../../assets/Models/ATTRIBUTION.md">Kredit model</a> · <a href="REFERENCES.md">Catatan referensi</a>
+<div id="cards"></div></section>
+<script>
+const data=/*DATA*/, $=id=>document.getElementById(id), player=document.querySelector('video')
+let v,i=0
+function btn(parent,label,fn){let el=document.createElement('button');el.textContent=label;el.onclick=fn;$(parent).append(el);return el}
+function go(f,preview=true){
+ i=Math.min(v.frames-1,Math.max(0,Number(f)))
+ if(preview){player.pause();player.hidden=true;$('still').hidden=false;$('play').textContent='Putar video'}
+ $('slider').value=i
+ const [t,d,a]=v.metrics[i]
+ $('metrics').textContent='#'+i+' / '+(v.frames-1)+'　'+t.toFixed(3)+' s　Δ '+d+'　'+a+' dBFS'
+ const s=$('still').style
+ s.backgroundImage='url("analysis/'+v.id+'/'+Math.floor(i/100)+'.jpg")'
+ s.backgroundPosition=(i%10*100/9)+'% '+(Math.floor(i/10)%10*100/9)+'%'
+ const active=v.beats.findLastIndex(b=>b[0]<=i)
+ const c=v.cues[v.beats[active]?.[0]]
+ $('cue').replaceChildren()
+ if(c){
+   const head=document.createElement('b');head.textContent='Usulan · '+c.style
+   $('cue').append(head,document.createElement('br'),c.tip)
+   for(const path of c.paths){const a=document.createElement('a');a.href='../../'+encodeURI(path);a.textContent=path.split('/').pop();$('cue').append(document.createElement('br'),a)}
+ }
+ Array.from($('beats').children).forEach((el,j)=>el.classList.toggle('on',j===active))
+}
+function choose(key){
+ v=data.videos[key];player.pause();player.src=v.url
+ for(const el of $('tabs').children)el.classList.toggle('on',el.textContent===key)
+ $('slider').max=v.frames-1;$('meta').textContent=v.frames+' FRAME　 /　 '+v.duration+' DETIK'
+ $('title').textContent=v.title;$('summary').textContent=v.guide
+ $('matches').replaceChildren();$('beats').replaceChildren()
+ for(const n of v.styles)btn('matches',n+' ↓',()=>{$('filter').value=n;$('search').value='';grid();$('collection').scrollIntoView()})
+ for(const [f,l] of v.beats){const b=btn('beats',l+(v.cues[f]?'　◆':''),()=>go(f)),t=document.createElement('span');t.textContent='#'+f+' · '+v.metrics[f][0].toFixed(3)+'s';b.prepend(t)}
+ $('links').innerHTML='<a href="analysis/'+key+'.jpg">Lembar cuplikan</a>　<a href="analysis/'+key+'.csv">Metrik per frame</a>　<a href="'+v.url+'">Video asli</a>'
+ go(0)
+}
+$('play').onclick=()=>{if(!player.hidden){go(i);return}player.hidden=false;$('still').hidden=true;$('play').textContent='Mode frame';player.currentTime=v.metrics[i][0];player.play().catch(()=>{})}
+player.ontimeupdate=()=>{if(!player.hidden)go(v.metrics.findLastIndex(r=>r[0]<=player.currentTime),false)}
+$('slider').oninput=e=>go(e.target.value);$('back').onclick=()=>go(i-1);$('next').onclick=()=>go(i+1)
+document.onkeydown=e=>{if(['ArrowRight','ArrowLeft'].includes(e.key)&&!e.target.matches('input,select,video')){e.preventDefault();go(i+(e.key==='ArrowLeft'?-1:1))}}
+for(const k in data.videos)btn('tabs',k,()=>choose(k))
+$('filter').add(new Option('Semua gaya',''))
+for(const [n,s] of Object.entries(data.styles))$('filter').add(new Option(n+' · '+s.title,n))
+function grid(){
+ const n=$('filter').value,term=$('search').value.toLowerCase()
+ $('guide').textContent=n?data.styles[n].guide:'Pilih satu gaya untuk melihat panduan, aset utama dan alternatif.'
+ if(n==='graphite'){
+ const a=document.createElement('a');a.href='analysis/folders-4.45.jpg';a.textContent='Lihat susunan 2×2'
+ const b=document.createElement('a');b.href='analysis/folders-5.95.jpg';b.textContent='Lihat tumpukan'
+ $('guide').append(document.createElement('br'),a,' · ',b)
+ }
+ $('cards').replaceChildren()
+ for(const a of data.assets.filter(a=>(!n||[a.primary,a.alternate].includes(n))&&[a.path,a.use].join(' ').toLowerCase().includes(term)).sort((a,b)=>Number(b.primary===n)-Number(a.primary===n))){
+ const el=document.createElement('article'),url='../../'+encodeURI(a.path),ext=a.path.split('.').pop()
+ const media=document.createElement(['png','jpg'].includes(ext)?'img':'div')
+ if(media.tagName==='IMG'){media.loading='lazy';media.src=url;media.alt=a.use}else{media.className='icon';media.textContent=ext.toUpperCase()}
+ const link=document.createElement('a');link.href=url;link.textContent=a.path.split('/').pop()
+ el.append(media,link,document.createElement('br'),a.use,document.createElement('br'),a.info,document.createElement('br'),a.primary+' → '+a.alternate)
+ $('cards').append(el)}
+ $('count').textContent=$('cards').children.length+' aset　 /　 utama → alternatif'
+}
+$('filter').onchange=grid;$('search').oninput=grid;choose('TH01');grid()
+</script></html>

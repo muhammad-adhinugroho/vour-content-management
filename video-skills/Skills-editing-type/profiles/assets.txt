@@ -1,0 +1,36 @@
+graphite eclipse|Strategi, tantangan|chess-king-black chess-pieces-floating chess-king chess-knight chess-set
+amethyst lightbox|Prioritas, premium|chess-king-blue-glass chess-king-chrome prop-crown-chrome prop-crown-ring-chrome
+amethyst vlog-edits|Pencapaian|chess-king-gold
+skylight amethyst|Eksplorasi, ide baru|hero-astronaut-flower hero-astronaut-sitting rocket
+lightbox skylight|Kerja jarak jauh|hero-astronaut-laptop
+cortex amethyst|AI dan pikiran|hero-cyborg-thinker-blue
+cortex eclipse|Kognisi|prop-brain-realistic brain sticker-brain-halftone
+eclipse graphite|Tenggat|prop-hourglass-halftone prop-hourglass-obsidian sticker-hourglass-halftone sticker-clock-halftone
+graphite vlog-edits|Waktu dan durasi|prop-hourglass-wood clock-analog clock-wall
+cortex graphite|Masalah pembuka|prop-question-mark-black
+gym-edits amethyst|Aksen energi|shape-bolt-chrome
+eclipse graphite|Tanda baca grafis|shape-star4-black
+amethyst lightbox|Kilau sudut|shape-star4-chrome overlay-star-corners
+eclipse eyeshine|Rahasia, konflik|statue-blindfolded-dark statue-david-cracked-dark
+cortex eclipse|Perubahan pola pikir|statue-david-cracked-light statue-half-face-marble statue-sliced-collage
+cortex graphite|Kerja, fokus dan belajar|statue-coding-desk statue-philosopher-laptop statue-thinker-laptop
+lightbox cortex|Teknologi dan kebiasaan|statue-greek-vr statue-marble-phone
+skylight graphite|Persetujuan narasumber|statue-thumbs-up
+eclipse cortex|Kutipan klasik|sticker-apollo-bust-halftone
+eclipse skylight|Refleksi dan perdamaian|sticker-bible-halftone sticker-dove-halftone
+skylight eclipse|Pengumuman|sticker-megaphone-halftone
+graphite lightbox|Bidang kartu|grid-clean-upscaled grid-window-shadow
+amethyst graphite|Transisi antarbagian|grid-silver-corner-peel
+lightbox vlog-edits|Fotografi|camera-lens
+graphite lightbox|Harga dan biaya|coin-dollar
+amethyst eclipse|Panggung klasik|column-greek statue-marble-bust
+lightbox graphite|Meja kreator|desk-lamp-arm keyboard-minimal keyboard-programmer monitor-dual monitor-single
+graphite cortex|Cara kerja|gear-cog motherboard-cpu server-rack wrench
+skylight lightbox|Podcast dan audio|headphones
+lightbox graphite|Rekaman layar milik proyek|ipad-pro iphone-pro laptop-macbook macbook-pro-m3-rigged
+eyeshine eclipse|Cahaya praktis|lamp-industrial-hanging
+lightbox amethyst|Pencahayaan produk|lamp-modern-globe spot-light studio-spotlight
+cortex graphite|Penemuan|lightbulb magnifying
+eyeshine eclipse|Misteri|mask-anon statue-angel statue-gothic
+graphite cortex|Privasi|padlock
+lightbox gym-edits|Durasi dan performa|watch-chronograph

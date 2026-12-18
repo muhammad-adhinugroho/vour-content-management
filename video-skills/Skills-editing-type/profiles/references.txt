@@ -1,0 +1,133 @@
+TH01|Tipografi editorial dan B-roll|eclipse amethyst skylight|Mulai dengan pertanyaan di atas mata. Kunci kata utama dalam sans tebal, sisipkan satu aksen tulisan tangan saat intonasi memuncak. Ubah ukuran jendela B-roll hanya ketika ide berganti. Pertahankan suara pembicara melewati potongan.
+0 Pembuka potret gelap dengan teks kecil di atas
+64 Kata merah di belakang judul
+65 Sapuan merah
+71 Panel pusaran di atas hitam
+108 Sisipan hijau singkat
+125 Pelukis dalam kartu vertikal
+186 Lanskap layar penuh
+241 Aksen skrip merah melewati gambar
+277 Kembali ke wajah
+379 Pantai tanpa teks di awal potongan
+442 Wajah dengan judul atas
+511 Teks turun ke dada
+595 Sapuan merah kedua
+609 B-roll depan bangunan
+642 Wajah
+737 B-roll aktivitas luar ruang
+802 Kartu penutup di latar hitam
+875 Kembali ke pembicara
+TH02|Tutorial tiga bab|graphite lightbox|Bentuk tiga jeda visual dari tiga klausa. Gunakan ruang kosong di awal kartu untuk nomor, tampilkan elemen satu per satu, beri waktu untuk membaca, lalu fokuskan kembali wajah. Panjang tiga kartu sekitar 4,60 / 5,47 / 3,70 detik.
+0 Pembuka kabur
+71 Judul bertumpuk di dada
+131 Kartu pertama mulai
+176 Balok warna masuk dari sisi berlawanan
+211 Jarum di atas lapisan timeline
+269 Kembali ke wajah dengan blur
+381 Kartu kedua mulai
+421 Ikon pertama
+456 Tiga ikon berderet
+526 Penjelasan di bawah nomor
+545 Wajah kembali
+710 Kartu ketiga dengan folder
+806 Kursor dan judul beraksen
+821 Wajah kembali
+TH03|Perbandingan dan bukti|graphite eclipse|Ambil hanya panel kanan atas. Buat kartu diagonal dua warna, tahan angka yang benar dari sumber, tiriskan saturasi pada jeda emosional, lalu potong ke contoh konkret. Gunakan bukti milik proyek dengan data pribadi disamarkan.
+0 Bingkai Raw dan My Edit
+33 Angka hijau menyala
+55 Kartu putih
+68 Sudut merah diagonal
+113 Contoh produk
+127 Kembali ke wajah
+193 Kata kunci dua tingkat
+208 Potret monokrom
+216 B-roll bekerja di meja
+299 Pembicara kembali
+353 Kartu bukti bertumpuk
+411 Wajah
+465 Logo akhir milik referensi
+TH04|Ikon, angka dan layar dalam layar|lightbox cortex|Batasi animasi ke area di samping mikrofon atau bawah dagu. Tautkan angka ke ucapan, lalu ganti ikon dengan satu panel perangkat. Hindari bingkai pembanding, logo dan nilai contoh milik referensi.
+0 Panel pembanding tetap
+80 Tangan dan ikon media pada putih
+92 Wajah kembali
+168 Reaksi melayang
+178 Kilatan dingin
+267 Angka mulai terlihat
+297 Nilai akhir hijau
+315 Sisipan kerumunan
+364 Panel menjadi putih
+416 Sampul majalah
+444 Kilatan menuju mockup
+464 Video dalam antarmuka ponsel
+544 Panel ponsel masih bertahan
+568 Kembali ke wajah utama
+596 Penutup
+TH05|Empat folder menjadi satu|graphite amethyst|Gunakan interval 77–170 sebagai contoh gerak 94 frame. Pada 24 fps siapkan panel sekitar 0,5 detik, susun 2×2 secara bertahap, tahan, lalu satukan ke tengah dengan kartu biru di depan. Gunakan waktu relatif terhadap kata pemicu.
+0 Perbandingan dua panel
+37 Kata kuning di dada
+77 Panel kosong masuk
+91 Folder merah
+98 Folder ungu
+104 Baris kedua muncul
+118 Empat folder terbaca
+137 Akhir fase tahan
+146 Folder mulai bertumpuk
+157 Biru di depan
+171 Kembali ke wajah
+235 Penekanan kuning
+TH06|Metafora visual untuk podcast|cortex skylight eclipse|Jembatani klausa dengan ikon kecil yang berkembang menjadi ilustrasi penuh. Kontraskan wajah hangat dengan panel terang. Jeda pertama 5,4 detik untuk tiga ide, kedua 3,8 detik untuk dua ide. Kembali ke wajah pada kata tindakan.
+0 Potret hangat
+22 Kata kuning dan ikon putih
+109 Panel daun terang
+127 Figur bertanya
+169 Ruang kosong antarikon
+190 Pohon dan matahari
+221 Siluet bekerja
+271 Wajah kembali
+339 Punch-in
+374 Jabat tangan
+442 Ruang kosong
+451 Siluet kelompok
+488 Kembali ke wajah dekat
+565 Bingkai melebar
+TH07|Demo ponsel tiga putaran|lightbox graphite|Ulangi urutan nama alat, satu ikon, lalu demo ponsel. Redupkan pembicara selama demonstrasi. Tahan layar tegak saat teks harus dibaca, rotasikan hanya saat masuk atau keluar. Pakai rekaman aktual, jaga label di atas layar.
+0 Push-in kabur
+71 Tiga ikon
+149 Transisi lembar uang
+207 Nama alat pertama
+246 Ponsel pertama
+334 Layar sebelum keluar
+343 Judul alat kedua
+400 Latar diburamkan
+421 Ponsel kedua
+532 Wajah dan kesimpulan
+596 Alat ketiga
+648 Latar kabur
+666 Ponsel ketiga
+746 Antarmuka video
+796 Kembali ke wajah
+876 Panah dan kata kontras
+1016 CTA merah
+TH08|Panduan bernomor panjang|graphite lightbox skylight|Untuk materi panjang, ulangi satu bentuk badge di awal setiap bab. Gunakan sisipan layar untuk langkah yang sulit dijelaskan. Posisikan daftar di dada, simpan penutup untuk satu tindakan. Jika versi pendek cukup satu bab, sesuaikan jumlah langkah.
+0 Pembicara di tengah
+84 Timer lingkaran
+144 Lampu merah
+250 Tujuh nomor melingkar
+256 Bab pertama
+333 Tiga pilihan
+498 Peringatan monokrom
+569 Bab kedua
+599 Tampilan timeline
+719 Kembali ke wajah
+831 Bab ketiga
+1080 Daftar sumber
+1110 Bab keempat
+1246 Contoh paragraf
+1377 Bab kelima
+1661 Bab keenam
+1777 Tampilan aplikasi
+1910 Contoh tipografi
+1993 Bab ketujuh
+2076 Roda warna
+2176 Kembali ke wajah
+2325 CTA berbentuk pil

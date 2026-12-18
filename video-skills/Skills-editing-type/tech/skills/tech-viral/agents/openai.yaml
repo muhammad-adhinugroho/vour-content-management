@@ -1,0 +1,4 @@
+interface:
+  display_name: "Tech Viral"
+  short_description: "Edit berita teknologi, tren AI, GPU dan opini singkat dengan hook visual, kolase dan peralihan cepat"
+  default_prompt: "Gunakan $tech-viral untuk mengedit rekaman ini sesuai isi dan bahasa sumber."

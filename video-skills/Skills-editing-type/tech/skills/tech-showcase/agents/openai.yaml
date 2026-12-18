@@ -1,0 +1,4 @@
+interface:
+  display_name: "Tech Showcase"
+  short_description: "Edit demo website, SaaS, UI/UX, desain ulang, video promosi jasa web atau portofolio agensi"
+  default_prompt: "Gunakan $tech-showcase untuk mengedit rekaman ini sesuai isi dan bahasa sumber."

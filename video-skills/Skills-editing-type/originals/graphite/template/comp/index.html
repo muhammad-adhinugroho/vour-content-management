@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1080, height=1920" />
+<title>Graphite</title>
+<script src="assets/vendor/gsap.min.js"></script>
+<script type="importmap">
+{ "imports": { "three": "./assets/vendor/three.module.js", "three/addons/": "./assets/vendor/jsm/" } }
+</script>
+<style>
+@font-face { font-family: 'PJS'; src: url('assets/fonts/PlusJakartaSans.woff2') format('woff2'); font-weight: 200 800; }
+@font-face { font-family: 'Kaushan'; src: url('assets/fonts/KaushanScript.woff2') format('woff2'); font-weight: 400; }
+@font-face { font-family: 'Brush'; src: url('assets/fonts/CaveatBrush.woff2') format('woff2'); font-weight: 400; }
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { overflow: hidden; background: #000; }
+#root { position: relative; width: 100%; height: 100%; overflow: hidden; background: #000; }
+.talk { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; }
+.cap { position: absolute; left: 0; right: 0; z-index: 30; display: none; text-align: center; }
+.cl { position: relative; white-space: nowrap; line-height: 1.02; }
+.cw { display: inline-block; white-space: nowrap; margin: 0 0.12em; will-change: transform, opacity, filter; }
+.s { font-family: 'PJS'; font-weight: 800; color: #fff; letter-spacing: -0.035em;
+     text-shadow: 0 2px 4px rgba(0,0,0,0.35), 0 6px 26px rgba(0,0,0,0.45); }
+.r { font-family: 'Kaushan'; color: #ff2a24; letter-spacing: 0;
+     text-shadow: 0 0 6px rgba(255,70,60,0.95), 0 0 22px rgba(255,20,20,0.85), 0 0 48px rgba(255,0,0,0.55), 0 4px 18px rgba(0,0,0,0.4); }
+.w { font-family: 'Kaushan'; color: #fff; letter-spacing: 0;
+     text-shadow: 0 0 6px rgba(255,255,255,0.9), 0 0 20px rgba(255,255,255,0.6), 0 4px 18px rgba(0,0,0,0.45); }
+.R { font-family: 'PJS'; font-weight: 800; color: #ff2a24; letter-spacing: -0.04em;
+     text-shadow: 0 0 8px rgba(255,90,80,0.95), 0 0 26px rgba(255,20,20,0.9), 0 0 60px rgba(255,0,0,0.6), 0 4px 18px rgba(0,0,0,0.4); }
+.card { position: absolute; inset: 0; z-index: 10; display: none; overflow: hidden; background: #dcdcdc; }
+.cin { position: absolute; inset: 0; transform-origin: 50% 50%; }
+.cbg { position: absolute; inset: 0; background: radial-gradient(ellipse 80% 65% at 50% 46%, #e8e8e8 0%, #dedede 55%, #cdcdcd 100%); }
+.streak { position: absolute; left: -30%; top: -30%; width: 160%; height: 160%; filter: blur(16px); opacity: 0.9;
+     background: repeating-linear-gradient(118deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.55) 5%, rgba(255,255,255,0) 10%,
+       rgba(0,0,0,0.05) 15%, rgba(255,255,255,0) 21%, rgba(255,255,255,0.35) 25%, rgba(255,255,255,0) 31%); }
+.sw, .grid { position: absolute; left: 0; top: 0; }
+.tl { position: absolute; left: 0; right: 0; text-align: center; white-space: nowrap; line-height: 1; }
+.tw { display: inline-block; font-family: 'PJS'; font-weight: 700; letter-spacing: -0.045em; margin: 0 0.11em; color: #4a4a4a; }
+.sub { position: absolute; left: 0; right: 0; text-align: center; white-space: nowrap; line-height: 1; }
+.sub .tw { font-weight: 700; }
+.sub .hw { display: inline-block; font-family: 'Brush'; color: #5c5c5c; margin: 0 0.12em; letter-spacing: 0; }
+#glwrap { position: absolute; z-index: 20; display: none; pointer-events: none; }
+#gl { display: block; }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="29.2" data-width="1080" data-height="1920">
+  <video id="talk" class="clip talk" src="assets/talk_v.mp4" data-start="0" data-duration="27.367" data-track-index="1" muted playsinline></video>
+  <div id="cards"></div>
+  <div id="glwrap"><canvas id="gl"></canvas></div>
+  <div id="caps"></div>
+</div>
+<script type="module" src="assets/graphite.js"></script>
+</body>
+</html>

@@ -1,0 +1,94 @@
+{
+ "title": "Mile Nine",
+ "length": 60.0,
+ "narrator": {
+  "voice": "am_michael",
+  "speed": 0.98
+ },
+ "lines": [
+  {
+   "text": "He drove nine miles into the pines to be alone.",
+   "gap": 0.45
+  },
+  {
+   "text": "He wasn't.",
+   "gap": 0.9
+  },
+  {
+   "text": "At the end of the logging road, there was a clearing.",
+   "gap": 0.35
+  },
+  {
+   "text": "And a car, under a cover.",
+   "gap": 0.6
+  },
+  {
+   "text": "Dust on the cover. Pine needles in the folds.",
+   "gap": 0.45
+  },
+  {
+   "text": "No tent. No footprints. No one.",
+   "gap": 0.5
+  },
+  {
+   "text": "A hunter's, he figured. He set up camp anyway.",
+   "gap": 1.0
+  },
+  {
+   "text": "Around midnight, the forest went quiet.",
+   "gap": 0.5
+  },
+  {
+   "text": "No owls. No wind. Nothing.",
+   "gap": 1.1
+  },
+  {
+   "text": "Then a branch snapped, behind the car.",
+   "gap": 0.4
+  },
+  {
+   "text": "He swept his flashlight through the trees.",
+   "gap": 0.6
+  },
+  {
+   "text": "Two eyes. White. Forty yards out.",
+   "gap": 0.8
+  },
+  {
+   "text": "Animal eyes only shine when light hits them.",
+   "gap": 0.35
+  },
+  {
+   "text": "So he switched the flashlight off.",
+   "gap": 0.9
+  },
+  {
+   "text": "The eyes stayed lit.",
+   "gap": 1.2
+  },
+  {
+   "text": "He looked away for a second.",
+   "gap": 0.5
+  },
+  {
+   "text": "When he looked back, they were closer.",
+   "gap": 0.5
+  },
+  {
+   "text": "Close enough to hear it breathe.",
+   "gap": 1.4
+  },
+  {
+   "text": "Rangers found his car in the spring,",
+   "gap": 0.2
+  },
+  {
+   "text": "parked next to the other one.",
+   "gap": 0.9
+  },
+  {
+   "text": "Someone had put a cover over it.",
+   "gap": 0.3
+  }
+ ]
+}

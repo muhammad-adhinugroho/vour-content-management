@@ -1,0 +1,434 @@
+{
+ "version": 1,
+ "fps": 30,
+ "size": [
+  1920,
+  1080
+ ],
+ "length": 23.7,
+ "lead": 3,
+ "word": "DISCIPLINE",
+ "word_color": "#DE171A",
+ "song": {
+  "start": 79.1381,
+  "bpm": 144.92
+ },
+ "grade": {
+  "teal": 1.0,
+  "warm_skin": 1.0,
+  "exposure": 0.0,
+  "contrast": 1.0,
+  "desat": 0.12
+ },
+ "shots": [
+  {
+   "at": "f3",
+   "src": 340.12,
+   "speed": 1.0,
+   "shot": 52,
+   "label": "rear raise, the hook",
+   "zoom": 1.12,
+   "zoom_to": 1.2,
+   "edge": "left",
+   "center": [
+    0.42,
+    0.42
+   ]
+  },
+  {
+   "at": "b7.5",
+   "src": 333.95,
+   "speed": 1.0,
+   "shot": 51,
+   "label": "#51",
+   "zoom": 1.04,
+   "zoom_to": 1.1,
+   "flash": 3
+  },
+  {
+   "at": "b8.5",
+   "src": 277.02,
+   "speed": 1.0,
+   "shot": 43,
+   "label": "#43",
+   "zoom": 1.04,
+   "zoom_to": 1.1,
+   "edge": "right"
+  },
+  {
+   "at": "b10",
+   "src": 223.48,
+   "speed": 1.0,
+   "shot": 33,
+   "label": "#33",
+   "zoom": 1.14,
+   "zoom_to": 1.18,
+   "flash": 4,
+   "center": [
+    0.56,
+    0.42
+   ]
+  },
+  {
+   "at": "b11.5",
+   "src": 141.12,
+   "speed": 1.0,
+   "shot": 22,
+   "label": "#22",
+   "zoom": 1.04,
+   "zoom_to": 1.1,
+   "edge": "left"
+  },
+  {
+   "at": "b14",
+   "src": 666.12,
+   "speed": 1.0,
+   "shot": 87,
+   "label": "#87",
+   "zoom": 1.04,
+   "zoom_to": 1.1
+  },
+  {
+   "at": "b18.5",
+   "src": 624.35,
+   "speed": 1.0,
+   "shot": 83,
+   "label": "#83",
+   "zoom": 1.04,
+   "zoom_to": 1.1,
+   "edge": "right"
+  },
+  {
+   "at": "b20",
+   "src": 654.28,
+   "speed": 1.0,
+   "shot": 85,
+   "label": "#85",
+   "zoom": 1.04,
+   "zoom_to": 1.1
+  },
+  {
+   "at": "b21.5",
+   "src": 418.02,
+   "speed": 1.0,
+   "shot": 59,
+   "label": "leg press (no flash: the machine cuts out with him)",
+   "zoom": 1.04,
+   "zoom_to": 1.1,
+   "edge": "left"
+  },
+  {
+   "at": "b23",
+   "src": 459.52,
+   "speed": 1.0,
+   "shot": 65,
+   "label": "#65",
+   "zoom": 1.04,
+   "zoom_to": 1.1,
+   "flash": 4
+  },
+  {
+   "at": "b24.5",
+   "src": 605.12,
+   "speed": 1.0,
+   "shot": 80,
+   "label": "#80",
+   "zoom": 1.04,
+   "zoom_to": 1.1,
+   "edge": "right"
+  },
+  {
+   "at": "b26",
+   "src": 147.2,
+   "speed": 1.0,
+   "shot": 23,
+   "label": "#23",
+   "zoom": 1.04,
+   "zoom_to": 1.1
+  },
+  {
+   "at": "b28.5",
+   "src": 529.11,
+   "speed": 1.0,
+   "shot": 72,
+   "label": "#72",
+   "zoom": 1.04,
+   "zoom_to": 1.1,
+   "edge": "left"
+  },
+  {
+   "at": "b30",
+   "src": 511.52,
+   "speed": 1.0,
+   "shot": 71,
+   "label": "#71",
+   "zoom": 1.04,
+   "zoom_to": 1.1,
+   "flash": 6
+  },
+  {
+   "at": "b32",
+   "src": 84.86,
+   "speed": 1.0,
+   "shot": 18,
+   "label": "#18",
+   "zoom": 1.04,
+   "zoom_to": 1.1,
+   "edge": "right",
+   "flash": 5
+  },
+  {
+   "at": "b33.5",
+   "src": 297.13,
+   "speed": 1.0,
+   "shot": 46,
+   "label": "#46",
+   "zoom": 1.04,
+   "zoom_to": 1.1,
+   "flash": 4
+  },
+  {
+   "at": "b35",
+   "src": 380.22,
+   "speed": 1.0,
+   "shot": 56,
+   "label": "#56",
+   "zoom": 1.04,
+   "zoom_to": 1.1,
+   "edge": "left",
+   "flash": 4
+  },
+  {
+   "at": "b36.5",
+   "src": 200.5,
+   "speed": 1.0,
+   "shot": 30,
+   "label": "#30",
+   "zoom": 1.04,
+   "zoom_to": 1.1
+  },
+  {
+   "at": "b38",
+   "src": 636.02,
+   "speed": 1.0,
+   "shot": 85,
+   "label": "#85",
+   "zoom": 1.04,
+   "zoom_to": 1.1,
+   "edge": "right"
+  },
+  {
+   "at": "b40.5",
+   "src": 677.81,
+   "speed": 1.0,
+   "shot": 88,
+   "label": "#88",
+   "zoom": 1.04,
+   "zoom_to": 1.1,
+   "flash": 5
+  },
+  {
+   "at": "b42",
+   "src": 315.5,
+   "speed": 1.0,
+   "shot": 48,
+   "label": "#48",
+   "zoom": 1.04,
+   "zoom_to": 1.1,
+   "edge": "left"
+  },
+  {
+   "at": "b43.5",
+   "src": 345.759,
+   "speed": 1.0,
+   "shot": 52,
+   "label": "#52",
+   "zoom": 1.04,
+   "zoom_to": 1.1
+  },
+  {
+   "at": "b46",
+   "src": 336.767,
+   "speed": 1.0,
+   "shot": 51,
+   "label": "#51",
+   "zoom": 1.04,
+   "zoom_to": 1.1,
+   "edge": "right"
+  },
+  {
+   "at": "b47.5",
+   "src": 282.55,
+   "speed": 1.0,
+   "shot": 43,
+   "label": "#43",
+   "zoom": 1.04,
+   "zoom_to": 1.1,
+   "flash": 3
+  },
+  {
+   "at": "b49",
+   "src": 224.405,
+   "speed": 1.0,
+   "shot": 33,
+   "label": "#33",
+   "zoom": 1.14,
+   "zoom_to": 1.18,
+   "edge": "left",
+   "flash": 4,
+   "center": [
+    0.56,
+    0.42
+   ]
+  },
+  {
+   "at": "b50.5",
+   "src": 140.132,
+   "speed": 1.0,
+   "shot": 22,
+   "label": "#22",
+   "zoom": 1.04,
+   "zoom_to": 1.1
+  },
+  {
+   "at": "b52",
+   "src": 670.407,
+   "speed": 1.0,
+   "shot": 87,
+   "label": "#87",
+   "zoom": 1.04,
+   "zoom_to": 1.1,
+   "edge": "right",
+   "flash": 3
+  },
+  {
+   "at": "b53",
+   "src": 626.575,
+   "speed": 1.0,
+   "shot": 83,
+   "label": "#83",
+   "zoom": 1.04,
+   "zoom_to": 1.1
+  },
+  {
+   "at": "b54.5",
+   "src": 641.263,
+   "speed": 1.0,
+   "shot": 85,
+   "label": "#85",
+   "zoom": 1.04,
+   "zoom_to": 1.1,
+   "edge": "left",
+   "flash": 6
+  }
+ ],
+ "devices": [
+  {
+   "type": "focus",
+   "at": "f3",
+   "frames": 2
+  },
+  {
+   "type": "title",
+   "at": "b1",
+   "frames": 74
+  },
+  {
+   "type": "vertical",
+   "at": "b12",
+   "frames": 24,
+   "from": "right"
+  },
+  {
+   "type": "whip",
+   "at": "b14",
+   "frames": 3,
+   "dir": 1
+  },
+  {
+   "type": "diagonal",
+   "at": "b15",
+   "frames": 21,
+   "dir": 1
+  },
+  {
+   "type": "diagonal",
+   "at": "b16.5",
+   "frames": 21,
+   "dir": -1
+  },
+  {
+   "type": "panels",
+   "at": "b19",
+   "frames": 13
+  },
+  {
+   "type": "rise",
+   "at": "b20.5",
+   "frames": 12
+  },
+  {
+   "type": "whip",
+   "at": "b24.5",
+   "frames": 3,
+   "dir": -1
+  },
+  {
+   "type": "steps",
+   "at": "f315",
+   "frames": 10
+  },
+  {
+   "type": "diagonal",
+   "at": "b26.5",
+   "frames": 22,
+   "pivot": true
+  },
+  {
+   "type": "border",
+   "at": "b35",
+   "frames": 4
+  },
+  {
+   "type": "panels",
+   "at": "b37",
+   "frames": 13
+  },
+  {
+   "type": "vertical",
+   "at": "b38.5",
+   "frames": 24,
+   "from": "left"
+  },
+  {
+   "type": "whip",
+   "at": "b42",
+   "frames": 3,
+   "dir": 1
+  },
+  {
+   "type": "diagonal",
+   "at": "b44",
+   "frames": 22,
+   "dir": -1
+  },
+  {
+   "type": "rise",
+   "at": "b46.5",
+   "frames": 13
+  },
+  {
+   "type": "flicker",
+   "at": "b51",
+   "frames": 12,
+   "word": false
+  },
+  {
+   "type": "outro",
+   "at": "f686",
+   "frames": 25
+  }
+ ],
+ "pool": [],
+ "sfx": "auto"
+}

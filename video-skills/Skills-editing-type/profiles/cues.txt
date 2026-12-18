@@ -1,0 +1,23 @@
+TH01|64|eclipse|shape-star4-black|Beri jarak antara aksen bintang dan huruf utama.
+TH01|125|amethyst|hero-astronaut-flower|Untuk tema kreativitas, isi kartu vertikal dengan figur di sepertiga bawah.
+TH01|379|skylight|hero-astronaut-sitting|Untuk topik refleksi, letakkan figur di tepi bawah saat bidang melebar.
+TH02|131|graphite|grid-window-shadow|Pakai sebagai alas. Animasikan balok timeline secara terpisah.
+TH02|456|lightbox|camera-lens headphones laptop-macbook|Jika membahas produksi, tampilkan urutan kamera, suara dan penyuntingan.
+TH02|710|graphite|grid-clean-upscaled|Tambahkan folder di atas grid. Sesuaikan durasi sebelum masuk ke wajah.
+TH03|68|eclipse|statue-half-face-marble|Gunakan sebagai isi bidang diagonal saat tema menyangkut identitas.
+TH03|208|eclipse|prop-hourglass-obsidian|Untuk narasi kelelahan, ganti warna dengan siluet jam pada jeda.
+TH04|80|cortex|statue-marble-phone|Gunakan patung pengguna ponsel untuk menggambarkan konsumsi media.
+TH04|464|lightbox|iphone-pro|Pakai mesh Screen. Sisakan ruang bagi tombol asli rekaman.
+TH05|77|graphite|grid-clean-upscaled|Gunakan satu latar saja, termasuk bila template sudah menyediakan grid.
+TH05|146|amethyst|shape-star4-chrome|Tambahkan satu kilau saat keempat kartu bertemu.
+TH06|127|cortex|prop-question-mark-black|Masukkan tanda tanya sejenak sesudah kata masalah.
+TH06|190|cortex|lightbulb|Saat membahas solusi, gunakan lampu sebagai metafora alternatif.
+TH06|221|cortex|statue-coding-desk|Tampilkan patung beserta meja untuk topik beban kerja digital.
+TH06|451|skylight|sticker-megaphone-halftone|Untuk topik komunikasi tim, gunakan ikon kecil ketika gambar penuh menghilang.
+TH07|246|lightbox|iphone-pro|Tahan tampilan frontal selama bagian layar perlu dibaca.
+TH07|421|graphite|ipad-pro|Gunakan tablet bila kolom data terlalu rapat pada ponsel.
+TH07|1016|lightbox|coin-dollar|Hanya untuk topik uang secara umum. Jangan gunakan untuk mewakili mata uang lain.
+TH08|84|graphite|clock-analog|Animasi jarum mengikuti durasi aktual bila formatnya hitung mundur.
+TH08|599|lightbox|macbook-pro-m3-rigged|Masukkan rekaman timeline pengguna ke mesh Screen.
+TH08|1777|graphite|monitor-single|Jaga tulisan layar terbaca ketika menampilkan alat.
+TH08|2325|lightbox|shape-star4-chrome|Aksen opsional kecil di luar area teks CTA jika sesuai palet.

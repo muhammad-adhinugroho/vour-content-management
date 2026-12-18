@@ -1,0 +1,141 @@
+{
+ "guardrails": [
+  {
+   "id": "one-poster-per-phrase",
+   "area": "structure",
+   "rule": "One poster per phrase, 1.2-3.5 s each; the cut comes 0-4 frames before the next phrase",
+   "metric": "pacing.shot_median_s",
+   "op": "between",
+   "value": [
+    1.1,
+    2.4
+   ],
+   "measured": "ref 1.45 s a shot (9 cuts in 13 s, by eye)",
+   "hard": true,
+   "check": "auto"
+  },
+  {
+   "id": "longest",
+   "area": "pacing",
+   "rule": "No poster holds longer than 4 s",
+   "metric": "pacing.shot_max_s",
+   "op": "<=",
+   "value": 4.0,
+   "hard": true,
+   "check": "auto"
+  },
+  {
+   "id": "palette",
+   "area": "colour",
+   "rule": "Black, white, warm grey and one red. Nothing else has colour",
+   "hard": true,
+   "check": "eyes"
+  },
+  {
+   "id": "one-subject",
+   "area": "graphics",
+   "rule": "One black-and-white cut-out per poster, and it is a picture of the line",
+   "hard": true,
+   "check": "eyes"
+  },
+  {
+   "id": "one-red",
+   "area": "graphics",
+   "rule": "One big red shape per light poster (disc, rectangle or timer); one small red accent per dark poster",
+   "hard": true,
+   "check": "eyes"
+  },
+  {
+   "id": "worlds",
+   "area": "colour",
+   "rule": "Light and black posters alternate: 45-65% of the time light",
+   "hard": false,
+   "check": "eyes"
+  },
+  {
+   "id": "words",
+   "area": "type",
+   "rule": "Never more than 6 words on screen",
+   "metric": "captions.words_max",
+   "op": "<=",
+   "value": 6,
+   "hard": true,
+   "check": "auto"
+  },
+  {
+   "id": "two-sizes",
+   "area": "type",
+   "rule": "Two sizes, big = 1.5-1.8x small, lowercase, tracking about -6%, the big line climbs into the small one",
+   "hard": true,
+   "check": "eyes"
+  },
+  {
+   "id": "type-zone",
+   "area": "type",
+   "rule": "Type sits 12-62% down the frame, inside 80 px side margins, clear of the Shorts buttons",
+   "metric": "captions.y_pct_median",
+   "op": "between",
+   "value": [
+    12,
+    62
+   ],
+   "hard": true,
+   "check": "eyes"
+  },
+  {
+   "id": "onset",
+   "area": "type",
+   "rule": "Every word lands on its own onset (2 frames early), fades and rises over 7-8 frames",
+   "hard": true,
+   "check": "eyes"
+  },
+  {
+   "id": "throw",
+   "area": "camera",
+   "rule": "Out and in share one direction; hard cut at peak speed; no blur, dissolve or flash",
+   "hard": true,
+   "check": "eyes"
+  },
+  {
+   "id": "never-still",
+   "area": "camera",
+   "rule": "Something moves on every frame; margin type stays pinned",
+   "hard": true,
+   "check": "eyes"
+  },
+  {
+   "id": "loud",
+   "area": "sound",
+   "rule": "-14 LUFS, true peak under -1 dBTP, bed ~8 dB under the voice, sound cut dead on the end card",
+   "metric": "sound.lufs",
+   "op": "between",
+   "value": [
+    -15.5,
+    -13
+   ],
+   "hard": true,
+   "check": "auto"
+  },
+  {
+   "id": "never-ip",
+   "area": "never",
+   "rule": "No film stills, film characters, celebrities, brand logos or other designers' posters",
+   "hard": true,
+   "check": "eyes"
+  },
+  {
+   "id": "never-fake",
+   "area": "never",
+   "rule": "The user is only ever a real frame of their own footage",
+   "hard": true,
+   "check": "eyes"
+  },
+  {
+   "id": "never-edge",
+   "area": "never",
+   "rule": "Cut-outs never show a straight cut edge inside the frame (block bottoms, sleeves): run them past the frame",
+   "hard": true,
+   "check": "eyes"
+  }
+ ]
+}

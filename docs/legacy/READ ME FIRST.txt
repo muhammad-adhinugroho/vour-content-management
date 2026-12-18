@@ -1,0 +1,38 @@
+NEXTPHASE — EDITOR V1 (free Claude Code skill)
+
+The documentary edit. Hand Claude a plain talking-head recording: it finds the real evidence for
+every line you say online, re-colours it, and cuts it into a fast documentary edit, a new picture
+every 0.6-1.5 seconds, rendered on your own computer.
+
+  - Almost every picture is real: the company's own pages, posts and launch films, public-domain
+    archive footage, NASA and Wikimedia images, rebuilt app screens fed with real data.
+  - Every found image re-coloured (teal split, hard black and white, amber, negative flashes).
+    Your own face stays raw and natural.
+  - Devices measured frame by frame off three documentary reels: tile-flash reveals, you cut out
+    in front of a world that changes behind you with a huge red word behind your head, cards
+    popping one per word, a 3D wall of cards, 2-frame strobes, datamoshes.
+  - A click on every change, placed by the devices themselves, and a music bed that cuts out
+    under your punchline.
+
+HOW TO INSTALL (about 5-10 minutes)
+  1. Download NextPhase-EditorV1.zip. Leave it in your Downloads folder.
+  2. Open Claude Code in any folder.
+  3. Open "SETUP-PROMPT (copy-paste).txt" (in this folder AND inside the zip), copy all of it,
+     paste it into Claude Code and press Enter.
+  4. Claude installs everything, asks if you want the cut-out device (a 1 GB one-time download),
+     and renders a 7-second test video to prove it works.
+  5. Start a new Claude Code session and say:
+       "Edit ~/Desktop/my-video.mov with editor-v1"
+
+Claude shows you the plan (every line, its picture, its source and licence) before it builds,
+then renders and opens the video for you to review. It never posts or uploads anything.
+
+WHAT YOU NEED
+  Claude Code, on macOS or Linux (Windows: inside WSL). Everything else is free and the setup
+  prompt installs it for you (Node.js, ffmpeg, Python, Google Chrome). No paid APIs, credits or
+  sign-ups.
+
+NOT INCLUDED
+  Music (bring a track you have the rights to), and footage that belongs to other people.
+  The sound effects are generated in code and free to use. Claude flags anything whose rights are
+  unclear before it renders; the final call on what you publish is yours.

@@ -1,0 +1,47 @@
+@font-face { font-family: 'BM'; src: url('fonts/BodoniModa-Italic.ttf') format('truetype'); font-weight: 400 900; font-style: italic; }
+@font-face { font-family: 'IN'; src: url('fonts/Inter.ttf') format('truetype'); font-weight: 100 900; }
+:root { --violet: #7a1fc8; --violet-deep: #5d0fa8; --lilac: #e6d4f4; --ink: #36303e; --red: #c8142f; }
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { overflow: hidden; background: #e6d4f4; }
+#root { position: relative; width: 1080px; height: 1920px; overflow: hidden; background: #e6d4f4; font-family: 'IN', Arial, sans-serif; color: var(--ink); }
+#stage, #back, .scene { position: absolute; inset: 0; overflow: hidden; }
+#faceBase, #faceCut { position: absolute; left: -210px; top: 0; width: 1500px; height: 1920px; transform-origin: 750px 960px; visibility: hidden; }
+#faceBase video, #faceCut video { position: absolute; left: 0; top: 0; width: 1500px; height: 1920px; }
+#faceBase { z-index: 0; } #back { z-index: 1; isolation: isolate; } #faceCut { z-index: 2; } #stage { z-index: 3; isolation: isolate; }
+#bloom { position: absolute; inset: 0; z-index: 9; pointer-events: none; opacity: 0;
+  background: radial-gradient(ellipse 70% 55% at 45% 40%, #ffffff 0%, #fdfbff 45%, #f3e9fb 100%); }
+.scene { display: none; }
+/* the page: lavender, lighter at the top, a soft white haze up left (measured on the reference: #e7d6f3 top, #e4cdf3 middle, #dab7f4 bottom) */
+.ground { position: absolute; inset: 0; }
+.lilac .ground { background:
+  radial-gradient(ellipse 75% 38% at 26% 9%, rgba(255,255,255,.78) 0%, rgba(255,255,255,0) 72%),
+  radial-gradient(ellipse 60% 30% at 80% 96%, rgba(196,150,240,.45) 0%, rgba(196,150,240,0) 70%),
+  linear-gradient(180deg, #efe3f8 0%, #e7d5f4 38%, #e2caf3 68%, #d6b2f2 100%); }
+.white .ground { background: radial-gradient(ellipse 80% 60% at 50% 40%, #ffffff 0%, #f6effb 55%, #e9dbf5 100%); }
+.violet .ground { background: linear-gradient(180deg, #e9dcf4 0%, #dcc4f0 100%); }
+.l { position: absolute; left: 0; top: 0; will-change: transform; transform-origin: 0 0; }
+.c { position: absolute; transform: translate(-50%, -50%); }
+.c img { display: block; }
+.grid { position: absolute; left: 0; width: 1080px; pointer-events: none; }
+.blk { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.ln { position: absolute; left: 0; top: 0; white-space: nowrap; line-height: 1; }
+.ln.serif { font-family: 'BM', serif; font-style: italic; font-weight: 700; letter-spacing: -0.01em; font-variation-settings: 'opsz' 28; }
+.ln.sans { font-family: 'IN', Arial, sans-serif; font-weight: 500; letter-spacing: -0.012em; color: var(--ink);
+  text-shadow: 0 2px 7px rgba(70, 30, 110, .16); }
+.ln.sans.caps { text-transform: uppercase; font-weight: 600; letter-spacing: 0.005em; }
+.ln .ch, .ln .w { display: inline-block; white-space: pre; will-change: transform, opacity, filter; }
+/* the display word: deep violet that gets lighter towards the top, a soft violet shadow under it */
+.fill-grad .ch { background: linear-gradient(180deg, #a654ea 0%, #8a2fd2 48%, #6612b6 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.fill-grad { filter: drop-shadow(0 7px 12px rgba(95, 25, 150, .22)); }
+.fill-grad .ch.em, .fill-white .ch.em { background: linear-gradient(180deg, #e2283f 0%, #c3112c 55%, #9c0a22 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.fill-red .ch { background: linear-gradient(180deg, #e2283f 0%, #c3112c 55%, #9c0a22 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.fill-red { filter: drop-shadow(0 6px 10px rgba(140, 10, 40, .2)); }
+.fill-white .ch { color: #fff; }
+.fill-white { filter: drop-shadow(0 10px 14px rgba(40, 0, 80, .45)) drop-shadow(0 2px 3px rgba(40, 0, 80, .35)); }
+.fill-ink .ch { color: #2c2533; }
+.sans.on-violet { color: #fff; text-shadow: 0 4px 10px rgba(40, 0, 80, .45); }
+.label { font-family: 'IN', Arial, sans-serif; font-weight: 650; font-size: 27px; letter-spacing: .12em; text-transform: uppercase; color: #5b4f66; white-space: nowrap; }
+.phone { position: relative; border-radius: 54px; background: #0d0b10; padding: 13px; box-shadow: 0 30px 60px rgba(70, 20, 120, .32), 0 6px 14px rgba(40, 10, 70, .25), inset 0 0 0 2px #2a2530; }
+.phone .scr { position: relative; width: 100%; height: 100%; border-radius: 42px; overflow: hidden; background: #000; }
+.phone .scr img, .phone .scr video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.phone .gl { position: absolute; inset: 0; border-radius: 42px; background: linear-gradient(125deg, rgba(255,255,255,.22) 0%, rgba(255,255,255,0) 32%); }

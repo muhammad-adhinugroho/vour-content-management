@@ -1,0 +1,9 @@
+Amethyst object library (gem, crystal, queen, rook_black, link, card, zero, play, crown, cursor, timeline): rendered locally in Blender (Cycles) with scripts/glass.py - own work, free to use. Only Blender's bundled studio HDRI (studiolights/world/studio.exr, ships with Blender) and the system Arial Black font for the $0 text are used; no downloads.
+people/bust3.webp	File:Gray-haired man portrait (Unsplash).jpg	CC0	https://commons.wikimedia.org/wiki/File:Gray-haired_man_portrait_(Unsplash).jpg	(cut out as a black silhouette)
+people/bust4.webp	File:Always smile (Unsplash).jpg	CC0	https://commons.wikimedia.org/wiki/File:Always_smile_(Unsplash).jpg	(cut out as a black silhouette)
+people/bust1.webp	File:Brunette woman portrait (Unsplash).jpg	CC0	https://commons.wikimedia.org/wiki/File:Brunette_woman_portrait_(Unsplash).jpg	(cut out as a black silhouette)
+people/bust5.webp	File:Fashionable woman and bokeh (Unsplash).jpg	CC0	https://commons.wikimedia.org/wiki/File:Fashionable_woman_and_bokeh_(Unsplash).jpg	(cut out as a black silhouette)
+people/walk1.webp	File:Walking by the fire station (Unsplash).jpg	CC0	https://commons.wikimedia.org/wiki/File:Walking_by_the_fire_station_(Unsplash).jpg	(cut out as a black silhouette)
+people/bust2.webp	File:Bearded man in hoodie (Unsplash).jpg	CC0	https://commons.wikimedia.org/wiki/File:Bearded_man_in_hoodie_(Unsplash).jpg	(cut out as a black silhouette)
+people/walk3.webp	File:Career Path (Unsplash).jpg	CC0	https://commons.wikimedia.org/wiki/File:Career_Path_(Unsplash).jpg	(cut out as a black silhouette)
+people/walk2.webp	File:Caught In The Middle (Unsplash).jpg	CC0	https://commons.wikimedia.org/wiki/File:Caught_In_The_Middle_(Unsplash).jpg	(cut out as a black silhouette)

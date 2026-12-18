@@ -1,0 +1,178 @@
+{
+ "about": "Limits for a 20-30 s gym edit at 30 fps, scaled from a frame-by-frame study of a 14.8 s reference (see GUARDRAILS.md for where each number comes from). Ranges are inclusive. soft = reported as WARN, not FAIL.",
+ "fps": 30,
+ "length_s": [
+  20,
+  30
+ ],
+ "lead_f": [
+  2,
+  4
+ ],
+ "hook_s": 5,
+ "hook_shot_f": [
+  78,
+  103
+ ],
+ "lead_min_f": [
+  10,
+  16
+ ],
+ "lead_median_f": [
+  15,
+  24
+ ],
+ "lead_max_body_f": [
+  30,
+  56
+ ],
+ "hook_cps": [
+  0.6,
+  1.2
+ ],
+ "body_cps": [
+  1.0,
+  1.6
+ ],
+ "flash_per_10s": [
+  4.7,
+  6.9
+ ],
+ "flash_f": [
+  3,
+  7
+ ],
+ "flash_min_spacing_f": 15,
+ "flash_min_empty_f": 11,
+ "effect_share": [
+  0.5,
+  0.69
+ ],
+ "clean_share": [
+  0.3,
+  0.5
+ ],
+ "mono_layer_share": [
+  0.3,
+  0.53
+ ],
+ "whole_bw_share": [
+  0,
+  0.025
+ ],
+ "title_count": 1,
+ "title_f": [
+  60,
+  85
+ ],
+ "title_share": [
+  0.05,
+  0.18
+ ],
+ "max_layers": 2,
+ "plate_f": [
+  2,
+  4
+ ],
+ "devices": {
+  "vertical": [
+   0.45,
+   1.15,
+   24,
+   36
+  ],
+  "diagonal": [
+   1.0,
+   2.4,
+   17,
+   26
+  ],
+  "panels": [
+   0.45,
+   1.2,
+   12,
+   23
+  ],
+  "rise": [
+   0.4,
+   1.1,
+   10,
+   21
+  ],
+  "steps": [
+   0.3,
+   1.2,
+   8,
+   14
+  ],
+  "whip": [
+   0.45,
+   1.6,
+   2,
+   6
+  ],
+  "border": [
+   0,
+   1.2,
+   2,
+   6
+  ],
+  "flicker": [
+   0,
+   1.2,
+   8,
+   40
+  ],
+  "outro": [
+   1,
+   1,
+   18,
+   29
+  ]
+ },
+ "sync_frames": 1.5,
+ "sfx_per_s": [
+  1.0,
+  2.2
+ ],
+ "hits_per_s": [
+  4.0,
+  7.5
+ ],
+ "hits_window_max": 12,
+ "lufs": [
+  -15,
+  -13
+ ],
+ "true_peak_max": -1.0,
+ "luma": [
+  55,
+  80
+ ],
+ "contrast": [
+  45,
+  67
+ ],
+ "saturation": [
+  0.25,
+  0.45
+ ],
+ "warmth": [
+  -8,
+  10
+ ],
+ "soft": [
+  "hits_per_s",
+  "hits_window_max",
+  "sfx cues per s",
+  "luma",
+  "contrast",
+  "saturation",
+  "warmth",
+  "whole_bw_share",
+  "clean_share",
+  "effect_share",
+  "mono_layer_share",
+  "lead_min_f"
+ ]
+}

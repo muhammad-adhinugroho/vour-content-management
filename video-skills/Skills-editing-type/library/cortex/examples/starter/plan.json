@@ -1,0 +1,22 @@
+{
+  "dur": 20.0,
+  "scenes": [
+    { "id": "open", "type": "open", "t0": 0, "t1": 3.8, "objects": ["bulb", "cine", "tv", "reel", "watch_face"], "word": { "text": "WORD...", "t": 0.7 } },
+    { "id": "photo1", "type": "photo", "t0": 3.8, "t1": 6.0, "img": "photo1.jpg", "tint": "warm" },
+    { "id": "screen1", "type": "crt", "t0": 6.0, "t1": 7.6, "img": "glass:gem", "glow": "#ff9696", "word": "a word", "tw": 6.5 },
+    { "id": "face1", "type": "face", "t0": 7.6, "t1": 11.6, "zoom": [[9.5, 1.15]] },
+    { "id": "me_crt", "type": "facecrt", "t0": 11.6, "t1": 14.6, "in": "leak" },
+    { "id": "pour", "type": "collage", "t0": 14.6, "t1": 19.2, "in": "flash", "groups": [
+      { "t": 14.7, "items": ["tag:captions", "burst:CC", "glass:play"] },
+      { "t": 15.6, "items": ["reel", "glass:zero", "burst:3D"] },
+      { "t": 16.6, "items": ["glass:gem", "tag:AUTO", "gramo"] } ] },
+    { "id": "end", "type": "end", "t0": 19.2, "t1": 20.0, "title": "your title" }
+  ],
+  "neon": [
+    { "t0": 1.1, "t1": 3.6, "x": 540, "y": 1150, "size": 100, "lines": [[["small", "w", 1.1], ["BIG", "gb", 1.6]], [["small", "w", 2.1], ["word...", "gb", 2.4]]] }
+  ],
+  "captions": [
+    [7.6, 8.4, [["three", "m"], ["or", "s"], ["FOUR", "b"]]]
+  ],
+  "glitches": []
+}

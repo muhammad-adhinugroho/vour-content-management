@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="id">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>Studio teknologi · Vour Content Management</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #111314;
+      color: #f7f8f3;
+      font: 15px/1.5 system-ui;
+    }
+    header,
+    main,
+    footer {
+      max-width: 1340px;
+      margin: auto;
+      padding: 24px 4vw;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid #383b3a;
+    }
+    small {
+      color: #bdf3a4;
+      font: 600 12px monospace;
+      letter-spacing: 2px;
+    }
+    h1 {
+      font-size: clamp(32px, 5vw, 60px);
+      letter-spacing: -0.05em;
+      line-height: 1;
+      margin: 10px 0;
+    }
+    p {
+      color: #b9c0c0;
+      max-width: 80ch;
+    }
+    a {
+      color: #bdf3a4;
+    }
+    nav {
+      display: flex;
+      gap: 7px;
+      flex-wrap: wrap;
+      margin: 20px 0;
+    }
+    button,
+    select,
+    input {
+      font: inherit;
+      color: inherit;
+      background: #222526;
+      border: 1px solid #414647;
+      padding: 9px 14px;
+      border-radius: 9px;
+      max-width: 100%;
+    }
+    button,
+    select {
+      cursor: pointer;
+    }
+    button:hover,
+    button.on {
+      color: #131615;
+      background: #bdf3a4;
+    }
+    section {
+      display: grid;
+      grid-template-columns: 1.4fr 1fr;
+      gap: 26px;
+      margin-top: 18px;
+    }
+    canvas {
+      display: block;
+      background: radial-gradient(#fff, #d9dce0);
+      width: 100%;
+      border-radius: 15px;
+    }
+    body.mono canvas {
+      background:
+        linear-gradient(90deg, #0001 1px, transparent 1px),
+        linear-gradient(#0001 1px, transparent 1px), #dedede;
+      background-size: 34px 34px;
+    }
+    aside {
+      align-self: center;
+    }
+    h2 {
+      margin: 6px 0 12px;
+      letter-spacing: -0.04em;
+      font-size: 32px;
+    }
+    #time {
+      width: 100%;
+      padding: 0;
+      accent-color: #bdf3a4;
+    }
+    #options {
+      display: grid;
+      gap: 10px;
+    }
+    pre {
+      white-space: pre-wrap;
+      background: #232727;
+      border-radius: 10px;
+      padding: 15px;
+      color: #d5efd3;
+      overflow-wrap: anywhere;
+    }
+    #list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(137px, 1fr));
+      gap: 10px;
+    }
+    #list button {
+      padding: 6px 6px 10px;
+      font-size: 14px;
+    }
+    img {
+      width: 100%;
+      background: #e4e6e6;
+      border-radius: 6px;
+      display: block;
+      margin-bottom: 6px;
+    }
+    footer {
+      padding-bottom: 60px;
+    }
+    header div {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    label {
+      font-size: 13px;
+      color: #c2c8ca;
+    }
+    @media (max-width: 740px) {
+      section {
+        grid-template-columns: 1fr;
+      }
+      header {
+        display: block;
+      }
+      header div {
+        margin-top: 14px;
+      }
+      nav {
+        margin: 12px 0;
+      }
+    }
+  </style>
+  <header>
+    <small>EDIT VIDEO　 /　 STUDIO TEKNOLOGI</small>
+    <div>
+      <a href="GUIDE.md">Panduan</a><a href="mapping.csv">Peta aset</a
+      ><a href="examples/lightbox.mp4">Demo Lightbox</a
+      ><a href="examples/graphite.mp4">Demo Graphite</a>
+    </div>
+  </header>
+  <main>
+    <h1>Motion graphics</h1>
+    <p>6 skill · 40 komponen · 2 palet</p>
+    <nav id="styles"></nav>
+    <p id="brief"></p>
+    <section>
+      <div>
+        <canvas width="1000" height="800" id="view"></canvas
+        ><input
+          type="range"
+          id="time"
+          min="0"
+          max="1000"
+          aria-label="Posisi animasi"
+        />
+      </div>
+      <aside>
+        <small id="category"></small>
+        <h2 id="name"></h2>
+        <div id="options">
+          <select id="theme" aria-label="Gaya">
+            <option value="lightbox">Lightbox</option>
+            <option value="graphite">Graphite</option>
+          </select>
+          <input
+            id="title"
+            placeholder="Judul opsional"
+            aria-label="Judul"
+          /><label id="screen"
+            >Gambar layar lokal
+            <input
+              id="upload"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+          /></label>
+        </div>
+        <nav>
+          <button id="pause">Jeda</button><button id="save">Unduh PNG</button
+          ><button id="copy">Salin kode</button>
+        </nav>
+        <pre id="code"></pre>
+        <p>
+          Data dan layar bawaan adalah simulasi. Ganti dengan materi proyek
+          sebelum produksi.
+        </p>
+      </aside>
+    </section>
+    <nav>
+      <input
+        id="search"
+        type="search"
+        placeholder="Cari komponen"
+        aria-label="Pencarian"
+      />
+      <p id="count"></p>
+    </nav>
+    <div id="list"></div>
+  </main>
+  <footer><small>LOKAL　 /　 TANPA UPLOAD</small></footer>
+  <script src="kit/tech.js"></script>
+  <script src="kit/profiles.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let mode = "",
+      kind = "responsive",
+      playing = true,
+      t = 0,
+      last = 0,
+      im = null;
+    const opts = () => ({
+      theme: $("theme").value,
+      title: $("title").value || undefined,
+      image: im,
+    });
+    function draw() {
+      TechKit.draw($("view"), kind, t, opts());
+      $("time").value = t * 1000;
+    }
+    function tick(ms) {
+      if (playing && ms - last > 32) {
+        t = (t + Math.min(ms - last, 70) / 3500) % 1;
+        last = ms;
+        draw();
+      }
+      requestAnimationFrame(tick);
+    }
+    function update() {
+      const theme = opts().theme;
+      document.body.className = theme === "graphite" ? "mono" : "";
+      $("name").textContent = kind;
+      $("category").textContent = Object.keys(TechKit.groups)
+        .find((k) => TechKit.groups[k].split(" ").includes(kind))
+        .toUpperCase();
+      $("screen").hidden = ![
+        "responsive",
+        "browser",
+        "tablet",
+        "phone",
+        "laptop",
+        "monitor",
+        "redesign",
+      ].includes(kind);
+      const params = {
+        kind,
+        title: opts().title,
+        src:
+          im && !$("screen").hidden
+            ? "assets/" + $("upload").files[0].name
+            : undefined,
+      };
+      $("code").textContent =
+        theme === "lightbox"
+          ? "techScene(" + JSON.stringify({ ...params, s: 2, e: 5 }) + ")"
+          : JSON.stringify({
+              on: 2,
+              off: 5,
+              title: [["Judul", 2]],
+              tech: params,
+            });
+      $("copy").textContent = "Salin kode";
+      draw();
+    }
+    function list() {
+      const items = (
+        mode ? profiles[mode].components.split(" ") : TechKit.kinds
+      ).filter((n) => n.includes($("search").value.toLowerCase()));
+      $("list").replaceChildren();
+      for (const n of items) {
+        const b = document.createElement("button"),
+          i = document.createElement("img");
+        i.src = "exports/" + opts().theme + "/" + n + ".png";
+        i.alt = "";
+        b.append(i, n);
+        b.className = n === kind ? "on" : "";
+        b.onclick = () => {
+          kind = n;
+          t = 0;
+          playing = true;
+          $("pause").textContent = "Jeda";
+          $("title").value = "";
+          update();
+          list();
+          $("view").scrollIntoView({ block: "nearest" });
+        };
+        $("list").append(b);
+      }
+      $("count").textContent = items.length + " komponen";
+    }
+    for (const k of ["", ...Object.keys(profiles)]) {
+      const b = document.createElement("button");
+      b.textContent = k ? profiles[k].label : "Semua";
+      b.className = k ? "" : "on";
+      b.onclick = () => {
+        mode = k;
+        for (const a of $("styles").children) a.classList.toggle("on", a === b);
+        $("brief").textContent = k
+          ? profiles[k].description + " · " + profiles[k].base.join(" + ")
+          : "";
+        kind = k ? profiles[k].components.split(" ")[0] : "responsive";
+        $("theme").value = [
+          "tech-education",
+          "tech-security",
+          "tech-podcast",
+        ].includes(k)
+          ? "graphite"
+          : "lightbox";
+        $("search").value = "";
+        $("title").value = "";
+        t = 0.1;
+        update();
+        list();
+      };
+      $("styles").append(b);
+    }
+    $("time").oninput = () => {
+      playing = false;
+      $("pause").textContent = "Putar";
+      t = $("time").value / 1000;
+      draw();
+    };
+    $("pause").onclick = () => {
+      playing = !playing;
+      $("pause").textContent = playing ? "Jeda" : "Putar";
+    };
+    $("title").oninput = update;
+    $("theme").onchange = () => {
+      update();
+      list();
+    };
+    $("search").oninput = list;
+    $("upload").onchange = async () => {
+      const f = $("upload").files[0];
+      im = null;
+      if (f) {
+        const a = new Image();
+        a.src = URL.createObjectURL(f);
+        await a.decode();
+        im = a;
+        URL.revokeObjectURL(a.src);
+      }
+      update();
+    };
+    $("save").onclick = () => {
+      const a = document.createElement("a");
+      a.download = kind + ".png";
+      a.href = $("view").toDataURL();
+      a.click();
+    };
+    $("copy").onclick = async () => {
+      try {
+        await navigator.clipboard.writeText($("code").textContent);
+        $("copy").textContent = "Tersalin";
+      } catch {
+        const r = document.createRange();
+        r.selectNodeContents($("code"));
+        window.getSelection().removeAllRanges();
+        window.getSelection().addRange(r);
+      }
+    };
+    update();
+    list();
+    requestAnimationFrame(tick);
+  </script>
+</html>

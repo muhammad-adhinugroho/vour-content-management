@@ -1,0 +1,108 @@
+{
+ "about": "Limits for a vlog hook in this look, per second or per share of screen time so they scale with the length. Measured frame by frame on a 10.1 s reference reel (302 frames at 30 fps) and confirmed on two test edits (10-25 s). See GUARDRAILS.md for where every number comes from.",
+ "seconds": [
+  10,
+  25
+ ],
+ "fps": 30,
+ "cuts_per_s": [
+  1.45,
+  1.9
+ ],
+ "shot_s": [
+  0.29,
+  1.07
+ ],
+ "median_shot_s": [
+  0.43,
+  0.64
+ ],
+ "flashes_per_10s": [
+  5.9,
+  8.1
+ ],
+ "flash_frames": [
+  3,
+  5
+ ],
+ "flash_gap_s": [
+  0.4,
+  3.15
+ ],
+ "white_share": [
+  0.06,
+  0.115
+ ],
+ "window_runs_per_10s": [
+  2.8,
+  4.2
+ ],
+ "window_run_s": [
+  0.16,
+  2.85
+ ],
+ "window_share": [
+  0.22,
+  0.46
+ ],
+ "window_width": [
+  0.17,
+  0.4
+ ],
+ "title_s": [
+  1.8,
+  3.2
+ ],
+ "title_left": [
+  0.075,
+  0.1
+ ],
+ "title_top": [
+  0.2,
+  0.25
+ ],
+ "places_per_section": [
+  1,
+  1
+ ],
+ "place_s": [
+  0.8,
+  1.2
+ ],
+ "place_width": [
+  0.4,
+  0.92
+ ],
+ "place_height": [
+  0.5,
+  0.57
+ ],
+ "drop_offset_frames": [
+  0,
+  1
+ ],
+ "whips_per_10s": [
+  1.8,
+  3.2
+ ],
+ "effects_share": [
+  0.4,
+  0.62
+ ],
+ "cuts_on_beat_50ms": [
+  0.6,
+  1.0
+ ],
+ "hits_per_s": [
+  3.0,
+  7.5
+ ],
+ "lufs": [
+  -15,
+  -13
+ ],
+ "true_peak_db": [
+  -100,
+  -1.0
+ ]
+}

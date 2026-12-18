@@ -1,0 +1,21 @@
+Install the free "editor-v1" Claude Code skill for me and prove it works end to end.
+
+1. FIND IT. I downloaded it (probably from Google Drive or Skool). Look in ~/Downloads first, then ~/Desktop, for anything named like "NextPhase-EditorV1". It may be a .zip, a folder, or a .zip inside another .zip. Unzip into a temporary folder as needed until you find skill/editor-v1/SKILL.md whose first lines say "name: editor-v1". If you can't find it, ask me where it is.
+
+2. INSTALL IT to ~/.claude/skills/editor-v1/ (on Windows, do all of this inside WSL). If that folder already exists, rename the old one to editor-v1.backup-<today's date> first. Copy the whole skill folder (SKILL.md, reference/, components/, scripts/, template/, assets/, sfx/), then run: chmod +x ~/.claude/skills/editor-v1/scripts/*.sh
+
+3. SET UP THE TOOLS. Run:  bash ~/.claude/skills/editor-v1/scripts/doctor.sh --install-speech
+   It checks Node.js 22+, ffmpeg and Python 3.9+, and installs (free, no sudo) a private Python environment in ~/.cache/editor-v1, the HyperFrames video renderer and its headless Chrome, GSAP, and the on-device speech model. If anything says MISSING, install it the free, official way for my computer (Node.js LTS from nodejs.org or Homebrew; ffmpeg with Homebrew or apt; Python from python.org; Google Chrome from google.com/chrome). Ask me before any step that needs my password. Re-run doctor.sh until it prints "All set".
+
+4. ASK ME ONE QUESTION, then wait for my answer: "Do you want the cut-out device? It stands you in front of a world that changes behind you, with a huge word behind your head. It needs PyTorch, about 1 GB, one-time download." If I say yes, run:  bash ~/.claude/skills/editor-v1/scripts/doctor.sh --install-matte
+
+5. SHOW ME. Run:  source ~/.claude/skills/editor-v1/scripts/env.sh && "$EV1_PY" ~/.claude/skills/editor-v1/scripts/preview.py
+   It renders a 7-second test of the style from pictures it draws itself (no recording needed), with its sound, and opens it. Look at ~/editor-v1/_preview/preview-sheet.jpg yourself first and tell me if anything looks off.
+
+6. TELL ME in plain words: what you installed and where, that it cost $0, and 3 things I can say next time, for example:
+   - "Edit ~/Desktop/my-video.mov with editor-v1"
+   - "Edit my latest recording in the editor v1 style, use ~/Music/track.mp3 as the bed"
+   - "Plan the editor-v1 edit of ~/Desktop/take2.mov but don't build yet, I want to see the sources first"
+   Also remind me to start a new Claude Code session so the skill loads, and that the skill shows me its plan and the rights flags before it builds, and never posts or uploads anything.
+
+Rules: keep everything free (no paid APIs, credits, accounts or sign-ups). Don't change anything outside ~/.claude/skills/editor-v1, ~/editor-v1, ~/.cache/editor-v1 and the free tools listed above. Never publish, post or upload anything.

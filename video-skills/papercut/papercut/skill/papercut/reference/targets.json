@@ -1,0 +1,253 @@
+{
+ "references": [
+  "ref/01/ref.mp4"
+ ],
+ "targets": {
+  "cuts_per_s": {
+   "median": 0.71,
+   "low": 0.71,
+   "high": 0.71,
+   "n": 1
+  },
+  "median_shot_s": {
+   "median": 1.333,
+   "low": 1.333,
+   "high": 1.333,
+   "n": 1
+  },
+  "p10_shot_s": {
+   "median": 0.44,
+   "low": 0.44,
+   "high": 0.44,
+   "n": 1
+  },
+  "p90_shot_s": {
+   "median": 2.247,
+   "low": 2.247,
+   "high": 2.247,
+   "n": 1
+  },
+  "max_shot_s": {
+   "median": 2.73,
+   "low": 2.73,
+   "high": 2.73,
+   "n": 1
+  },
+  "hook_cuts_per_s": {
+   "median": 0.8,
+   "low": 0.8,
+   "high": 0.8,
+   "n": 1
+  },
+  "body_cuts_per_s": {
+   "median": 0.67,
+   "low": 0.67,
+   "high": 0.67,
+   "n": 1
+  },
+  "jump_zooms_per_min": {
+   "median": 3.55,
+   "low": 3.55,
+   "high": 3.55,
+   "n": 1
+  },
+  "jump_cuts_per_min": {
+   "median": 0.0,
+   "low": 0.0,
+   "high": 0.0,
+   "n": 1
+  },
+  "flashes_per_min": {
+   "median": 0.0,
+   "low": 0.0,
+   "high": 0.0,
+   "n": 1
+  },
+  "soft_transitions_per_min": {
+   "median": 0.0,
+   "low": 0.0,
+   "high": 0.0,
+   "n": 1
+  },
+  "moving_shot_share": {
+   "median": 0.811,
+   "low": 0.811,
+   "high": 0.811,
+   "n": 1
+  },
+  "held_frame_share": {
+   "median": 0.312,
+   "low": 0.312,
+   "high": 0.312,
+   "n": 1
+  },
+  "bw_share": {
+   "median": 0.469,
+   "low": 0.469,
+   "high": 0.469,
+   "n": 1
+  },
+  "strong_colour_share": {
+   "median": 0.099,
+   "low": 0.099,
+   "high": 0.099,
+   "n": 1
+  },
+  "mean_saturation": {
+   "median": 0.136,
+   "low": 0.136,
+   "high": 0.136,
+   "n": 1
+  },
+  "mean_contrast": {
+   "median": 56.5,
+   "low": 56.5,
+   "high": 56.5,
+   "n": 1
+  },
+  "mean_luma": {
+   "median": 31.4,
+   "low": 31.4,
+   "high": 31.4,
+   "n": 1
+  },
+  "crushed_black_share": {
+   "median": 1.0,
+   "low": 1.0,
+   "high": 1.0,
+   "n": 1
+  },
+  "black_screen_share": {
+   "median": 0.112,
+   "low": 0.112,
+   "high": 0.112,
+   "n": 1
+  },
+  "warmth": {
+   "median": 2.8,
+   "low": 2.8,
+   "high": 2.8,
+   "n": 1
+  },
+  "text_on_screen_share": {
+   "median": 0.956,
+   "low": 0.956,
+   "high": 0.956,
+   "n": 1
+  },
+  "caption_share": {
+   "median": 0.779,
+   "low": 0.779,
+   "high": 0.779,
+   "n": 1
+  },
+  "caption_words_median": {
+   "median": 1.0,
+   "low": 1.0,
+   "high": 1.0,
+   "n": 1
+  },
+  "caption_height_pct": {
+   "median": 2.4,
+   "low": 2.4,
+   "high": 2.4,
+   "n": 1
+  },
+  "caption_y_pct": {
+   "median": 50.0,
+   "low": 50.0,
+   "high": 50.0,
+   "n": 1
+  },
+  "caption_caps_share": {
+   "median": 0.05,
+   "low": 0.05,
+   "high": 0.05,
+   "n": 1
+  },
+  "person_share": {
+   "median": 0.426,
+   "low": 0.426,
+   "high": 0.426,
+   "n": 1
+  },
+  "face_share": {
+   "median": 0.426,
+   "low": 0.426,
+   "high": 0.426,
+   "n": 1
+  },
+  "face_height_median": {
+   "median": 0.1,
+   "low": 0.1,
+   "high": 0.1,
+   "n": 1
+  },
+  "lufs": {
+   "median": -14.1,
+   "low": -14.1,
+   "high": -14.1,
+   "n": 1
+  },
+  "bed_under_voice_db": {
+   "median": 8.1,
+   "low": 8.1,
+   "high": 8.1,
+   "n": 1
+  },
+  "bed_under_voice_db_300hz": {
+   "median": 18.3,
+   "low": 18.3,
+   "high": 18.3,
+   "n": 1
+  },
+  "hits_per_s": {
+   "median": 1.24,
+   "low": 1.24,
+   "high": 1.24,
+   "n": 1
+  },
+  "sub_hits_per_min": {
+   "median": 24.85,
+   "low": 24.85,
+   "high": 24.85,
+   "n": 1
+  },
+  "cuts_with_hit": {
+   "median": 0.333,
+   "low": 0.333,
+   "high": 0.333,
+   "n": 1
+  },
+  "cuts_on_beat": {
+   "median": 0.417,
+   "low": 0.417,
+   "high": 0.417,
+   "n": 1
+  },
+  "bed_dropouts_per_min": {
+   "median": 0.0,
+   "low": 0.0,
+   "high": 0.0,
+   "n": 1
+  },
+  "words_per_min": {
+   "median": 145.6,
+   "low": 145.6,
+   "high": 145.6,
+   "n": 1
+  },
+  "cuts_on_word_start": {
+   "median": 0.583,
+   "low": 0.583,
+   "high": 0.583,
+   "n": 1
+  },
+  "words_per_shot": {
+   "median": 3.15,
+   "low": 3.15,
+   "high": 3.15,
+   "n": 1
+  }
+ }
+}
