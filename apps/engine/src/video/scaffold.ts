@@ -3,7 +3,7 @@ import { probeVideoMeta } from "./project";
 import { constants, readFileSync, copyFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
-import { VCM_ROOT, buildToolEnv, EDITS_DIR, EDITING_LIBRARY_ROOT, REFS_DIR, resolveFfmpegBin } from "../paths";
+import { VCM_ROOT, buildToolEnv, EDITS_DIR, EDITING_LIBRARY_ROOT, CANVAS_DIR, REFS_DIR, resolveFfmpegBin } from "../paths";
 
 const execFileAsync = promisify(execFile);
 
@@ -200,7 +200,7 @@ export async function scaffoldProjectFromUpload(opts: {
     }
   }
 
-  const canvasDir = path.join(REFS_DIR, "Canvas", "skill", "canvas");
+  const canvasDir = CANVAS_DIR;
   const guide = path.join(VCM_ROOT, "docs", "visual-styles.md");
   const skillPath = [
     path.join(EDITING_LIBRARY_ROOT, "library", opts.styleSlug, "SKILL.md"),

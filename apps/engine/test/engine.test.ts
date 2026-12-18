@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -51,10 +51,19 @@ describe("@vcm/engine API & integration", () => {
     }
   });
 
+  it("resolves Canvas from the editing library", async () => {
+    const { CANVAS_DIR } = await import("../src/paths");
+    expect(CANVAS_DIR.split(path.sep).join("/")).toMatch(/video-skills\/Skills-editing-type\/library\/canvas$/);
+    // VCM_ROOT points at a temp dir in this suite, so check the real repo checkout.
+    const repoRoot = path.resolve(import.meta.dirname, "../../..");
+    expect(existsSync(path.join(repoRoot, "video-skills/Skills-editing-type/library/canvas/SKILL.md"))).toBe(true);
+  });
+
   it("discovers a local Canvas kit with a playable example", async () => {
     const dir = path.join(tempDir, "workspace/references/Canvas");
-    mkdirSync(path.join(dir, "skill/canvas"), {recursive:true});
-    writeFileSync(path.join(dir, "skill/canvas/SKILL.md"), "Canvas");
+    mkdirSync(path.join(tempDir, "video-skills/Skills-editing-type/library/canvas"), {recursive:true});
+    mkdirSync(dir, {recursive:true});
+    writeFileSync(path.join(tempDir, "video-skills/Skills-editing-type/library/canvas/SKILL.md"), "Canvas");
     writeFileSync(path.join(dir, "Example - short format 9x16.mp4"), "");
     const data = await (await app.request("/api/studio/styles")).json();
     expect(data.styles).toContainEqual(expect.objectContaining({slug:"canvas", previews:[path.join(dir, "Example - short format 9x16.mp4")]}));

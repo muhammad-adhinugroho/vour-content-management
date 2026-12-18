@@ -8,6 +8,7 @@ export const VCM_ROOT = process.env.VCM_ROOT || path.resolve(HERE, "../../..");
 export const ASSETS_DIR = path.join(VCM_ROOT, "assets");
 export const SKILLS_ROOT = path.join(VCM_ROOT, "video-skills");
 export const EDITING_LIBRARY_ROOT = path.join(SKILLS_ROOT, "Skills-editing-type");
+export const CANVAS_DIR = path.join(EDITING_LIBRARY_ROOT, "library", "canvas");
 export const VOUR_EDITOR_ROOT = path.join(SKILLS_ROOT, "VourEditor", "skill", "vour-editor");
 export const FPL_ROOT = path.join(SKILLS_ROOT, "final-phase-lite");
 export const SFX_PACK_DIR = path.join(VOUR_EDITOR_ROOT, "sfx", "71 SFX PACK");

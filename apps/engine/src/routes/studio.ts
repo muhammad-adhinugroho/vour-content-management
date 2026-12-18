@@ -9,7 +9,7 @@ import { promisify } from "node:util";
 import { getDb } from "../db/schema";
 import {
   ASSETS_DIR,
-  REFS_DIR, EDITS_DIR,
+  REFS_DIR, EDITS_DIR, CANVAS_DIR,
   SFX_PACK_DIR,
   buildToolEnv,
   EDITING_LIBRARY_ROOT,
@@ -51,7 +51,7 @@ studioRoutes.get("/styles", async (c) => {
     });
   }
 
-  const canvas = path.join(REFS_DIR, "Canvas", "skill", "canvas");
+  const canvas = CANVAS_DIR;
   if (existsSync(path.join(canvas, "SKILL.md")) && !styles.some(s => s.slug === "canvas")) {
     styles.push({slug: "canvas", title: "Canvas", group: "Featured", skillDir: canvas,
       desc: "Paper, blue ink and editorial typography. Narrated essays, photo sequences and annotated screens in 9:16 or 16:9."});
