@@ -21,21 +21,9 @@ const BASE_STYLES = [
   "vlog-edits",
 ];
 
-const TECH_STYLES = [
-  "tech-crypto",
-  "tech-education",
-  "tech-podcast",
-  "tech-security",
-  "tech-showcase",
-  "tech-viral",
-];
-
 const targets = new Map();
 for (const s of BASE_STYLES) {
   targets.set(s, path.join(VCM_ROOT, "video-skills", "Skills-editing-type", "library", s));
-}
-for (const s of TECH_STYLES) {
-  targets.set(s, path.join(VCM_ROOT, "video-skills", "Skills-editing-type", "tech", "skills", s));
 }
 
 // Check custom reverse-engineered styles inside library if any exist

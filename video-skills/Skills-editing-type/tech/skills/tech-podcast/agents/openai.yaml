@@ -1,4 +1,0 @@
-interface:
-  display_name: "Tech Podcast"
-  short_description: "Potong wawancara teknologi, pengalaman developer, founder story dan talking head menjadi klip podcast dengan fokus pada pembicara"
-  default_prompt: "Gunakan $tech-podcast untuk mengedit rekaman ini sesuai isi dan bahasa sumber."

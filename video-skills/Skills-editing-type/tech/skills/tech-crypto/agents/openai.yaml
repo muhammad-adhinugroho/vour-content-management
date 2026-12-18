@@ -1,4 +1,0 @@
-interface:
-  display_name: "Tech Crypto"
-  short_description: "Edit video edukasi Web3, blockchain, aset digital, wallet dan mekanisme kripto"
-  default_prompt: "Gunakan $tech-crypto untuk mengedit rekaman ini sesuai isi dan bahasa sumber."

@@ -12,10 +12,6 @@ Edit model dan batas caption di `shared-v2`. Jalankan `node shared-v2/sync.mjs` 
 
 Dengan Chrome dan puppeteer-core tersedia, jalankan `node tools/test-v2.cjs /tmp/edit-proofs-v2` lalu `node tools/gallery-v2.cjs /tmp/edit-proofs-v2` untuk memperbarui katalog.
 
-## Konten teknologi
-
-[Studio teknologi](tech/index.html) · [Panduan integrasi](tech/GUIDE.md) · [Peta skill dan aset](tech/mapping.csv)
-
 ## Memilih gaya
 
 | Gaya | Cocok untuk | Referensi | Teknik yang diadaptasi |

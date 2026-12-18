@@ -1,4 +1,0 @@
-interface:
-  display_name: "Tech Security"
-  short_description: "Edit konten edukasi privasi, keamanan akun, cybersecurity defensif, kebocoran data atau awareness penipuan"
-  default_prompt: "Gunakan $tech-security untuk mengedit rekaman ini sesuai isi dan bahasa sumber."
