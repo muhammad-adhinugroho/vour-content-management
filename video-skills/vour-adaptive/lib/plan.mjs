@@ -1,0 +1,176 @@
+// Plan library: validation, 16:9 normalisation, PLAN.md and SFX cue generation.
+// Pure functions over plain JSON-compatible data; no I/O.
+
+import { REGISTERS, AVAILABLE, H_LAYOUTS, SWAP_H, PHASE } from './registers.mjs';
+
+/**
+ * @typedef {[string, number]} Word        word text and its start time in seconds
+ * @typedef {[string, number, 'k'?]} CapWord  'k' marks the accent keyword
+ * @typedef {Object} Beat
+ * @property {number} on
+ * @property {number} off
+ * @property {string} register
+ * @property {Word[]} [lead]               small first-tier words
+ * @property {Word[]} [keyword]            signature keyword words
+ * @property {string} [obj]                3D object id (graphite / lightbox)
+ * @property {string} [asset]              media path (canvas)
+ * @property {string} [subject]            e.g. 'cutout' (lightbox)
+ * @property {string} [sfx]                SFX filename, or 'auto' to use the register default
+ * @typedef {Object} Cap
+ * @property {number} on
+ * @property {number} off
+ * @property {CapWord[]} words
+ * @typedef {Object} Plan
+ * @property {'v'|'h'} format
+ * @property {'talk'|'screen'} mode
+ * @property {'reel'|'long'} target
+ * @property {string} accent               '#rrggbb'
+ * @property {number} dur
+ * @property {number} faceX
+ * @property {{take: string, screen: string|null}} media
+ * @property {Beat[]} beats
+ * @property {Cap[]} caps
+ * @property {{on: number, off: number, text: string}} cta
+ */
+
+const EPS = 1e-6;
+const isNum = (n) => typeof n === 'number' && Number.isFinite(n);
+const fmt = (n) => String(Math.round(n * 1000) / 1000);
+const clock = (n) => n.toFixed(2);
+
+/** Per-beat checks. Each takes (beat, index, plan, errors, warnings). Add new checks (objects, assets) here. */
+const BEAT_CHECKS = [checkRegister, checkScreenMedia, checkHLayout];
+
+function checkRegister(beat, i, plan, errors) {
+  const r = beat.register;
+  if (!REGISTERS.includes(r)) {
+    errors.push(`beat ${i}: unknown register "${r}"`);
+  } else if (!AVAILABLE.has(r)) {
+    const alt = H_LAYOUTS.has(SWAP_H[r]) ? SWAP_H[r] : 'canvas';
+    errors.push(`beat ${i}: register "${r}" arrives in phase ${PHASE[r]}; use "${alt}" or "graphite" for now`);
+  }
+}
+
+function checkScreenMedia(beat, i, plan, errors) {
+  if (beat.register === 'screen' && plan.mode === 'talk' && !plan.media?.screen) {
+    errors.push(`beat ${i}: screen beat needs media.screen in talk mode`);
+  }
+}
+
+function checkHLayout(beat, i, plan, errors) {
+  if (plan.format === 'h' && AVAILABLE.has(beat.register) && !H_LAYOUTS.has(beat.register)) {
+    errors.push(`beat ${i}: ${beat.register} has no 16:9 layout; run normalizeForFormat (swaps to ${SWAP_H[beat.register] ?? 'canvas'})`);
+  }
+}
+
+/** @param {Plan} plan @returns {{errors: string[], warnings: string[]}} */
+export function validatePlan(plan) {
+  const errors = [];
+  const warnings = [];
+  if (!plan || typeof plan !== 'object') return { errors: ['plan must be an object'], warnings };
+
+  if (plan.format !== 'v' && plan.format !== 'h') errors.push('format must be "v" or "h"');
+  if (plan.mode !== 'talk' && plan.mode !== 'screen') errors.push('mode must be "talk" or "screen"');
+  if (plan.target !== 'reel' && plan.target !== 'long') errors.push('target must be "reel" or "long"');
+  if (typeof plan.accent !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(plan.accent)) errors.push('accent must be #rrggbb');
+  if (!isNum(plan.dur) || plan.dur <= 0) errors.push('dur must be a positive number');
+  if (!isNum(plan.faceX)) errors.push('faceX must be a number');
+  if (!plan.media || typeof plan.media.take !== 'string') errors.push('media.take must be a path string');
+  if (plan.mode === 'screen' && !plan.media?.screen) errors.push('mode "screen" needs media.screen');
+
+  if (!Array.isArray(plan.beats) || plan.beats.length === 0) {
+    errors.push('beats must be a non-empty array');
+    return { errors, warnings };
+  }
+  if (!Array.isArray(plan.caps)) errors.push('caps must be an array');
+  if (!plan.cta || !isNum(plan.cta.on) || !isNum(plan.cta.off) || typeof plan.cta.text !== 'string') {
+    errors.push('cta must be {on, off, text}');
+  }
+
+  let shapeOk = true;
+  plan.beats.forEach((b, i) => {
+    if (!b || !isNum(b.on) || !isNum(b.off) || b.off <= b.on) {
+      errors.push(`beat ${i}: on/off must be numbers with off > on`);
+      shapeOk = false;
+    }
+  });
+
+  if (shapeOk) {
+    const beats = plan.beats;
+    if (Math.abs(beats[0].on) > EPS) errors.push(`first beat must start at 0, starts at ${fmt(beats[0].on)}`);
+    for (let i = 1; i < beats.length; i++) {
+      const prev = beats[i - 1].off;
+      const on = beats[i].on;
+      if (beats[i].on < beats[i - 1].on - EPS) errors.push(`beat ${i}: beats are not sorted by on`);
+      else if (on < prev - EPS) errors.push(`beats overlap at ${fmt(on)} (beat ${i - 1} ends ${fmt(prev)})`);
+      else if (on > prev + EPS) errors.push(`gap at ${fmt(prev)} before beat ${i} (starts ${fmt(on)})`);
+    }
+    const end = beats[beats.length - 1].off;
+    if (isNum(plan.dur) && Math.abs(end - plan.dur) > 0.01) {
+      errors.push(`beats end at ${fmt(end)} but dur is ${fmt(plan.dur)}`);
+    }
+  }
+
+  plan.beats.forEach((beat, i) => {
+    if (!beat) return;
+    for (const check of BEAT_CHECKS) check(beat, i, plan, errors, warnings);
+  });
+
+  return { errors, warnings };
+}
+
+/** Returns a deep copy; for format 'h' replaces registers without a 16:9 layout per SWAP_H. */
+export function normalizeForFormat(plan) {
+  const copy = JSON.parse(JSON.stringify(plan));
+  const swaps = [];
+  if (copy.format === 'h') {
+    copy.beats.forEach((b, index) => {
+      if (!H_LAYOUTS.has(b.register) && SWAP_H[b.register]) {
+        swaps.push({ index, from: b.register, to: SWAP_H[b.register] });
+        b.register = SWAP_H[b.register];
+      }
+    });
+  }
+  return { plan: copy, swaps };
+}
+
+const words = (ws) => (ws ?? []).map((w) => w[0]).join(' ');
+const cell = (s) => String(s ?? '').replace(/\|/g, '\\|');
+
+/** @param {Plan} plan */
+export function planToMarkdown(plan) {
+  const rows = plan.beats.map((b) => {
+    const headline = [words(b.lead), words(b.keyword)].filter(Boolean).join(' ');
+    const objAsset = [b.obj, b.asset].filter(Boolean).join(' / ');
+    return `| ${clock(b.on)}–${clock(b.off)} | ${b.register} | ${cell(headline)} | ${cell(objAsset)} | ${cell(b.sfx)} |`;
+  });
+  return [
+    '| Time | Register | Headline | Object / asset | SFX |',
+    '| --- | --- | --- | --- | --- |',
+    ...rows,
+  ].join('\n') + '\n';
+}
+
+/**
+ * SFX cue sheet in the faceless-reel/templates/cues.json shape.
+ * One cue per register change and per beat with an explicit sfx filename.
+ * @param {Plan} plan
+ * @param {Record<string,string>} sfxDefaults register -> filename
+ */
+export function cuesFromPlan(plan, sfxDefaults = {}) {
+  const cues = [];
+  plan.beats.forEach((b, i) => {
+    const changed = i > 0 && b.register !== plan.beats[i - 1].register;
+    const explicit = b.sfx && b.sfx !== 'auto' ? b.sfx : null;
+    if (!explicit && !changed) return;
+    const file = explicit ?? sfxDefaults[b.register];
+    if (!file) return;
+    cues.push({ file, at: b.on, gain: 0.42, max_dur: 0.8 });
+  });
+  return {
+    bgm_gain: 0.11,
+    duck_gain: 0.45,
+    vo_ranges: [[0.1, Math.round((plan.dur - 0.1) * 1000) / 1000]],
+    cues,
+  };
+}
