@@ -31,6 +31,7 @@ export interface ReverseJobRecord {
   styleName: string;
   baseEngine: string;
   agent: string;
+  modelId: string;
   showPlanFirst: boolean;
   stage: number;
   status: "running" | "checkpoint" | "completed" | "failed";
@@ -106,7 +107,7 @@ export async function getReverseJob(id: string): Promise<ReverseJobRecord | null
     styleSlug: String(r.style_slug),
     styleName: String(r.style_name),
     baseEngine: String(r.base_engine),
-    agent: String(r.agent),
+    agent: String(r.agent), modelId: String(r.model_id ?? ""),
     showPlanFirst: Boolean(r.show_plan_first),
     stage: Number(r.stage),
     status: String(r.status) as ReverseJobRecord["status"],
@@ -128,6 +129,7 @@ export async function startReverseEngineerJob(input: {
   styleName: string;
   baseEngine?: string;
   agent?: CliAgentId;
+  modelId?: string;
   showPlanFirst?: boolean;
   testTakePath?: string;
 }): Promise<ReverseJobRecord> {
@@ -138,14 +140,14 @@ export async function startReverseEngineerJob(input: {
 
   const now = Date.now();
   await getDb().execute({
-    sql: `INSERT INTO reverse_jobs (id, style_slug, style_name, base_engine, agent, show_plan_first, stage, status, refs_json, test_take_path, study_summary, signature_moves_json, scorecard_json, logs_json, work_dir, created_at, updated_at)
-          VALUES (?, ?, ?, ?, ?, ?, 1, 'running', ?, ?, '', '[]', '{}', ?, ?, ?, ?)`,
+    sql: `INSERT INTO reverse_jobs (id, style_slug, style_name, base_engine, agent, model_id, show_plan_first, stage, status, refs_json, test_take_path, study_summary, signature_moves_json, scorecard_json, logs_json, work_dir, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, 1, 'running', ?, ?, '', '[]', '{}', ?, ?, ?, ?)`,
     args: [
       id,
       styleSlug,
       input.styleName.trim() || styleSlug,
       input.baseEngine || "auto",
-      input.agent || "claude",
+      input.agent || "claude", input.modelId ?? "",
       input.showPlanFirst === false ? 0 : 1,
       JSON.stringify(input.refs),
       input.testTakePath ?? null,
@@ -212,7 +214,7 @@ async function runStages1to5(job: ReverseJobRecord): Promise<void> {
           : agentId === "freebuff"
             ? "local-freebuff"
             : "local-claude";
-  const provider = createAIProvider(providerKind);
+  const provider = createAIProvider(providerKind, job.modelId);
   if (provider.available && process.env.VCM_SKIP_AI_STUDY !== "1") {
     try {
       const aiStudy = await provider.generateText({

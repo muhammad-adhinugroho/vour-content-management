@@ -26,7 +26,13 @@ final class VideoStudioViewModel {
   var detail: JSON = [:]
   var nle = NLEState()
   var saved: NLEState?
-  var status = "Loading edit"
+  var status = ""
+  var loadingEdit = true
+  var loadingEffects = false
+  var transcribing = false
+  var approving = false
+  var uploading: String?
+  var preparingPreview = false
   var playbackError = ""
   var selected: String?
   var lane = Lane.video
@@ -41,6 +47,7 @@ final class VideoStudioViewModel {
   var marks: [[[Double]]] = []
   var note = ""
   var agent = "claude"
+  var modelID = ""
   var inspector = "Chat"
   var effects: [SFXItem] = []
   var run: JSON = .null
@@ -97,14 +104,19 @@ final class VideoStudioViewModel {
   }
 
   func load(_ manager: EngineProcessManager) async {
+    loadingEdit = true
+    status = ""
     base = manager.baseURL
     api = EngineAPIClient(baseURL: base)
     do {
       detail = try await api.get(route)
+      agent = detail["edit"]["agent"].string
+      modelID = detail["edit"]["modelId"].string
       run = detail["activeRun"]
       nle = try await api.fetchNLE(id: id)
       try Task.checkCancellation()
       saved = nle
+      loadingEdit = false
       live = !entry.isEmpty
       status = ""
       observe()
@@ -131,8 +143,13 @@ final class VideoStudioViewModel {
           }
         }
       }
+      loadingEffects = true
+      defer { loadingEffects = false }
       effects = try await api.fetchSFXCatalog()
-    } catch { status = error.localizedDescription }
+    } catch {
+      loadingEdit = false
+      if !Task.isCancelled { status = error.localizedDescription }
+    }
   }
 
   func close() {
@@ -195,7 +212,9 @@ final class VideoStudioViewModel {
 
   func rebuild() {
     builder?.cancel()
+    preparingPreview = player.currentItem == nil
     builder = Task {
+      defer { if !Task.isCancelled { preparingPreview = false } }
       do {
         try await Task.sleep(for: .milliseconds(90))
         var preview = nle
@@ -298,7 +317,10 @@ final class VideoStudioViewModel {
     if panel.runModal() == .OK, let url = panel.url { upload(url, kind: kind, at: time) }
   }
   private func upload(_ url: URL, kind: String, at start: Double) {
+    guard uploading == nil else { return }
+    uploading = kind
     perform { [self] in
+      defer { uploading = nil }
       let audio = try await api.uploadEditAudio(id: id, kind: kind, fileURL: url)
       let clip = NLEClip(
         source: audio.relPath, sourceOut: audio.duration, timelineStart: start,
@@ -343,9 +365,11 @@ final class VideoStudioViewModel {
     }
   }
   func transcribe() {
+    guard !transcribing else { return }
+    transcribing = true
     perform { [self] in
+      defer { transcribing = false }
       try await persist()
-      status = "Transcribing voice"
       let result = try await api.post(route + "/transcribe")
       detail = try await api.get(route)
       status = "Transcribed \(result["wordCount"].int) words"
@@ -359,7 +383,8 @@ final class VideoStudioViewModel {
     perform { [self] in
       defer { sending = false }
       var payload: [String: JSON] = [
-        "text": .string(note), "agent": .string(agent), "time": .number(time),
+        "text": .string(note), "agent": .string(agent), "modelId": .string(modelID),
+        "time": .number(time),
         "source": .string(live ? "live" : "rendered"), "stopAndSend": .bool(stopAndSend),
       ]
       if live {
@@ -393,11 +418,11 @@ final class VideoStudioViewModel {
     }
   }
   func exportDual() {
+    guard !exporting else { return }
     exporting = true
     perform { [self] in
       defer { exporting = false }
       try await persist()
-      status = "Exporting both sizes"
       _ = try await api.post(route + "/export")
       for i in nle.videoClips.indices
       where nle.videoClips[i].source == ".final-phase-lite/clock.mp4" {
@@ -409,7 +434,10 @@ final class VideoStudioViewModel {
     }
   }
   func approveEdit() {
+    guard !approving else { return }
+    approving = true
     perform { [self] in
+      defer { approving = false }
       try await persist()
       _ = try await api.patch(route, ["status": "approved"])
       detail = try await api.get(route)

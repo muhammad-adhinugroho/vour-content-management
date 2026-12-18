@@ -12,36 +12,46 @@ struct SkillsAndSetupView: View {
     DeskPage(title: setup ? "Setup" : "Registered skills", session: session) {
       HStack {
         if setup {
-          Text("\(data["installedSkillsCount"].int) installed skills").monospacedDigit()
+          if session.loading {
+            SkeletonBar(width: 120)
+          } else {
+            Text("\(data["installedSkillsCount"].int) installed skills").monospacedDigit()
+          }
           Button("Relink Global Skills") {
-            session.run("Relinking skills") {
+            session.run(.relink) {
               report = try await desk.api.post("/api/studio/setup/relink").text("output")
               try await refresh()
             }
-          }
+          }.working(session.busy == .relink, "Relinking skills")
         }
         Spacer()
-        Button("Refresh", systemImage: "arrow.clockwise") { session.run { try await refresh() } }
-      }
+        Button("Refresh", systemImage: "arrow.clockwise") {
+          session.run(.refresh) { try await refresh() }
+        }
+        .working(session.busy == .refresh, "Refreshing")
+      }.disabled(session.blocked)
       if !report.isEmpty { Text(report).font(.body.monospaced()).textSelection(.enabled) }
       if setup {
         diagnostics("Local toolchain", "tools")
         diagnostics("CLI agents", "agents")
       } else {
-        ForEach(Array(data["styles"].array.enumerated()), id: \.offset) { _, skill in
-          HStack {
-            VStack(alignment: .leading, spacing: 5) {
-              Text(skill.text("title") + " · " + skill.text("group")).font(.headline)
-              Text(skill.text("skillDir")).font(.callout.monospaced()).foregroundStyle(.secondary)
-                .textSelection(.enabled)
+        if session.loading { LoadingRows(count: 7, trailing: 128) }
+        LazyVStack(spacing: DeskUI.gap) {
+          ForEach(Array(data["styles"].array.enumerated()), id: \.offset) { _, skill in
+            HStack {
+              VStack(alignment: .leading, spacing: 4) {
+                Text(skill.text("title") + " · " + skill.text("group")).font(.headline)
+                Text(skill.text("skillDir")).font(.callout.monospaced()).foregroundStyle(.secondary)
+                  .textSelection(.enabled)
+              }
+              Spacer()
+              Button("Reveal in Finder") { reveal(skill.text("skillDir")) }
             }
-            Spacer()
-            Button("Reveal in Finder") { reveal(skill.text("skillDir")) }
+            Divider()
           }
-          Divider()
         }
       }
-    }.onAppear { session.run { try await refresh() } }
+    }.moduleLoad(session) { try await refresh() }
   }
 
   private func refresh() async throws {
@@ -49,8 +59,9 @@ struct SkillsAndSetupView: View {
   }
 
   private func diagnostics(_ title: String, _ key: String) -> some View {
-    VStack(alignment: .leading, spacing: 14) {
-      Text(title).font(.title2)
+    VStack(alignment: .leading, spacing: DeskUI.gap) {
+      Text(title).font(.title2.weight(.semibold))
+      if session.loading { LoadingRows(count: 4, compact: true, trailing: 190) }
       ForEach(Array(data[key].array.enumerated()), id: \.offset) { _, row in
         Divider()
         HStack {

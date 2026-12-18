@@ -1,3 +1,4 @@
+import { checkedSelection } from "../agents/models";
 import { mediaResponse } from "../video/stream";
 import { Hono } from "hono";
 import { randomBytes } from "node:crypto";
@@ -68,10 +69,14 @@ editsRoutes.post("/", async (c) => {
     const body = await c.req.parseBody();
     const mode = body.mode === "faceless" ? "faceless" : "footage";
     const styleSlug = String(body.styleSlug || (mode === "faceless" ? "faceless-reel" : "graphite"));
+    if (styleSlug === "storyboard" && (mode !== "footage" || !(body.file instanceof File) || !/\.(mp4|mov|m4v|webm)$/i.test(body.file.name))) {
+      return c.json({ error: "Choose a video for Storyboard (MP4, MOV, M4V or WebM)." }, 400);
+    }
     const title = String(body.title || (body.file instanceof File ? body.file.name.replace(/\.[^.]+$/, "") : `${mode}-edit`));
     const scriptText = typeof body.scriptText === "string" ? body.scriptText : undefined;
     const startAi = body.startAi !== "false";
     const agent = normalizeAgentId(body.agent);
+    const modelId = await checkedSelection(agent, body.modelId);
 
     let uploadedPath: string | undefined;
     if (body.file instanceof File) {
@@ -92,16 +97,16 @@ editsRoutes.post("/", async (c) => {
 
     const now = Date.now();
     await getDb().execute({
-      sql: `INSERT INTO edits (id, title, mode, style_slug, project_dir, status, duration_sec, active_version, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, 0, 'V1', ?, ?)`,
-      args: [scaffolded.id, title, mode, styleSlug, scaffolded.projectDir, startAi ? "working" : "draft", now, now],
+      sql: `INSERT INTO edits (id, title, mode, style_slug, project_dir, status, duration_sec, active_version, created_at, updated_at, agent, model_id)
+            VALUES (?, ?, ?, ?, ?, ?, 0, 'V1', ?, ?, ?, ?)`,
+      args: [scaffolded.id, title, mode, styleSlug, scaffolded.projectDir, startAi ? "working" : "draft", now, now, agent, modelId],
     });
 
     if (startAi) {
       void startAgentRun({
         editId: scaffolded.id,
         cwd: scaffolded.projectDir,
-        agent,
+        agent, modelId,
         prompt: scaffolded.initialPrompt,
       }).then(async (res) => {
         await getDb().execute({
@@ -164,6 +169,7 @@ editsRoutes.get("/:id", async (c) => {
       mode: String(row.mode),
       styleSlug: String(row.style_slug),
       projectDir,
+      agent: String(row.agent), modelId: String(row.model_id),
       status: activeRun ? "working" : String(row.status),
       durationSec: timeline.duration || Number(row.duration_sec),
       activeVersion: String(row.active_version || "V1"),
@@ -204,6 +210,9 @@ editsRoutes.post("/:id/note", async (c) => {
   if (!text) return c.json({ error: "Note text is required" }, 400);
 
   const projectDir = String(row.project_dir);
+  const agent = normalizeAgentId(body.agent ?? row.agent);
+  const modelId = body.runAgent === false ? "" : await checkedSelection(agent,
+    body.modelId ?? (agent === row.agent ? row.model_id : ""), projectDir);
   const time = Number.isFinite(body.time) ? Number(body.time) : null;
   const noteId = `n${Date.now().toString(36)}${randomBytes(2).toString("hex")}`;
 
@@ -240,7 +249,6 @@ editsRoutes.post("/:id/note", async (c) => {
   }
 
   if (body.runAgent !== false) {
-    const agent = normalizeAgentId(body.agent);
     const promptLines = [
       `[Sent from Vour Content Management Video Studio]`,
       time != null ? `At ${time.toFixed(2)}s in ${entry || "composition"}, the user wrote:` : `The user wrote:`,
@@ -254,13 +262,14 @@ editsRoutes.post("/:id/note", async (c) => {
       `Update the HyperFrames composition directly in "${projectDir}" without rendering unless asked.`,
     ].filter(Boolean);
 
+    await getDb().execute({sql: "UPDATE edits SET agent = ?, model_id = ? WHERE id = ?", args: [agent, modelId, id]});
     note.status = "sent";
     saveNotes(projectDir, notes);
 
     void startAgentRun({
       editId: id,
       cwd: projectDir,
-      agent,
+      agent, modelId,
       prompt: promptLines.join("\n"),
       resumeId: typeof body.sessionId === "string" ? body.sessionId : undefined,
     }).then(async (res) => {

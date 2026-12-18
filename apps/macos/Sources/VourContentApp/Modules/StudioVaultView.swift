@@ -9,6 +9,7 @@ struct StudioVaultView: View {
   @State private var styles = [JSON]()
   @State private var section = "styles"
   @State private var preview: URL?
+  @State private var study = ""
   @State private var query = ""
   private var rows: [JSON] {
     (section == "styles" ? styles : session.data[section].array).filter { row in
@@ -27,38 +28,65 @@ struct StudioVaultView: View {
         Spacer()
         TextField("Search library", text: $query).frame(width: 180)
       }
-      if rows.isEmpty && session.busy == nil {
+      if section == "styles" && !study.isEmpty {
+        Button("Open frame study") { NSWorkspace.shared.open(URL(fileURLWithPath: study)) }
+      }
+      if session.loading {
+        LoadingGrid(library: true)
+      } else if rows.isEmpty {
         Text(
           query.isEmpty
             ? "This collection is empty. Add files to the project assets folder."
             : "No matches. Try a different search.")
       }
-      LazyVGrid(columns: [GridItem(.adaptive(minimum: 245), spacing: 14)], spacing: 14) {
+      LazyVGrid(
+        columns: [GridItem(.adaptive(minimum: 268), spacing: DeskUI.gap)], spacing: DeskUI.gap
+      ) {
         ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
           if section == "styles" {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: DeskUI.compact) {
               Text(row.text("group")).foregroundStyle(.secondary)
               Text(row.text("title")).font(.headline)
               Text(row.text("desc")).lineLimit(4, reservesSpace: true).help(row.text("desc"))
-              Button("Reveal in Finder") { reveal(row.text("skillDir")) }
+              HStack {
+                Button("Reveal in Finder") { reveal(row.text("skillDir")) }
+                if !row.text("guide").isEmpty {
+                  Button("Guide") {
+                    NSWorkspace.shared.open(URL(fileURLWithPath: row.text("guide")))
+                  }
+                }
+              }
+              if !row["previews"].array.isEmpty {
+                HStack {
+                  ForEach(row["previews"].array, id: \.self) { item in
+                    Button(item.string.contains("16x9") ? "Play 16:9" : "Play 9:16") {
+                      preview = URL(fileURLWithPath: item.string)
+                    }
+                  }
+                }
+              }
             }.frame(maxWidth: .infinity, alignment: .leading).insetPanel()
           } else {
             asset(row)
           }
         }
       }
-    }.quickLookPreview($preview).onAppear {
-      session.run {
-        styles = try await desk.api.get("/api/studio/styles")["styles"].array
-        session.data = try await desk.api.get("/api/studio/assets")
+    }.quickLookPreview($preview).moduleLoad(session) {
+      async let catalog = desk.api.get("/api/studio/styles")
+      async let assets = desk.api.get("/api/studio/assets")
+      let (library, files) = try await (catalog, assets)
+      study = library.text("study")
+      styles = library["styles"].array.sorted {
+        $0.text("group") == "Featured" && $1.text("group") != "Featured"
       }
+      session.data = files
     }
   }
 
   private func asset(_ row: JSON) -> some View {
     let folder = section == "models" ? "Models" : section == "cutouts" ? "Cutouts" : "Background"
     let url = EngineProcessManager.root.appending(path: "assets/\(folder)/\(row.text("name"))")
-    return VStack(spacing: 12) {
+    return VStack(spacing: DeskUI.gap) {
       Button {
         preview = url
       } label: {
@@ -72,7 +100,7 @@ struct StudioVaultView: View {
               } else if phase.error != nil {
                 Image(systemName: "doc")
               } else {
-                ProgressView()
+                SkeletonBar(height: 140)
               }
             }
           }
@@ -82,7 +110,7 @@ struct StudioVaultView: View {
       HStack {
         Button("Quick Look") { preview = url }
         Button("Reveal in Finder") { reveal(url.path) }
-      }
+      }.controlSize(.small)
     }.insetPanel()
   }
 }

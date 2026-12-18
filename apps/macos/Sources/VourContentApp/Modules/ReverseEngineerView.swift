@@ -5,6 +5,7 @@ struct ReverseEngineerView: View {
   @Environment(Workstation.self) private var desk
   @Environment(EngineProcessManager.self) private var manager
   @State private var session = ModuleSession()
+  @State private var modelID = ""
   @State private var agent = "claude"
   @State private var base = "auto"
   @State private var urls = ""
@@ -20,7 +21,7 @@ struct ReverseEngineerView: View {
 
   var body: some View {
     DeskPage(title: "Reverse Engineer", session: session) {
-      VStack(alignment: .leading, spacing: 12) {
+      VStack(alignment: .leading, spacing: DeskUI.gap) {
         TextField("Style name", text: $name)
         TextField("Pinterest, TikTok or YouTube URLs, one per line", text: $urls, axis: .vertical)
           .lineLimit(2...6)
@@ -37,14 +38,16 @@ struct ReverseEngineerView: View {
         Chips(
           ["auto", "graphite", "lightbox", "eclipse", "cortex", "amethyst", "skylight"],
           selection: $base)
-        AgentChips(agent: $agent)
+        AISelector(provider: $agent, modelID: $modelID, agentOnly: true)
         HStack {
           Toggle("Pause for checkpoint approval", isOn: $checkpoint)
           Spacer()
-          Button("Study references") { submit() }.actionButton().disabled(
-            reference == nil && urls.isEmpty)
+          Button("Study references") { submit() }.actionButton()
+            .working(session.busy == .submit, "Starting study").disabled(session.blocked).disabled(
+              reference == nil && urls.isEmpty)
         }
-      }.textFieldStyle(.roundedBorder).insetPanel()
+      }.insetPanel().disabled(session.busy == .submit)
+      if session.loading { LoadingRows(count: 3) }
       if !jobs.isEmpty {
         ScrollView(.horizontal) {
           HStack {
@@ -55,8 +58,8 @@ struct ReverseEngineerView: View {
           }
         }
       }
-      HStack(alignment: .top, spacing: 30) {
-        VStack(alignment: .leading, spacing: 16) {
+      HStack(alignment: .top, spacing: DeskUI.section) {
+        VStack(alignment: .leading, spacing: DeskUI.panel) {
           ForEach(session.data["steps"].array, id: \.self) { step in
             let number = step["step"].int
             let done = number < job["stage"].int || job.text("status") == "completed"
@@ -77,27 +80,34 @@ struct ReverseEngineerView: View {
         else { return }
         merge(message["payload"])
       }
-      session.run {
-        session.data = try await desk.api.get(path)
-        for item in session.data["jobs"].array.reversed() { merge(item) }
-      }
+    }
+    .moduleLoad(session) {
+      session.data = try await desk.api.get(path)
+      for item in session.data["jobs"].array.reversed() { merge(item) }
     }
     .onDisappear { manager.onSSEEvent = nil }
   }
 
   private var study: some View {
-    VStack(alignment: .leading, spacing: 12) {
-      Text(job.text("styleName") + " · " + job.text("status")).font(.title2)
-      Text(job.text("baseEngine") + " · " + job.text("agent")).foregroundStyle(.secondary)
+    VStack(alignment: .leading, spacing: DeskUI.gap) {
+      Text(job.text("styleName") + " · " + job.text("status")).font(.title2.weight(.semibold))
+      Text(
+        job.text("baseEngine") + " · " + job.text("agent")
+          + (job.text("modelId").isEmpty ? "" : " · " + job.text("modelId"))
+      ).foregroundStyle(.secondary)
       if !job.text("cutSheetUrl").isEmpty {
         Button {
           expanded.toggle()
         } label: {
           AsyncImage(url: URL(string: job.text("cutSheetUrl"), relativeTo: manager.baseURL)) {
-            image in
-            image.resizable().scaledToFit()
-          } placeholder: {
-            ProgressView()
+            phase in
+            if let image = phase.image {
+              image.resizable().scaledToFit()
+            } else if phase.error != nil {
+              Label("Preview unavailable", systemImage: "photo")
+            } else {
+              LoadingPlaceholder(label: "Loading cut sheet") { SkeletonBar(height: 220) }
+            }
           }.frame(maxHeight: expanded ? nil : 240)
         }.buttonStyle(.plain).help("Toggle full cut sheet")
       }
@@ -105,10 +115,11 @@ struct ReverseEngineerView: View {
       ForEach(job["signatureMoves"].array, id: \.self) { move in Text(move.string) }
       if job.text("status") == "checkpoint" {
         Button("Approve checkpoint") {
-          session.run("Approving") {
+          session.run(.approve) {
             merge(try await desk.api.post(path + "/" + job.rowID + "/approve")["job"])
           }
-        }.actionButton()
+        }.actionButton().working(session.busy == .approve, "Approving checkpoint").disabled(
+          session.blocked)
       }
       let score = job["scorecard"]
       if !score["checks"].array.isEmpty {
@@ -143,12 +154,12 @@ struct ReverseEngineerView: View {
   }
 
   private func submit() {
-    session.run("Starting study") {
+    session.run(.submit) {
       var files = [String: URL]()
       files["refFile"] = reference
       files["testTake"] = test
       let fields = [
-        "refsText": urls, "agent": agent, "baseEngine": base, "styleName": name,
+        "refsText": urls, "agent": agent, "modelId": modelID, "baseEngine": base, "styleName": name,
         "showPlanFirst": String(checkpoint),
       ]
       let item = try await desk.api.upload(path, fields: fields, files: files)["job"]

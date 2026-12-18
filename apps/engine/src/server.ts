@@ -1,3 +1,4 @@
+import { ModelSelectionError } from "@vcm/carousel-engine";
 import { mediaResponse } from "./video/stream";
 import { Hono } from "hono";
 import { serve } from "@hono/node-server";
@@ -16,6 +17,11 @@ import { topicsRoutes } from "./routes/topics";
 import { studioRoutes } from "./routes/studio";
 
 const app = new Hono();
+app.onError((error, c) => {
+  if (error instanceof ModelSelectionError) return c.json({error: error.message}, 400);
+  console.error(error);
+  return c.json({error: "Internal server error"}, 500);
+});
 const PORT = Number(process.env.VCM_ENGINE_PORT || 4801);
 
 // Only native clients should dispatch tools. WebKit previews load media via GET.
@@ -128,6 +134,14 @@ async function seedExistingEdits() {
       style: "faceless-reel",
       dir: path.join(EDITS_DIR, "Topic", "This Video is build only with antigravity", "video"),
       siblingExport: undefined as string | undefined,
+    },
+    {
+      id: "awareness-storyboard",
+      title: "Awareness · Storyboard V1",
+      mode: "footage",
+      style: "storyboard",
+      dir: path.join(EDITS_DIR, "Comparisons", "Awareness-Duo", "Storyboard"),
+      siblingExport: undefined,
     },
     {
       id: "awareness-graphite",

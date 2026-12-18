@@ -7,7 +7,7 @@ struct CarouselStudioView: View {
   let id: String
   @Environment(Workstation.self) private var desk
   @State private var session = ModuleSession()
-  @State private var providers = [JSON]()
+  @State private var modelID = ""
   @State private var provider = "local-claude"
   @State private var idea = ""
   @State private var brief = ""
@@ -39,52 +39,60 @@ struct CarouselStudioView: View {
   }
 
   var body: some View {
-    VStack(spacing: 0) {
-      HStack {
+    VStack(spacing: DeskUI.gap) {
+      HStack(spacing: DeskUI.gap) {
         Button("Carousels", systemImage: "chevron.left") {
-          if brief != deck.text("briefMd") { confirmBack = true } else { desk.back() }
+          if session.ready && brief != deck.text("briefMd") {
+            confirmBack = true
+          } else {
+            desk.back()
+          }
         }
+        VourLogo(size: DeskUI.controlHeight)
         Text(deck.text("title")).font(.headline).lineLimit(1)
-        Spacer()
+          .frame(maxWidth: .infinity, alignment: .leading).windowDragArea()
         Text("@vourdev · 1080 × 1350").foregroundStyle(.secondary)
-      }.padding(16)
-      Divider()
-      HStack(spacing: 0) {
-        ScrollView { navigation.padding(16) }.frame(width: 215)
-        Divider()
-        center.frame(maxWidth: .infinity, maxHeight: .infinity).padding(18)
-        Divider()
-        ScrollView { inspector.padding(18) }.frame(width: 315)
-      }
+      }.padding(.leading, DeskUI.windowControls)
+      Group {
+        if session.loading {
+          EditorSkeleton(video: false)
+        } else if session.ready {
+          HStack(spacing: DeskUI.gap) {
+            ScrollView { navigation }.studioPane().frame(width: 220)
+            center.frame(maxWidth: .infinity, maxHeight: .infinity).studioPane()
+            ScrollView { inspector }.studioPane().frame(width: 316)
+          }
+        } else {
+          Color.clear
+        }
+      }.sessionFeedback(session)
     }
+    .padding(DeskUI.panel)
     .disabled(session.busy != nil)
-    .sessionFeedback(session)
     .alert("Discard unsaved brief changes?", isPresented: $confirmBack) {
       Button("Keep editing", role: .cancel) {}
       Button("Discard", role: .destructive) { desk.back() }
     }
-    .onAppear {
-      session.run {
-        try await reload()
-        idea = deck.text("title")
-        provider = deck.text("model")
-        brief = deck.text("briefMd")
-        step = slides.isEmpty ? (brief.isEmpty ? 0 : 1) : (missing.isEmpty ? 3 : 2)
-        providers = try await desk.api.get("/api/carousels")["providers"].array
-      }
+    .moduleLoad(session) {
+      try await reload()
+      idea = deck.text("title")
+      provider = deck.text("model")
+      modelID = deck.text("modelId")
+      brief = deck.text("briefMd")
+      step = slides.isEmpty ? (brief.isEmpty ? 0 : 1) : (missing.isEmpty ? 3 : 2)
     }
   }
 
   private var navigation: some View {
-    VStack(alignment: .leading, spacing: 10) {
+    VStack(alignment: .leading, spacing: DeskUI.gap) {
       ForEach(steps.indices, id: \.self) { index in
         Button {
           step = index
         } label: {
           Label(steps[index], systemImage: "\(index + 1).circle")
-            .frame(maxWidth: .infinity, alignment: .leading).padding(9)
+            .frame(maxWidth: .infinity, alignment: .leading).padding(DeskUI.compact)
             .background(
-              .primary.opacity(index == step ? 0.1 : 0), in: RoundedRectangle(cornerRadius: 8))
+              .primary.opacity(index == step ? 0.1 : 0), in: DeskUI.control)
         }.buttonStyle(VCMPressableButtonStyle()).disabled(index > 1 && slides.isEmpty)
       }
       Divider()
@@ -97,9 +105,9 @@ struct CarouselStudioView: View {
           VStack(alignment: .leading, spacing: 4) {
             Text("\(index + 1) · \(slide.text("role"))").font(.caption.monospacedDigit())
             Text(slide.text("headline")).lineLimit(2)
-          }.frame(maxWidth: .infinity, alignment: .leading).padding(9)
+          }.frame(maxWidth: .infinity, alignment: .leading).padding(DeskUI.compact)
             .background(
-              .primary.opacity(index == page ? 0.1 : 0), in: RoundedRectangle(cornerRadius: 8))
+              .primary.opacity(index == page ? 0.1 : 0), in: DeskUI.control)
         }.buttonStyle(VCMPressableButtonStyle())
       }
     }
@@ -107,34 +115,36 @@ struct CarouselStudioView: View {
 
   @ViewBuilder private var center: some View {
     if step == 0 {
-      VStack(alignment: .leading, spacing: 16) {
+      VStack(alignment: .leading, spacing: DeskUI.panel) {
         Text("Deck idea").font(.title)
         TextField("Topic, angle and audience", text: $idea, axis: .vertical)
-          .lineLimit(4...12).textFieldStyle(.roundedBorder)
+          .lineLimit(4...12)
         HStack {
           Button("Write manually") { step = 1 }
           Spacer()
           Button(brief.isEmpty ? "Generate brief" : "Replace brief from idea") {
-            session.run("Writing brief") {
+            session.run(.brief) {
               let result = try await desk.api.post(
-                path + "/brief", ["idea": .string(idea), "provider": .string(provider)])
+                path + "/brief",
+                ["idea": .string(idea), "provider": .string(provider), "modelId": .string(modelID)])
               brief = result.text("brief")
               step = 1
               try await reload()
             }
-          }.actionButton().disabled(idea.isEmpty)
+          }.actionButton().disabled(idea.isEmpty).working(session.busy == .brief, "Writing brief")
         }
-      }.insetPanel()
+      }
     } else if step == 1 {
-      VStack(alignment: .leading, spacing: 14) {
-        Text("Markdown brief").font(.title2)
+      VStack(alignment: .leading, spacing: DeskUI.gap) {
+        Text("Markdown brief").font(.title2.weight(.semibold))
         TextEditor(text: $brief).font(.body.monospaced()).scrollContentBackground(.hidden)
           .insetPanel()
         HStack {
-          Button("Save brief") { save(plan: false) }
+          Button("Save brief") { save(plan: false) }.working(session.busy == .save, "Saving brief")
           Spacer()
           Button(slides.isEmpty ? "Plan slides" : "Rebuild slides") { save(plan: true) }
-            .actionButton().disabled(brief.isEmpty)
+            .actionButton().disabled(brief.isEmpty).working(
+              session.busy == .plan, "Planning slides and checking evidence")
         }
       }
     } else {
@@ -153,9 +163,8 @@ struct CarouselStudioView: View {
   }
 
   private var inspector: some View {
-    VStack(alignment: .leading, spacing: 14) {
-      Text("AI provider").font(.headline)
-      ProviderChips(providers: providers, provider: $provider)
+    VStack(alignment: .leading, spacing: DeskUI.gap) {
+      AISelector(provider: $provider, modelID: $modelID)
       if !notice.isEmpty { Text(notice).textSelection(.enabled) }
       Divider()
       switch step {
@@ -172,7 +181,7 @@ struct CarouselStudioView: View {
   }
 
   private var evidenceInspector: some View {
-    VStack(alignment: .leading, spacing: 12) {
+    VStack(alignment: .leading, spacing: DeskUI.gap) {
       Text("Web evidence gate").font(.title3)
       if evidence.isEmpty { Text("No screenshots requested.") }
       ForEach(evidence, id: \.self) { index in
@@ -184,6 +193,7 @@ struct CarouselStudioView: View {
         Text("Show \(request.text("mustShow"))")
         Text("Hide \(request.text("mustHide"))")
         Button("Upload screenshot") { upload(index) }
+          .working(session.busy == .upload(index), "Checking screenshot")
         Divider()
       }
       Button("Review slides") { step = 3 }.actionButton()
@@ -191,21 +201,25 @@ struct CarouselStudioView: View {
   }
 
   private var revisions: some View {
-    VStack(alignment: .leading, spacing: 12) {
+    VStack(alignment: .leading, spacing: DeskUI.gap) {
       Text("Revision scope").font(.headline)
       Chips(
         ["slide", "deck"], selection: $scope,
         labels: ["slide": "Slide \(page + 1)", "deck": "Entire deck"])
       TextField("Describe the change", text: $instruction, axis: .vertical).lineLimit(3...7)
       Button("Apply revision") {
-        session.run("Revising slides") {
+        session.run(.revise) {
           let request = scope == "slide" ? "Only slide \(page + 1): \(instruction)" : instruction
           _ = try await desk.api.post(
-            path + "/revise", ["instruction": .string(request), "provider": .string(provider)])
+            path + "/revise",
+            [
+              "instruction": .string(request), "provider": .string(provider),
+              "modelId": .string(modelID),
+            ])
           instruction = ""
           try await reload()
         }
-      }.disabled(instruction.isEmpty)
+      }.disabled(instruction.isEmpty).working(session.busy == .revise, "Revising slides")
       Button(missing.isEmpty ? "Continue to export" : "Resolve missing evidence") {
         step = missing.isEmpty ? 4 : 2
       }.actionButton()
@@ -218,14 +232,15 @@ struct CarouselStudioView: View {
   }
 
   private var output: some View {
-    VStack(alignment: .leading, spacing: 14) {
+    VStack(alignment: .leading, spacing: DeskUI.gap) {
       if !missing.isEmpty { Button("Resolve missing evidence") { step = 2 } }
       Button("Export 1080x1350") {
-        session.run("Exporting JPEG slides") {
+        session.run(.export) {
           _ = try await desk.api.post(path + "/export")
           try await reload()
         }
-      }.actionButton().disabled(!missing.isEmpty)
+      }.actionButton().disabled(!missing.isEmpty).working(
+        session.busy == .export, "Exporting slides")
       if let file = deck["slides"].array.first {
         Button("Reveal in Finder") { reveal(file.text("path")) }
       }
@@ -252,11 +267,14 @@ struct CarouselStudioView: View {
   }
 
   private func save(plan: Bool) {
-    session.run(plan ? "Planning slides and checking evidence" : "Saving brief") {
-      _ = try await desk.api.patch(path, ["briefMd": .string(brief)])
+    session.run(plan ? .plan : .save) {
+      _ = try await desk.api.patch(
+        path,
+        ["briefMd": .string(brief), "provider": .string(provider), "modelId": .string(modelID)])
       if plan {
         _ = try await desk.api.post(
-          path + "/plan", ["briefMd": .string(brief), "provider": .string(provider)])
+          path + "/plan",
+          ["briefMd": .string(brief), "provider": .string(provider), "modelId": .string(modelID)])
       }
       try await reload()
       if plan {
@@ -269,7 +287,7 @@ struct CarouselStudioView: View {
 
   private func upload(_ index: Int) {
     guard let url = pickFile([.png, .jpeg, .webP]) else { return }
-    session.run("Checking screenshot") {
+    session.run(.upload(index)) {
       let content = try await Task.detached {
         let mime = UTType(filenameExtension: url.pathExtension)?.preferredMIMEType ?? "image/png"
         return "data:\(mime);base64," + (try Data(contentsOf: url)).base64EncodedString()
@@ -295,7 +313,7 @@ private struct SlideCanvas: NSViewRepresentable {
   func makeNSView(context: Context) -> WKWebView {
     let config = WKWebViewConfiguration()
     config.defaultWebpagePreferences.allowsContentJavaScript = false
-    return WKWebView(frame: .zero, configuration: config)
+    return PreviewWebView(frame: .zero, configuration: config)
   }
   func updateNSView(_ view: WKWebView, context: Context) {
     if scale > 0, view.pageZoom != scale { view.pageZoom = scale }

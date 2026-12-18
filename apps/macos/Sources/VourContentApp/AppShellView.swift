@@ -31,6 +31,21 @@ enum Module: String, CaseIterable {
   var videoID: String?
   var deckID: String?
   var api = EngineAPIClient()
+  private var catalog: [JSON] = []
+  private var catalogExpiry = Date.distantPast
+
+  var cachedProviders: [JSON] { Date() < catalogExpiry ? catalog : [] }
+
+  func providers(refresh: Bool) async throws -> [JSON] {
+    if !refresh && !cachedProviders.isEmpty { return catalog }
+    let rows = try await api.get("/api/studio/providers" + (refresh ? "?refresh=1" : ""))[
+      "providers"
+    ].array
+    try Task.checkCancellation()
+    catalog = rows
+    catalogExpiry = Date().addingTimeInterval(60)
+    return rows
+  }
 
   func open(_ id: String, video: Bool) {
     module = video ? .edits : .carousels
@@ -70,13 +85,17 @@ struct AppShellView: View {
           } else if connected {
             module
           } else {
-            ProgressView("Starting local engine")
+            VStack(spacing: DeskUI.gap) {
+              ProgressView().controlSize(.small)
+              Text("Starting local engine…").foregroundStyle(.secondary)
+            }
           }
         }.frame(maxWidth: .infinity, maxHeight: .infinity)
       }
     }
+    .deskControls(colors)
     .background(colors.bg)
-    .foregroundStyle(colors.fg)
+    .ignoresSafeArea(.container, edges: .top)
     .task(id: attempt) {
       failure = nil
       do {
@@ -88,11 +107,14 @@ struct AppShellView: View {
   }
 
   private var sidebar: some View {
-    VStack(alignment: .leading, spacing: 5) {
-      HStack(spacing: 10) {
-        BrandMoonMark().frame(width: 24, height: 24)
+    VStack(alignment: .leading, spacing: 4) {
+      HStack(spacing: DeskUI.gap) {
+        VourLogo()
         Text("Vour Content").font(.title3.bold())
-      }.padding(.leading, 10).padding(.bottom, 28)
+      }.padding(.horizontal, DeskUI.compact)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, DeskUI.titleInset).padding(.bottom, DeskUI.section)
+        .windowDragArea()
       ForEach(Module.allCases, id: \.self) { item in
         if item == .skills {
           Spacer()
@@ -106,17 +128,19 @@ struct AppShellView: View {
             Text(item.rawValue)
             Spacer()
           }
-          .padding(11)
+          .padding(.horizontal, DeskUI.gap).frame(height: 38)
           .foregroundStyle(item == desk.module ? colors.fg : colors.muted)
           .background(
-            item == desk.module ? colors.card : .clear, in: RoundedRectangle(cornerRadius: 8)
+            item == desk.module ? colors.elevated : .clear, in: DeskUI.control
           )
           .contentShape(Rectangle())
         }.buttonStyle(VCMPressableButtonStyle())
       }
-      Chips(["dark", "white"], selection: $theme).padding(.top, 12)
+      Chips(["dark", "white"], selection: $theme, labels: ["white": "Light"]).padding(
+        .top, DeskUI.gap
+      ).padding(.leading, DeskUI.compact)
     }
-    .padding(.horizontal, 16).padding(.vertical, 24)
+    .padding(.horizontal, DeskUI.panel).padding(.bottom, DeskUI.panel)
     .frame(width: 228).background(colors.panel)
   }
 
@@ -137,11 +161,42 @@ struct AppShellView: View {
 @MainActor @Observable final class ModuleSession {
   var data: JSON = [:]
   var error: String?
-  var busy: String?
+  enum Action: Equatable {
+    case refresh
+    case schedule(String)
+    case sample, importing
+    case createDeck(Bool)
+    case addTopic, extract
+    case topic(String)
+    case relink, submit, approve
+    case brief, plan, save, revise, export
+    case upload(Int)
+  }
+  var busy: Action?
+  var attempt = 0
+  private(set) var ready = false
+  var loading: Bool { !ready && error == nil }
+  var blocked: Bool { !ready || busy != nil }
 
-  func run(_ title: String = "Loading", _ work: @escaping @MainActor () async throws -> Void) {
-    guard busy == nil else { return }
-    busy = title
+  func retry() {
+    error = nil
+    attempt += 1
+  }
+
+  func load(_ work: @MainActor () async throws -> Void) async {
+    guard !ready && !Task.isCancelled else { return }
+    do {
+      try await work()
+      try Task.checkCancellation()
+      ready = true
+    } catch {
+      if !Task.isCancelled { self.error = error.localizedDescription }
+    }
+  }
+
+  func run(_ action: Action, _ work: @escaping @MainActor () async throws -> Void) {
+    guard !blocked else { return }
+    busy = action
     error = nil
     Task {
       defer { busy = nil }
@@ -151,57 +206,47 @@ struct AppShellView: View {
 }
 
 struct DeskPage<Content: View>: View {
+  @Environment(\.colorScheme) private var scheme
   let title: String
   let session: ModuleSession
   @ViewBuilder var content: () -> Content
   var body: some View {
     ScrollView {
-      VStack(alignment: .leading, spacing: 22) {
-        Text(title).font(.system(size: 29, weight: .semibold))
-        content().disabled(session.busy != nil)
-      }.frame(maxWidth: 1180, alignment: .leading).padding(32)
+      VStack(alignment: .leading, spacing: DeskUI.section) {
+        Text(title).font(.system(size: 28, weight: .semibold))
+          .frame(maxWidth: .infinity, minHeight: DeskUI.brandHeight, alignment: .leading)
+          .windowDragArea()
+        if session.ready || session.loading { content() }
+      }.frame(maxWidth: 1180, alignment: .leading).padding(.horizontal, DeskUI.page).padding(
+        .top, DeskUI.titleInset
+      ).padding(.bottom, DeskUI.page)
+        .background(scheme == .dark ? VCMTheme.dark.bg : VCMTheme.light.bg)
     }.sessionFeedback(session)
   }
 }
 
 extension View {
   func sessionFeedback(_ session: ModuleSession) -> some View {
-    safeAreaInset(edge: .top) {
-      if let busy = session.busy {
-        ProgressView(busy).controlSize(.small).padding(10)
-      } else if let error = session.error {
-        HStack {
+    overlay(alignment: session.ready ? .bottom : .center) {
+      if let error = session.error {
+        HStack(spacing: DeskUI.gap) {
           Image(systemName: "exclamationmark.triangle")
-          Text(error).textSelection(.enabled)
-          Button("Dismiss") { session.error = nil }
-        }.padding(12)
+          Text(error).textSelection(.enabled).lineLimit(4).help(error)
+          if session.ready {
+            Button("Dismiss") { session.error = nil }
+          } else {
+            Button("Retry") { session.retry() }
+          }
+        }.padding(DeskUI.panel)
+          .background(.regularMaterial, in: DeskUI.surface)
+          .overlay(DeskUI.surface.strokeBorder(.primary.opacity(0.12)))
+          .padding(DeskUI.section)
       }
     }
   }
 
   func insetPanel() -> some View {
-    padding(18).background(.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 18))
-  }
-
-  func actionButton() -> some View {
-    buttonStyle(DeskActionStyle())
-  }
-}
-
-private struct DeskActionStyle: ButtonStyle {
-  @Environment(\.colorScheme) private var scheme
-  @Environment(\.isEnabled) private var enabled
-
-  func makeBody(configuration: Configuration) -> some View {
-    let colors: VCMTheme = scheme == .dark ? .dark : .light
-    configuration.label
-      .font(.body.weight(.semibold))
-      .padding(.horizontal, 16).padding(.vertical, 9)
-      .foregroundStyle(colors.onAccent)
-      .background(colors.accent, in: Capsule())
-      .opacity(enabled ? 1 : 0.4)
-      .scaleEffect(configuration.isPressed ? 0.96 : 1)
-      .animation(.easeOut(duration: 0.1), value: configuration.isPressed)
+    padding(DeskUI.panel).background(.primary.opacity(0.045), in: DeskUI.surface)
   }
 }
 
@@ -228,11 +273,11 @@ struct Chips: View {
                 ? value : value.replacingOccurrences(of: "_", with: " ").capitalized)
           )
           .font(.callout.weight(.medium)).lineLimit(1)
-          .padding(.horizontal, 11).padding(.vertical, 7)
+          .padding(.horizontal, 10).frame(minHeight: DeskUI.controlHeight)
           .foregroundStyle(value == selection ? palette.onAccent : palette.fg)
           .background(
             value == selection ? palette.accent : palette.elevated,
-            in: RoundedRectangle(cornerRadius: 8))
+            in: DeskUI.control)
         }.buttonStyle(VCMPressableButtonStyle()).accessibilityAddTraits(
           value == selection ? .isSelected : [])
       }
@@ -240,7 +285,7 @@ struct Chips: View {
   }
 }
 
-private struct ChipLayout: Layout {
+struct ChipLayout: Layout {
   private func positions(_ width: CGFloat, _ views: Subviews) -> ([CGPoint], CGSize) {
     var points = [CGPoint]()
     var x: CGFloat = 0
@@ -251,13 +296,13 @@ private struct ChipLayout: Layout {
       let size = view.sizeThatFits(.unspecified)
       if x > 0 && x + size.width > width {
         x = 0
-        y += height + 6
+        y += height + DeskUI.compact
         height = 0
       }
       points.append(CGPoint(x: x, y: y))
-      x += size.width + 6
+      x += size.width + DeskUI.compact
       height = max(height, size.height)
-      used = max(x - 6, used)
+      used = max(x - DeskUI.compact, used)
     }
     return (points, CGSize(width: used, height: y + height))
   }
@@ -271,16 +316,6 @@ private struct ChipLayout: Layout {
       view.place(
         at: CGPoint(x: bounds.minX + point.x, y: bounds.minY + point.y), proposal: .unspecified)
     }
-  }
-}
-
-struct AgentChips: View {
-  @Binding var agent: String
-  var body: some View {
-    Text("AI Agent").font(.headline)
-    Chips(
-      ["claude", "codex", "opencode", "antigravity", "freebuff"], selection: $agent,
-      labels: ["claude": "Claude Code", "opencode": "OpenCode", "freebuff": "Freebuff (TUI)"])
   }
 }
 

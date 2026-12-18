@@ -1,6 +1,8 @@
 export * from "./contracts";
+export { availableModels } from "./ai/registry";
 export * from "./pipeline";
 export * from "./ai/local-adapter";
+export * from "./ai/open-code";
 export * from "./ai/voice-profile";
 export * from "./ds/schema";
 export * from "./ds/repair";

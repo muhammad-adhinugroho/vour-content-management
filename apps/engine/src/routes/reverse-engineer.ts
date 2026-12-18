@@ -1,3 +1,4 @@
+import { checkedSelection } from "../agents/models";
 import { Hono } from "hono";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -38,6 +39,7 @@ reverseEngineerRoutes.post("/", async (c) => {
   let refs: string[] = [];
   let styleName = "";
   let baseEngine = "auto";
+  let modelId = "";
   let agent: CliAgentId = "claude";
   let showPlanFirst = true;
   let testTakePath: string | undefined;
@@ -47,6 +49,7 @@ reverseEngineerRoutes.post("/", async (c) => {
     styleName = String(body.styleName || "").trim();
     baseEngine = String(body.baseEngine || "auto");
     agent = normalizeAgentId(body.agent);
+    modelId = await checkedSelection(agent, body.modelId);
     showPlanFirst = body.showPlanFirst !== "false";
 
     const rawUrls = String(body.refsText || "")
@@ -78,6 +81,7 @@ reverseEngineerRoutes.post("/", async (c) => {
     styleName = String(json.styleName || "").trim();
     baseEngine = String(json.baseEngine || "auto");
     agent = normalizeAgentId(json.agent);
+    modelId = await checkedSelection(agent, json.modelId);
     showPlanFirst = json.showPlanFirst !== false;
     testTakePath = typeof json.testTakePath === "string" ? json.testTakePath : undefined;
   }
@@ -85,7 +89,7 @@ reverseEngineerRoutes.post("/", async (c) => {
   if (!refs.length) return c.json({ error: "Provide at least 1 reference video URL or file path." }, 400);
   if (!styleName) styleName = `Style ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
 
-  const job = await startReverseEngineerJob({ refs, styleName, baseEngine, agent, showPlanFirst, testTakePath });
+  const job = await startReverseEngineerJob({ refs, styleName, baseEngine, agent, modelId, showPlanFirst, testTakePath });
   return c.json({ job }, 201);
 });
 

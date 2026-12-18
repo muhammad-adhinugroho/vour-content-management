@@ -28,7 +28,7 @@ export class VourCarouselPipeline implements CarouselMechanismPipeline<SlidePlan
   readonly version = "1.0.0";
 
   async generateBrief(input: BriefInput, provider: AIProvider): Promise<MarkdownBrief> {
-    const model = resolveLanguageModel(provider.kind);
+    const model = resolveLanguageModel(provider.kind, provider.modelId);
     const angleHint = input.angle ? `\nSudut pembahasan: ${input.angle}` : "";
     const productHint = input.productHint
       ? `\nProduk relevan (jembatan edukatif natural, bukan hard-sell): ${input.productHint.name} (${input.productHint.keyBenefit})`
@@ -38,7 +38,7 @@ export class VourCarouselPipeline implements CarouselMechanismPipeline<SlidePlan
   }
 
   async polishVoice(brief: string, provider: AIProvider): Promise<string> {
-    const model = resolveLanguageModel(provider.kind);
+    const model = resolveLanguageModel(provider.kind, provider.modelId);
     return runPolishBriefVoice(brief, model);
   }
 
@@ -47,7 +47,7 @@ export class VourCarouselPipeline implements CarouselMechanismPipeline<SlidePlan
     mockupStats: Record<string, number>,
     provider: AIProvider
   ): Promise<{ plan: SlidePlan; repairsApplied: string[] }> {
-    const model = resolveLanguageModel(provider.kind);
+    const model = resolveLanguageModel(provider.kind, provider.modelId);
     const underusedTypes = Object.entries(mockupStats)
       .sort((a, b) => a[1] - b[1])
       .slice(0, 10)
@@ -62,7 +62,7 @@ export class VourCarouselPipeline implements CarouselMechanismPipeline<SlidePlan
     memory: RevisionEntry[],
     provider: AIProvider
   ): Promise<{ plan: SlidePlan; summary: string; touchedSlides: number[] }> {
-    const model = resolveLanguageModel(provider.kind);
+    const model = resolveLanguageModel(provider.kind, provider.modelId);
     const history = memory.map((m) => ({ request: m.instruction, outcome: m.summary }));
     const res = await runReviseSlidePlanScoped(current, instruction, model, history);
     return {
@@ -74,9 +74,9 @@ export class VourCarouselPipeline implements CarouselMechanismPipeline<SlidePlan
 
   async fulfillEvidence(
     plan: SlidePlan,
-    mode: "interactive" | "headless"
+    mode: "interactive" | "headless", _outputDir?: string, provider?: AIProvider
   ): Promise<{ plan: SlidePlan; attempts: EvidenceAttempt[] }> {
-    const model = resolveLanguageModel("local-claude");
+    const model = resolveLanguageModel(provider?.kind, provider?.modelId);
     const res = await fulfillWebEvidence(plan, {
       path: mode === "interactive" ? "user" : "automation",
       proposer: model,

@@ -7,6 +7,14 @@ bin=$(swift build --package-path apps/macos -c release --arch arm64 --show-bin-p
 app="$root/dist/VourContent.app"
 contents="$app/Contents"
 mkdir -p "$contents"/{MacOS,Resources}
+resources="VourContent_VourContentApp.bundle"
+install -m 644 "$bin/$resources/vourdev-logo.jpeg" "$contents/Resources/vourdev-logo.jpeg"
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+cp scripts/build-app-icon.swift "$tmp/main.swift"
+swiftc apps/macos/Sources/VourContentCore/Theme/VourArtwork.swift "$tmp/main.swift" -o "$tmp/build-icon"
+"$tmp/build-icon" "$contents/Resources/vourdev-logo.jpeg" "$tmp/AppIcon.iconset"
+iconutil -c icns "$tmp/AppIcon.iconset" -o "$contents/Resources/AppIcon.icns"
 install -m 755 "$bin/VourContentApp" "$contents/MacOS/VourContentApp"
 install -m 755 "$(command -v node)" "$contents/MacOS/node"
 printf '%s\n' "$root" > "$contents/Resources/vcm-root.txt"
@@ -17,9 +25,10 @@ cat > "$contents/Info.plist" <<'PLIST'
 <key>CFBundleIdentifier</key><string>com.vour.content-management</string>
 <key>CFBundleExecutable</key><string>VourContentApp</string>
 <key>CFBundleName</key><string>VourContent</string>
+<key>CFBundleIconFile</key><string>AppIcon.icns</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>1.0</string>
-<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleVersion</key><string>2</string>
 <key>LSMinimumSystemVersion</key><string>15.0</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSMicrophoneUsageDescription</key><string>Record voice clips for your video timeline.</string>

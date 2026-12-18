@@ -1,8 +1,9 @@
 import { execFile } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { probeVideoMeta } from "./project";
+import { constants, readFileSync, copyFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
-import { buildToolEnv, EDITS_DIR, EDITING_LIBRARY_ROOT, REFS_DIR, resolveFfmpegBin } from "../paths";
+import { VCM_ROOT, buildToolEnv, EDITS_DIR, EDITING_LIBRARY_ROOT, REFS_DIR, resolveFfmpegBin } from "../paths";
 
 const execFileAsync = promisify(execFile);
 
@@ -123,6 +124,31 @@ export async function scaffoldSampleEdit(): Promise<{ id: string; title: string;
   };
 }
 
+async function prepareStoryboard(projectDir: string, filename: string, title: string) {
+  const { duration } = await probeVideoMeta(path.join(projectDir, "raw", filename));
+  if (duration <= 0) throw new Error("Storyboard needs a video with a known duration.");
+  const library = path.join(EDITING_LIBRARY_ROOT, "library");
+  const source = path.join(library, "storyboard", "template");
+  const comp = path.join(projectDir, "comp");
+  mkdirSync(comp, {recursive: true});
+  for (const file of ["board.js", "board.css"]) copyFileSync(path.join(source, file), path.join(comp, file));
+  copyFileSync(path.join(library, "graphite/template/comp/assets/vendor/gsap.min.js"), path.join(comp, "gsap.min.js"));
+  // HyperFrames serves only the composition directory. Clone media locally on APFS.
+  mkdirSync(path.join(comp, "assets", "media", "source"), {recursive: true});
+  const localTake = "assets/media/source/" + filename;
+  copyFileSync(path.join(projectDir, "raw", filename), path.join(comp, localTake), constants.COPYFILE_FICLONE);
+  const html = readFileSync(path.join(source, "index.html"), "utf8")
+    .replaceAll("DURATION", String(duration)).replace("SOURCE", localTake);
+  writeFileSync(path.join(comp, "index.html"), html);
+  const label = Array.from(title.trim() || "New edit").slice(0, 15).join("");
+  const plan = {
+    file: label, page: "Storyboard",
+    scenes: [{type: "face", at: 0, until: Math.min(2.5, duration), title: label, lead: ""}],
+    captions: [],
+  };
+  writeFileSync(path.join(comp, "plan.js"), "window.boardPlan = " + JSON.stringify(plan, null, 2) + ";\n");
+}
+
 export async function scaffoldProjectFromUpload(opts: {
   title: string;
   mode: "footage" | "faceless";
@@ -144,7 +170,11 @@ export async function scaffoldProjectFromUpload(opts: {
 
   if (opts.mode === "footage" && opts.uploadedFilePath && existsSync(opts.uploadedFilePath)) {
     const ext = path.extname(opts.uploadedFilePath) || ".mp4";
+    if (opts.styleSlug === "storyboard" && !/^\.(mp4|mov|m4v|webm)$/i.test(ext)) {
+      throw new Error("Choose a video for Storyboard.");
+    }
     copyFileSync(opts.uploadedFilePath, path.join(projectDir, "raw", `take${ext}`));
+    if (opts.styleSlug === "storyboard") await prepareStoryboard(projectDir, `take${ext}`, opts.title);
     if (baseCli) {
       const cliName = baseCli === "lightbox" ? "lb" : baseCli === "skylight" ? "pc" : baseCli === "gym-edits" ? "gym" : baseCli === "vlog-edits" ? "vlog" : baseCli;
       const script = path.join(EDITING_LIBRARY_ROOT, baseCli, "scripts", `${cliName}.mjs`);
@@ -170,6 +200,8 @@ export async function scaffoldProjectFromUpload(opts: {
     }
   }
 
+  const canvasDir = path.join(REFS_DIR, "Canvas", "skill", "canvas");
+  const guide = path.join(VCM_ROOT, "docs", "visual-styles.md");
   const skillPath = [
     path.join(EDITING_LIBRARY_ROOT, "library", opts.styleSlug, "SKILL.md"),
     path.join(EDITING_LIBRARY_ROOT, "tech", "skills", opts.styleSlug, "SKILL.md"),
@@ -178,7 +210,11 @@ export async function scaffoldProjectFromUpload(opts: {
 
   const initialPrompt = [
     `Edit this project in "${projectDir}" using style "${opts.styleSlug}".`,
-    skillPath ? `Read "${skillPath}" first and follow its pipeline strictly.` : "",
+    ["graphite", "lightbox", "canvas", "storyboard"].includes(opts.styleSlug) && existsSync(guide)
+      ? `Use the ${opts.styleSlug} section of "${guide}" for composition and timing.` : "",
+    opts.styleSlug === "canvas"
+      ? `Canvas design references and components are in "${canvasDir}". Use reference/style.md and reference/devices.md as visual guidance only. Do not run setup or installation prompts.`
+      : skillPath ? `Read "${skillPath}" first and follow its pipeline strictly.` : "",
     opts.mode === "footage"
       ? `The user dropped raw footage at "${path.join(projectDir, "raw")}".`
       : `Mode: 100% Faceless 9:16 30fps reel. ${opts.scriptText ? `Script/Topic:\n${opts.scriptText}` : ""}`,

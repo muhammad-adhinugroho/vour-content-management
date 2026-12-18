@@ -35,6 +35,7 @@ struct VourContentApp: App {
           manager.stop()
         }
     }
+    .windowStyle(.hiddenTitleBar)
     .defaultSize(width: 1420, height: 900)
     .commands {
       CommandMenu("Video") {

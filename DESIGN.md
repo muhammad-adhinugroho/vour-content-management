@@ -20,6 +20,22 @@ Local creative production workstation (video editor, reverse-engineering frame l
 | `--ok` / `--warn` / `--bad` | `#4ade80` / `#fbbf24` / `#f87171` | `#15803d` / `#b45309` / `#b91c1c` | Semantic execution status only (tool checks, active progress, errors). |
 
 ## Radius Scale & Typography
-- **Radii**: Workspace panes `16px`, Upload dropzone `18px`, Cards & code blocks `12px`, Controls & inputs `10px`, Segmented toggles & primary CTA `999px`. Deliberate hierarchy replaces uniform pill styling.
-- **Typography**: `Geist` (sans) for interface clarity and `Geist Mono` (`tabular-nums`) for timecodes (`0:03.6 / 0:29.2`), frame indices, LUFS telemetry, and master prompt specs.
+- **Window** uses a hidden title bar with native macOS window controls. Leave 36 pt above the sidebar brand and page title, and 80 pt before the first editor toolbar button. Keep the Vourdev artwork in its original colors.
+- **Spacing** uses 32 pt page margins, 20 pt between sections, 16 pt panel insets, 12 pt between related elements and 8 pt within compact groups.
+- **Radii** use 18 pt for panels, 10 pt for controls, fields, chips and nested cards, and 4 pt for timeline clips.
+- **Control height** is 34 pt for actions, fields and filters, 30 pt for compact actions and 38 pt for sidebar rows.
+- **Typography** uses the native macOS system font with tabular figures for timecodes and counters.
 - **Copywriting**: Clean punctuation only (no em-dashes, no buzzword pills, no invented metrics). Every metric reflects live SQLite or FFmpeg/HyperFrames measurements.
+
+## macOS control and popup behavior
+
+- Apply `deskControls` to each window. Use `deskPopover` for app-owned floating panels so the panel follows the selected Light or Dark appearance even when macOS uses the opposite setting.
+- Use `ScheduleField` for publishing. Show an empty prompt until a date is set. Format dates in Jakarta time with a 24-hour clock and a visible WIB label. Browsing, dismissal and cancellation must leave the saved value untouched.
+- Use shared button, toggle and field styles. Avoid nesting a system picker inside another field background. Keep system file panels and destructive confirmation dialogs native.
+- Verify both themes at 1100 × 700 and 1420 × 860. Check long titles, empty values, keyboard focus, invalid time entry and rollover into the next month.
+
+## Loading and feedback
+
+- Keep navigation and the page title visible while loading. Use placeholders that match the rows, cards or editor panes being fetched. Show counts and empty lists only after a successful response.
+- Preserve existing content during refresh. Show progress in the initiating control or affected row, keeping its dimensions stable. Keep model discovery, thumbnails and previews independent of page loading.
+- Respect Reduce Motion. Give first-load failures a Retry action and keep the current content available after a failed refresh.

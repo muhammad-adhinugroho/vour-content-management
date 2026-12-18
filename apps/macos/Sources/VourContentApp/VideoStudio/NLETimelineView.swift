@@ -15,7 +15,14 @@ struct NLETimelineView: View {
       HStack(spacing: 6) {
         VStack(alignment: .leading, spacing: 3) {
           ForEach(rows.indices, id: \.self) { i in
-            Text(rows[i]).frame(height: heights[i])
+            HStack(spacing: 4) {
+              Text(rows[i])
+              if (i == 3 && studio.transcribing) || (i == 4 && studio.uploading == "voice")
+                || (i == 5 && studio.uploading == "music")
+              {
+                ProgressView().controlSize(.mini).accessibilityLabel("Processing " + rows[i])
+              }
+            }.frame(height: heights[i])
           }
         }.foregroundStyle(.secondary).font(.caption)
         GeometryReader { proxy in
@@ -80,7 +87,7 @@ struct NLETimelineView: View {
         } label: {
           Text(block["label"].string).font(.caption2).lineLimit(1)
             .frame(width: max(2, block["duration"].double * scale - 1), height: 20)
-            .background(.primary.opacity(0.12), in: RoundedRectangle(cornerRadius: 4))
+            .background(.primary.opacity(0.12), in: DeskUI.clip)
         }.help(block["label"].string).offset(x: start * scale)
       }
     }.frame(height: 20)
@@ -105,68 +112,93 @@ struct NLETimelineView: View {
   }
 
   private var transport: some View {
-    ScrollView(.horizontal, showsIndicators: false) {
-      HStack(spacing: 9) {
-        Button {
-          studio.seek(studio.time - 1 / max(1, studio.timeline["fps"].double))
-        } label: {
-          Image(systemName: "backward.frame")
-        }
-        icon(studio.playing ? "pause.fill" : "play.fill", "Play or pause", "play")
-        Button {
-          studio.seek(studio.time + 1 / max(1, studio.timeline["fps"].double))
-        } label: {
-          Image(systemName: "forward.frame")
-        }
-        Text(studio.clock).font(.caption)
-        Divider()
-        icon("scissors", "Split (⌘B)", "split")
-        icon("trash", "Delete clip", "delete").disabled(studio.selected == nil)
-        Toggle("Ripple", isOn: $studio.ripple).toggleStyle(.checkbox)
-        Button {
-          voice.toggle()
-        } label: {
-          Label(studio.recording ? "Recording" : "Voice", systemImage: "mic")
-            .foregroundStyle(studio.recording ? VCMTheme.dark.mark : Color.primary)
-        }.popover(isPresented: $voice) { voicePanel }
-        Button("Music & SFX") { music.toggle() }.popover(isPresented: $music) { musicPanel }
-        icon(studio.drawing ? "circle.inset.filled" : "circle", "Circle (C)", "circle")
-        Button(String(format: "%.1f×", studio.speed)) {
-          studio.speed = studio.speed == 1 ? 1.5 : studio.speed == 1.5 ? 2 : 1
-          if studio.playing { studio.player.rate = studio.speed }
-        }
-        Button {
-          studio.muted.toggle()
-          studio.player.isMuted = studio.muted
-        } label: {
-          Image(systemName: studio.muted ? "speaker.slash" : "speaker.wave.2")
-        }
-        icon("minus.magnifyingglass", "Zoom out", "zoomOut")
-        Text("\(Int(studio.zoom))×")
-        icon("plus.magnifyingglass", "Zoom in", "zoomIn")
-      }.font(.callout)
-    }.frame(height: 28)
+    ViewThatFits(in: .horizontal) {
+      HStack(spacing: DeskUI.gap) {
+        playback
+        Divider().frame(height: 16)
+        tools
+      }.fixedSize()
+      VStack(spacing: DeskUI.compact) {
+        playback
+        tools
+      }
+    }.font(.callout).frame(maxWidth: .infinity)
+  }
+
+  private var playback: some View {
+    HStack(spacing: DeskUI.compact) {
+      Button {
+        studio.seek(studio.time - 1 / max(1, studio.timeline["fps"].double))
+      } label: {
+        Image(systemName: "backward.frame")
+      }
+      icon(studio.playing ? "pause.fill" : "play.fill", "Play or pause", "play")
+      Button {
+        studio.seek(studio.time + 1 / max(1, studio.timeline["fps"].double))
+      } label: {
+        Image(systemName: "forward.frame")
+      }
+      Text(studio.clock).font(.caption)
+      Divider().frame(height: 16)
+      icon("scissors", "Split (⌘B)", "split")
+      icon("trash", "Delete clip", "delete").disabled(studio.selected == nil)
+      Toggle("Ripple", isOn: $studio.ripple)
+    }.frame(height: 24)
+  }
+
+  private var tools: some View {
+    HStack(spacing: DeskUI.compact) {
+      Button {
+        voice.toggle()
+      } label: {
+        Label(studio.recording ? "Recording" : "Voice", systemImage: "mic")
+          .foregroundStyle(studio.recording ? VCMTheme.dark.mark : Color.primary)
+      }.deskPopover(isPresented: $voice) { voicePanel }
+      Button("Music & SFX") { music.toggle() }.deskPopover(isPresented: $music) { musicPanel }
+      icon(studio.drawing ? "circle.inset.filled" : "circle", "Circle (C)", "circle")
+      Button(String(format: "%.1f×", studio.speed)) {
+        studio.speed = studio.speed == 1 ? 1.5 : studio.speed == 1.5 ? 2 : 1
+        if studio.playing { studio.player.rate = studio.speed }
+      }
+      Button {
+        studio.muted.toggle()
+        studio.player.isMuted = studio.muted
+      } label: {
+        Image(systemName: studio.muted ? "speaker.slash" : "speaker.wave.2")
+      }
+      icon("minus.magnifyingglass", "Zoom out", "zoomOut")
+      Text("\(Int(studio.zoom))×")
+      icon("plus.magnifyingglass", "Zoom in", "zoomIn")
+    }.frame(height: 24)
   }
 
   private var voicePanel: some View {
-    VStack(alignment: .leading, spacing: 14) {
-      Button("Import voice file…") { studio.importAudioFile(kind: "voice") }
+    VStack(alignment: .leading, spacing: DeskUI.gap) {
+      Button("Import voice file…") { studio.importAudioFile(kind: "voice") }.disabled(
+        studio.uploading != nil)
       Button(studio.recording ? "Stop recording" : "Record from Mac mic") {
         studio.recordOrStopMic()
-      }
+      }.disabled(studio.uploading != nil)
       if studio.recording { ProgressView(value: studio.mic.level).tint(VCMTheme.dark.mark) }
       Button("Transcribe captions") {
         studio.transcribe()
         voice = false
-      }
-    }.buttonStyle(.bordered).padding().frame(width: 240)
+      }.disabled(studio.transcribing)
+    }.controlSize(.small).padding(DeskUI.panel).frame(width: 240)
   }
 
   private var musicPanel: some View {
     VStack(alignment: .leading, spacing: 12) {
-      Button("Import music…") { studio.importAudioFile(kind: "music") }
+      Button("Import music…") { studio.importAudioFile(kind: "music") }.disabled(
+        studio.uploading != nil)
       Toggle("Duck music under voice", isOn: $studio.nle.autoDuckMusic)
-      TextField("Search \(studio.effects.count) sound effects", text: $search).studioTextField()
+      if studio.loadingEffects {
+        LoadingPlaceholder(label: "Loading sound effects") {
+          SkeletonBar(height: DeskUI.controlHeight)
+        }
+      } else {
+        TextField("Search \(studio.effects.count) sound effects", text: $search).studioTextField()
+      }
       ScrollView {
         LazyVStack {
           ForEach(
@@ -187,8 +219,10 @@ struct NLETimelineView: View {
           }
         }
       }
-    }.buttonStyle(.bordered).padding().frame(width: 360, height: 400)
-      .onDisappear { studio.audition.pause() }
+    }.controlSize(.small).padding(DeskUI.panel).frame(
+      width: 360, height: 400
+    )
+    .onDisappear { studio.audition.pause() }
   }
 }
 
@@ -232,9 +266,9 @@ private struct TimelineSegment: View {
         )
         .font(.caption2).lineLimit(1)
       }
-    }.frame(width: width, height: height).clipShape(RoundedRectangle(cornerRadius: 5))
+    }.frame(width: width, height: height).clipShape(DeskUI.clip)
       .overlay(
-        RoundedRectangle(cornerRadius: 5).strokeBorder(
+        DeskUI.clip.strokeBorder(
           .primary.opacity(studio.selected == clip.id ? 1 : 0.18))
       )
       .contentShape(Rectangle())

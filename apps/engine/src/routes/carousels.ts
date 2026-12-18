@@ -1,3 +1,4 @@
+import { checkedSelection } from "../agents/models";
 import { Hono } from "hono";
 import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
@@ -16,6 +17,11 @@ import { CAROUSELS_DIR } from "../paths";
 
 export const carouselsRoutes = new Hono();
 const pipeline = new VourCarouselPipeline();
+
+async function selectedProvider(body: { provider?: AIProviderKind; modelId?: string }, r: { [key: string]: unknown }) {
+  const kind = body.provider || (r.model as AIProviderKind) || "local-claude";
+  return createAIProvider(kind, await checkedSelection(kind, body.modelId ?? (kind === r.model ? r.model_id : "")));
+}
 
 function safeJson<T>(raw: unknown, fallback: T): T {
   try {
@@ -44,7 +50,7 @@ carouselsRoutes.get("/", async (c) => {
   const carousels = res.rows.map((r) => ({
     id: String(r.id),
     title: String(r.title),
-    model: String(r.model),
+    model: String(r.model), modelId: String(r.model_id ?? ""),
     status: String(r.status),
     slideCount: safeJson<SlidePlan | null>(r.slide_plan_json, null)?.slides.length ?? 0,
     slides: safeJson<any[]>(r.slide_paths_json, []),
@@ -66,12 +72,12 @@ carouselsRoutes.post("/", async (c) => {
   const plan = useSample ? samplePlan : null;
 
   await getDb().execute({
-    sql: `INSERT INTO carousels (id, title, model, brief_md, slide_plan_json, slide_paths_json, evidence_json, caption, hashtags_json, status, topic_id, created_at, updated_at)
-          VALUES (?, ?, ?, ?, ?, '[]', '[]', ?, ?, 'draft', ?, ?, ?)`,
+    sql: `INSERT INTO carousels (id, title, model, model_id, brief_md, slide_plan_json, slide_paths_json, evidence_json, caption, hashtags_json, status, topic_id, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, '[]', '[]', ?, ?, 'draft', ?, ?, ?)`,
     args: [
       id,
       title,
-      model,
+      model, await checkedSelection(model, body.modelId),
       useSample ? `# ${samplePlan.title}\n\nSample deck ready to inspect and export.` : String(body.brief || ""),
       plan ? JSON.stringify(plan) : null,
       plan?.caption ?? "",
@@ -103,7 +109,7 @@ carouselsRoutes.get("/:id", async (c) => {
     carousel: {
       id: String(r.id),
       title: String(r.title),
-      model: String(r.model),
+      model: String(r.model), modelId: String(r.model_id ?? ""),
       briefMd: String(r.brief_md || ""),
       plan,
       slides: safeJson<any[]>(r.slide_paths_json, []),
@@ -131,6 +137,8 @@ carouselsRoutes.patch("/:id", async (c) => {
   await getDb().execute({
     sql: `UPDATE carousels SET
             title = COALESCE(?, title),
+            model = COALESCE(?, model),
+            model_id = COALESCE(?, model_id),
             brief_md = COALESCE(?, brief_md),
             slide_plan_json = COALESCE(?, slide_plan_json),
             status = COALESCE(?, status),
@@ -139,6 +147,8 @@ carouselsRoutes.patch("/:id", async (c) => {
           WHERE id = ?`,
     args: [
       body.title ?? null,
+      body.provider ?? null,
+      body.provider ? await checkedSelection(body.provider, body.modelId) : null,
       body.briefMd ?? null,
       body.plan ? JSON.stringify(body.plan) : null,
       body.status ?? null,
@@ -153,15 +163,17 @@ carouselsRoutes.patch("/:id", async (c) => {
 carouselsRoutes.post("/:id/brief", async (c) => {
   const id = c.req.param("id");
   const body = await c.req.json();
-  const provider = createAIProvider((body.provider as AIProviderKind) || "local-claude");
+  const r = (await getDb().execute({sql: "SELECT model, model_id FROM carousels WHERE id = ?", args: [id]})).rows[0];
+  if (!r) return c.json({error: "Carousel not found"}, 404);
+  const provider = await selectedProvider(body, r);
   const generated = await pipeline.generateBrief(
     { idea: String(body.idea || ""), angle: body.angle, productHint: body.productHint },
     provider
   );
   const brief = body.polishVoice !== false ? await pipeline.polishVoice(generated.brief, provider) : generated.brief;
   await getDb().execute({
-    sql: "UPDATE carousels SET brief_md = ?, model = ?, updated_at = ? WHERE id = ?",
-    args: [brief, provider.kind, Date.now(), id],
+    sql: "UPDATE carousels SET brief_md = ?, model = ?, model_id = ?, updated_at = ? WHERE id = ?",
+    args: [brief, provider.kind, provider.modelId ?? "", Date.now(), id],
   });
   return c.json({ brief });
 });
@@ -176,21 +188,22 @@ carouselsRoutes.post("/:id/plan", async (c) => {
   const brief = String(body.briefMd || r.brief_md || "");
   if (!brief.trim()) return c.json({ error: "Markdown brief is empty" }, 400);
 
-  const provider = createAIProvider((body.provider as AIProviderKind) || (r.model as AIProviderKind) || "local-claude");
+  const provider = await selectedProvider(body, r);
   const stats = await computeMockupStats();
   const { plan } = await pipeline.generateSlidePlan(brief, stats, provider);
 
   let finalPlan = plan;
   let attempts: any[] = [];
   if (body.fulfillEvidence !== false) {
-    const ev = await pipeline.fulfillEvidence(plan, "interactive");
+    const ev = await pipeline.fulfillEvidence(plan, "interactive", undefined, provider);
     finalPlan = ev.plan;
     attempts = ev.attempts;
   }
 
   await getDb().execute({
-    sql: "UPDATE carousels SET title = ?, slide_plan_json = ?, evidence_json = ?, caption = ?, hashtags_json = ?, updated_at = ? WHERE id = ?",
+    sql: "UPDATE carousels SET model = ?, model_id = ?, title = ?, slide_plan_json = ?, evidence_json = ?, caption = ?, hashtags_json = ?, updated_at = ? WHERE id = ?",
     args: [
+      provider.kind, provider.modelId ?? "",
       finalPlan.title,
       JSON.stringify(finalPlan),
       JSON.stringify(attempts),
@@ -222,13 +235,14 @@ carouselsRoutes.post("/:id/revise", async (c) => {
     createdAt: Number(m.created_at),
   }));
 
-  const provider = createAIProvider((body.provider as AIProviderKind) || (r.model as AIProviderKind) || "local-claude");
+  const provider = await selectedProvider(body, r);
   const revised = await pipeline.reviseScoped(current, String(body.instruction || ""), memory, provider);
 
   const now = Date.now();
   await getDb().execute({
-    sql: "UPDATE carousels SET title = ?, slide_plan_json = ?, caption = ?, hashtags_json = ?, updated_at = ? WHERE id = ?",
+    sql: "UPDATE carousels SET model = ?, model_id = ?, title = ?, slide_plan_json = ?, caption = ?, hashtags_json = ?, updated_at = ? WHERE id = ?",
     args: [
+      provider.kind, provider.modelId ?? "",
       revised.plan.title,
       JSON.stringify(revised.plan),
       revised.plan.caption,

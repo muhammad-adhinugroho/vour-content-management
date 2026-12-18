@@ -1,3 +1,4 @@
+import { providerCatalog } from "../agents/models";
 import { mediaResponse } from "../video/stream";
 import { Hono } from "hono";
 import { execFile } from "node:child_process";
@@ -8,6 +9,7 @@ import { promisify } from "node:util";
 import { getDb } from "../db/schema";
 import {
   ASSETS_DIR,
+  REFS_DIR, EDITS_DIR,
   SFX_PACK_DIR,
   buildToolEnv,
   EDITING_LIBRARY_ROOT,
@@ -21,6 +23,7 @@ import { getAgentCatalog } from "../agents/cli-bridge";
 
 const execFileAsync = promisify(execFile);
 export const studioRoutes = new Hono();
+studioRoutes.get("/providers", async c => c.json({providers: await providerCatalog(c.req.query("refresh") === "1")}));
 
 studioRoutes.get("/styles", async (c) => {
   const styles: Array<{ slug: string; title: string; group: string; desc: string; skillDir: string; palette?: string[] }> = [];
@@ -38,6 +41,20 @@ studioRoutes.get("/styles", async (c) => {
         skillDir: path.join(EDITING_LIBRARY_ROOT, "library", slug),
       });
     }
+  }
+
+  const storyboard = path.join(EDITING_LIBRARY_ROOT, "library", "storyboard");
+  if (existsSync(path.join(storyboard, "SKILL.md"))) {
+    styles.unshift({
+      slug: "storyboard", title: "Storyboard", group: "Featured", skillDir: storyboard,
+      desc: "9:16 talking head with a dotted design board, phone and desktop mockups, colored cursors and word highlights.",
+    });
+  }
+
+  const canvas = path.join(REFS_DIR, "Canvas", "skill", "canvas");
+  if (existsSync(path.join(canvas, "SKILL.md")) && !styles.some(s => s.slug === "canvas")) {
+    styles.push({slug: "canvas", title: "Canvas", group: "Featured", skillDir: canvas,
+      desc: "Paper, blue ink and editorial typography. Narrated essays, photo sequences and annotated screens in 9:16 or 16:9."});
   }
 
   // Add standalone faceless-reel, editor-v1, papercut
@@ -79,7 +96,18 @@ studioRoutes.get("/styles", async (c) => {
     });
   }
 
-  return c.json({ styles });
+  const names: Record<string, string> = { storyboard: "Storyboard", graphite: "Graphite", lightbox: "Lightbox", canvas: "Canvas" };
+  const featured = styles.map(style => {
+    if (style.group !== "Featured" || !Object.hasOwn(names, style.slug)) return style;
+    const title = names[style.slug];
+    const previews = style.slug === "canvas"
+      ? ["short format 9x16", "long format 16x9"].map(format => path.join(REFS_DIR, "Canvas", `Example - ${format}.mp4`))
+      : [path.join(EDITS_DIR, "Comparisons", "Awareness-Duo", "exports", title + (style.slug === "storyboard" ? "-V1.mp4" : "-V2.mp4"))];
+    return { ...style, title, previews: previews.filter(file => existsSync(file)),
+      guide: path.join(VCM_ROOT, "docs", "visual-styles.md") };
+  });
+  const study = path.join(REFS_DIR, "VisualStudy", "index.html");
+  return c.json({ styles: featured, study: existsSync(study) ? study : null });
 });
 
 studioRoutes.get("/assets", (c) => {

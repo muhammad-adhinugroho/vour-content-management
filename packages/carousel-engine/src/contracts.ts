@@ -11,6 +11,7 @@ export const AIProviderKindSchema = z.enum([
 export type AIProviderKind = z.infer<typeof AIProviderKindSchema>;
 
 export interface AIProvider {
+  modelId?: string;
   kind: AIProviderKind;
   label: string;
   available: boolean;

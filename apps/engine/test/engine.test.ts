@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -7,9 +7,9 @@ const tempDir = mkdtempSync(path.join(os.tmpdir(), "vcm-test-"));
 process.env.VCM_DB_PATH = path.join(tempDir, "test.db");
 process.env.VCM_SKIP_AI_STUDY = "1";
 
-// Private edits are deliberately absent from a fresh checkout.
+// Always isolate AI and project fixtures from the local library.
 const sample = "workspace/edits/Topic/This Video is build only with antigravity/video-v2";
-if (!existsSync(path.resolve(import.meta.dirname, "../../..", sample))) {
+{
   process.env.VCM_ROOT = tempDir;
   const fixture = path.join(tempDir, sample);
   mkdirSync(path.join(fixture, "work"), { recursive: true });
@@ -30,6 +30,88 @@ describe("@vcm/engine API & integration", () => {
 
   afterAll(() => {
     rmSync(tempDir, { recursive: true, force: true });
+  });
+
+  it("forwards a selected model to the CLI as a separate argument", async () => {
+    const {createAIProvider, modelArgs} = await import("@vcm/carousel-engine");
+    const {chmodSync} = await import("node:fs");
+    const bin = path.join(tempDir, "mock-claude");
+    writeFileSync(bin, '#!/bin/sh\ncat >/dev/null\nprintf "%s\\n" "$@"\n');
+    chmodSync(bin, 0o700);
+    const old = process.env.LITE_CLAUDE_BIN;
+    process.env.LITE_CLAUDE_BIN = bin;
+    try {
+      const result = await createAIProvider("local-claude", "sonnet").generateText({system:"Test", prompt:"Test"});
+      expect(result.split("\n").slice(0,2)).toEqual(["--model", "sonnet"]);
+      expect(modelArgs("")).toEqual([]);
+      expect(() => modelArgs("--other-flag")).toThrow();
+    } finally {
+      if (old === undefined) delete process.env.LITE_CLAUDE_BIN;
+      else process.env.LITE_CLAUDE_BIN = old;
+    }
+  });
+
+  it("discovers a local Canvas kit with a playable example", async () => {
+    const dir = path.join(tempDir, "workspace/references/Canvas");
+    mkdirSync(path.join(dir, "skill/canvas"), {recursive:true});
+    writeFileSync(path.join(dir, "skill/canvas/SKILL.md"), "Canvas");
+    writeFileSync(path.join(dir, "Example - short format 9x16.mp4"), "");
+    const data = await (await app.request("/api/studio/styles")).json();
+    expect(data.styles).toContainEqual(expect.objectContaining({slug:"canvas", previews:[path.join(dir, "Example - short format 9x16.mp4")]}));
+  });
+
+  it("keeps the video agent and model when opening an imported project", async () => {
+    const form = new FormData();
+    form.set("startAi", "false");
+    form.set("styleSlug", "canvas");
+    form.set("agent", "codex");
+    form.set("modelId", "custom-model");
+    const response = await app.request("/api/edits", {method: "POST", body: form});
+    expect(response.status).toBe(201);
+    const {id} = await response.json();
+    const detail = await (await app.request(`/api/edits/${id}`)).json();
+    expect(detail.edit).toMatchObject({styleSlug: "canvas", agent: "codex", modelId: "custom-model"});
+  });
+
+  it("lists Storyboard and creates a seekable composition using the uploaded take", async () => {
+    const {cpSync, readFileSync} = await import("node:fs");
+    const {execFileSync} = await import("node:child_process");
+    const {resolveFfmpegBin} = await import("../src/paths");
+    const library = "video-skills/Skills-editing-type/library";
+    for (const file of ["storyboard", "graphite/template/comp/assets/vendor/gsap.min.js"]) {
+      cpSync(path.resolve(import.meta.dirname, "../../..", library, file), path.join(tempDir, library, file), {recursive:true});
+    }
+    const styles = await (await app.request("/api/studio/styles")).json();
+    expect(styles.styles).toContainEqual(expect.objectContaining({slug:"storyboard", group:"Featured"}));
+    const form = new FormData();
+    form.set("styleSlug","storyboard");
+    form.set("startAi","false");
+    expect((await app.request("/api/edits",{method:"POST",body:form})).status).toBe(400);
+    const take = path.join(tempDir,"sample.mp4");
+    execFileSync(resolveFfmpegBin(), ["-v","error","-f","lavfi","-i","color=s=90x160:r=30:d=1",take]);
+    form.set("file",new File([readFileSync(take)],"take.mp4",{type:"video/mp4"}));
+    const response = await app.request("/api/edits",{method:"POST",body:form});
+    expect(response.status).toBe(201);
+    const {projectDir} = await response.json();
+    const html = readFileSync(path.join(projectDir,"comp/index.html"),"utf8");
+    expect(html).toContain('data-duration="1"');
+    expect(html).toContain('data-composition-id="storyboard"');
+    expect(readFileSync(path.join(projectDir,"comp/assets/media/source/take.mp4"))).toEqual(readFileSync(take));
+  });
+
+  it("blocks paid and implicit OpenCode selections before doing work", async () => {
+    for (const modelId of ["", "opencode/paid", "third-party/paid", "opencode/paid#low"]) {
+      const res = await app.request("/api/carousels", {
+        method:"POST", headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({provider:"local-opencode", modelId}),
+      });
+      expect(res.status).toBe(400);
+      expect((await res.json()).error).toContain("free");
+    }
+    const form = new FormData();
+    form.set("agent", "opencode");
+    form.set("modelId", "opencode/paid");
+    expect((await app.request("/api/edits", {method:"POST", body:form})).status).toBe(400);
   });
 
   it("rejects browser submissions before invoking local tools", async () => {
@@ -71,7 +153,7 @@ describe("@vcm/engine API & integration", () => {
     const cRes = await app.request("/api/carousels", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ sample: true, topicId }),
+      body: JSON.stringify({ sample: true, topicId, provider: "local-claude", modelId: "opus#high" }),
     });
     expect(cRes.status).toBe(201);
     const { id: carId } = await cRes.json();
@@ -79,6 +161,7 @@ describe("@vcm/engine API & integration", () => {
     const detail = await app.request(`/api/carousels/${carId}`);
     expect(detail.status).toBe(200);
     const body = await detail.json();
+    expect(body.carousel).toMatchObject({model: "local-claude", modelId: "opus#high"});
     expect(body.previewHtml).toContain("Idempotency");
   });
 

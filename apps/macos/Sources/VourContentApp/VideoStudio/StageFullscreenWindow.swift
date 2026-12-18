@@ -41,7 +41,9 @@ final class StageFullscreenController {
             Slider(value: studio.scrubber, in: 0...studio.duration).frame(width: 340)
             Button("Exit") { studio.fullscreen.dismiss() }.keyboardShortcut(.cancelAction)
             Button("F") { studio.fullscreen.dismiss() }.keyboardShortcut("f", modifiers: [])
-          }.padding().background(.regularMaterial, in: Capsule()).padding(32)
+          }.deskControls(.dark).padding(DeskUI.gap).background(
+            .regularMaterial, in: DeskUI.surface
+          ).padding(DeskUI.page)
         }.preferredColorScheme(.dark)
     }
   }

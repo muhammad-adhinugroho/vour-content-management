@@ -27,6 +27,14 @@ final class CompositionBridge: NSObject, WKNavigationDelegate {
           top:(innerHeight-h*scale)/2+'px', transformOrigin:'0 0',transform:'scale('+scale+')',
           visibility:'\(time == nil ? "hidden" : "visible")'});
         document.querySelectorAll('video,audio').forEach(e=>e.muted=true);
+        // Storyboard is served directly in WKWebView without the HyperFrames player.
+        if (root.dataset.compositionId === 'storyboard' && window.__timelines?.storyboard) {
+          const seconds = \(time ?? 0);
+          window.__timelines.storyboard.seek(seconds);
+          const take = root.querySelector('#take');
+          if (take && Math.abs(take.currentTime - seconds) > 0.015) take.currentTime = seconds;
+          return;
+        }
         const control = {source:'hf-parent',type:'control'};
         window.postMessage({...control,action:'set-muted',muted:true},'*');
         window.postMessage({...control,action:'seek',timeSeconds:\(time ?? 0),seekMode:'commit'},'*');
@@ -61,7 +69,7 @@ struct HyperFramesWebStage: NSViewRepresentable {
   let size: CGSize
 
   func makeNSView(context: Context) -> WKWebView {
-    WKWebView(frame: CGRect(origin: .zero, size: size))
+    PreviewWebView(frame: CGRect(origin: .zero, size: size), configuration: WKWebViewConfiguration())
   }
   func updateNSView(_ view: WKWebView, context: Context) {
     bridge.update(view, url: url, time: time, fit: fit)

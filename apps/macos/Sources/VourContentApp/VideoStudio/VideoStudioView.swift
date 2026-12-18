@@ -24,6 +24,10 @@ struct StudioStage: View {
         } else {
           NativeVideoStage(player: studio.player, fit: aspect.fitMode)
         }
+        if studio.preparingPreview && !studio.live {
+          ProgressView().controlSize(.small).colorScheme(.dark).accessibilityLabel(
+            "Preparing video")
+        }
         CircleOverlayView(strokes: $studio.marks).allowsHitTesting(studio.drawing)
       }.frame(width: size.width, height: size.height).clipped()
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -31,7 +35,7 @@ struct StudioStage: View {
     .overlay(alignment: .bottom) {
       if !studio.marks.isEmpty {
         Button("Circled on frame · Clear") { studio.marks = [] }
-          .padding(8).background(.regularMaterial, in: Capsule()).padding(8)
+          .padding(DeskUI.compact)
       }
     }
   }
@@ -41,66 +45,75 @@ struct VideoStudioView: View {
   @Environment(Workstation.self) private var desk
   @Environment(EngineProcessManager.self) private var manager
   @Environment(\.colorScheme) private var scheme
+  @State private var loadAttempt = 0
   @State private var studio: VideoStudioViewModel
   init(id: String) { _studio = State(initialValue: VideoStudioViewModel(id: id)) }
   private var colors: VCMTheme { scheme == .dark ? .dark : .light }
 
   var body: some View {
-    VStack(spacing: 10) {
-      header
-      if !studio.status.isEmpty || !studio.playbackError.isEmpty {
-        HStack {
-          Text(
-            [studio.status, studio.playbackError].filter { value in !value.isEmpty }.joined(
-              separator: " · ")
-          )
-          .lineLimit(3).textSelection(.enabled)
-          if studio.saved == nil && studio.status != "Loading edit" {
-            Button("Retry") { Task { await studio.load(manager) } }
-          }
-          Spacer()
-        }
+    VStack(spacing: DeskUI.gap) {
+      header.padding(.leading, DeskUI.windowControls)
+      if studio.loadingEdit {
+        EditorSkeleton(video: true)
+      } else if studio.saved == nil {
+        VStack(spacing: DeskUI.gap) {
+          Text(studio.status).textSelection(.enabled)
+          Button("Retry") { loadAttempt += 1 }
+        }.frame(maxWidth: .infinity, maxHeight: .infinity)
+      } else {
+        workspace
       }
-      HStack(spacing: 10) {
-        progress.padding(14).frame(width: 180).frame(maxHeight: .infinity, alignment: .top)
-          .background(colors.panel, in: RoundedRectangle(cornerRadius: 18))
-        VStack(spacing: 9) {
-          HStack {
-            if !studio.entry.isEmpty {
-              Chips(
-                ["Live edit", "Rendered video"],
-                selection: Binding(
-                  get: { studio.live ? "Live edit" : "Rendered video" },
-                  set: { mode in
-                    studio.live = mode == "Live edit"
-                    studio.rebuild()
-                  }))
-            }
-            Spacer()
-            Text("\(studio.nle.aspectRatio.width) × \(studio.nle.aspectRatio.height)")
-              .foregroundStyle(.secondary)
-            Button {
-              studio.command("fullscreen")
-            } label: {
-              Image(systemName: "arrow.up.left.and.arrow.down.right")
-            }.help("Fullscreen (F)")
-          }
-          StudioStage(studio: studio)
-          NLETimelineView(studio: studio)
-        }.padding(12).background(colors.panel, in: RoundedRectangle(cornerRadius: 18))
-        inspector.frame(width: 266).padding(14).background(
-          colors.panel, in: RoundedRectangle(cornerRadius: 18))
-      }.disabled(studio.saved == nil)
-    }.padding(12).monospacedDigit()
-      .task { await studio.load(manager) }
+    }.padding(DeskUI.panel).monospacedDigit()
+      .task(id: loadAttempt) { await studio.load(manager) }
       .onChange(of: studio.nle) { studio.changed() }
       .onDisappear {
         manager.onSSEEvent = nil
         studio.close()
       }
       .onReceive(NotificationCenter.default.publisher(for: .studioCommand)) { event in
-        if let name = event.object as? String { studio.command(name) }
+        if studio.saved != nil, let name = event.object as? String { studio.command(name) }
       }
+  }
+
+  @ViewBuilder private var workspace: some View {
+    if !studio.status.isEmpty || !studio.playbackError.isEmpty {
+      HStack {
+        Text(
+          [studio.status, studio.playbackError].filter { value in !value.isEmpty }.joined(
+            separator: " · ")
+        )
+        .lineLimit(3).textSelection(.enabled)
+        Spacer()
+      }
+    }
+    HStack(spacing: DeskUI.gap) {
+      progress.studioPane().frame(width: 196)
+      VStack(spacing: DeskUI.gap) {
+        HStack {
+          if !studio.entry.isEmpty {
+            Chips(
+              ["Live edit", "Rendered video"],
+              selection: Binding(
+                get: { studio.live ? "Live edit" : "Rendered video" },
+                set: { mode in
+                  studio.live = mode == "Live edit"
+                  studio.rebuild()
+                }))
+          }
+          Spacer()
+          Text(verbatim: "\(studio.nle.aspectRatio.width) × \(studio.nle.aspectRatio.height)")
+            .foregroundStyle(.secondary)
+          Button {
+            studio.command("fullscreen")
+          } label: {
+            Image(systemName: "arrow.up.left.and.arrow.down.right")
+          }.buttonStyle(.plain).help("Fullscreen (F)")
+        }
+        StudioStage(studio: studio)
+        NLETimelineView(studio: studio)
+      }.studioPane()
+      inspector.studioPane().frame(width: 316)
+    }
   }
 
   private func dimension(_ width: Bool) -> some View {
@@ -114,19 +127,19 @@ struct VideoStudioView: View {
           studio.nle.applyAspectPreset(
             .custom, customWidth: width ? number : nil, customHeight: width ? nil : number)
         }), format: .number.grouping(.never)
-    ).studioTextField().frame(width: 50)
+    ).studioTextField().frame(width: 60)
   }
 
   private var header: some View {
-    HStack(spacing: 12) {
+    HStack(spacing: DeskUI.gap) {
       Button {
         desk.back()
       } label: {
         Label("Edits", systemImage: "chevron.left")
       }
-      BrandMoonMark().frame(width: 18, height: 18)
+      VourLogo(size: DeskUI.controlHeight)
       Text(studio.detail["edit"]["title"].string).font(.headline).lineLimit(1)
-      Spacer()
+        .frame(maxWidth: .infinity, alignment: .leading).windowDragArea()
       HStack {
         Chips(
           AspectPreset.allCases.map(\.rawValue),
@@ -145,15 +158,17 @@ struct VideoStudioView: View {
           selection: Binding(
             get: { studio.nle.aspectRatio.fitMode.rawValue },
             set: { value in studio.nle.aspectRatio.fitMode = FitMode(rawValue: value) ?? .fill }))
-        Button("Approve") { studio.approveEdit() }
-        Button(studio.exporting ? "Exporting…" : "Export") { studio.exportDual() }.actionButton()
-          .disabled(studio.exporting || studio.nle.videoClips.isEmpty)
-      }.disabled(studio.saved == nil)
+        Button("Approve") { studio.approveEdit() }.working(studio.approving, "Approving edit")
+        Button("Export") { studio.exportDual() }.actionButton().working(
+          studio.exporting, "Exporting both sizes"
+        )
+        .disabled(studio.exporting || studio.nle.videoClips.isEmpty)
+      }.fixedSize(horizontal: true, vertical: false).disabled(studio.saved == nil)
     }
   }
 
   private var progress: some View {
-    VStack(alignment: .leading, spacing: 14) {
+    VStack(alignment: .leading, spacing: DeskUI.gap) {
       Chips(
         studio.detail["versions"].array.map(\.string),
         selection: Binding(
@@ -166,7 +181,12 @@ struct VideoStudioView: View {
               studio.rebuild()
             }
           }))
-      Text("Progress").font(.headline)
+      HStack {
+        Text("Progress").font(.headline)
+        if studio.run != .null {
+          ProgressView().controlSize(.mini).accessibilityLabel("Agent working")
+        }
+      }
       Text(studio.detail["edit"]["status"].string.capitalized).foregroundStyle(.secondary)
       ForEach(studio.detail["progressSteps"].array, id: \.self) { step in
         let current = studio.run["currentStepIndex"].int
@@ -192,14 +212,14 @@ struct VideoStudioView: View {
     }
   }
   private var inspector: some View {
-    VStack(alignment: .leading, spacing: 14) {
+    VStack(alignment: .leading, spacing: DeskUI.gap) {
       Chips(["Chat", "Edit", "Script", "Checks"], selection: $studio.inspector)
       switch studio.inspector {
       case "Chat": chat
       case "Edit": mixer
       case "Script":
         ScrollView {
-          LazyVStack(alignment: .leading, spacing: 10) {
+          LazyVStack(alignment: .leading, spacing: DeskUI.gap) {
             ForEach(studio.blocks("captions"), id: \.self) { block in
               Button {
                 studio.seek(block["start"].double)
@@ -212,7 +232,8 @@ struct VideoStudioView: View {
             }
           }
         }
-        Button("Transcribe voice") { studio.transcribe() }
+        Button("Transcribe voice") { studio.transcribe() }.working(
+          studio.transcribing, "Transcribing voice")
       default:
         Text("Export checks").font(.headline)
         check("HyperFrames entry", !studio.entry.isEmpty)
@@ -243,9 +264,9 @@ struct VideoStudioView: View {
     Label(text, systemImage: ok ? "checkmark.circle" : "circle")
   }
   private var chat: some View {
-    VStack(alignment: .leading, spacing: 12) {
+    VStack(alignment: .leading, spacing: DeskUI.gap) {
       ScrollView {
-        LazyVStack(alignment: .leading, spacing: 12) {
+        LazyVStack(alignment: .leading, spacing: DeskUI.gap) {
           ForEach(studio.timeline["notes"].array, id: \.self) { item in
             VStack(alignment: .leading, spacing: 5) {
               Button(String(format: "%.2fs · %@", item["time"].double, item["status"].string)) {
@@ -253,8 +274,8 @@ struct VideoStudioView: View {
                 studio.marks = (try? item["marks"].decode([[[Double]]].self)) ?? []
               }.font(.caption)
               Text(item["text"].string).textSelection(.enabled)
-            }.padding(10).frame(maxWidth: .infinity, alignment: .leading)
-              .background(colors.card, in: RoundedRectangle(cornerRadius: 10))
+            }.padding(DeskUI.gap).frame(maxWidth: .infinity, alignment: .leading)
+              .background(colors.card, in: DeskUI.control)
           }
         }
       }
@@ -267,24 +288,18 @@ struct VideoStudioView: View {
         studio.note =
           "Reflow the composition for \(studio.nle.aspectRatio.width) × \(studio.nle.aspectRatio.height). Keep all captions and subjects visible."
       }
-      Chips(
-        studio.detail["agents"].array.map { a in a["id"].string }, selection: $studio.agent,
-        labels: [
-          "claude": "Claude", "codex": "Codex", "opencode": "OpenCode",
-          "antigravity": "Antigravity", "freebuff": "Freebuff",
-        ])
+      AISelector(provider: $studio.agent, modelID: $studio.modelID, agentOnly: true)
       TextField("Describe the change at this frame", text: $studio.note, axis: .vertical)
         .studioTextField().onSubmit { studio.sendNote(stopAndSend: studio.run != .null) }
-        .lineLimit(3...8).textFieldStyle(.plain).padding(10).background(
-          colors.card, in: RoundedRectangle(cornerRadius: 10))
+        .lineLimit(3...6)
       Button(studio.run == .null ? "Send note" : "Stop and send") {
         studio.sendNote(stopAndSend: studio.run != .null)
-      }.actionButton().disabled(studio.note.isEmpty || studio.sending)
+      }.actionButton().disabled(studio.note.isEmpty).working(studio.sending, "Sending note")
     }
   }
   private var mixer: some View {
     ScrollView {
-      VStack(alignment: .leading, spacing: 12) {
+      VStack(alignment: .leading, spacing: DeskUI.gap) {
         Text(studio.detail["edit"]["styleSlug"].string.capitalized).font(.headline)
         Text(
           "\(studio.nle.aspectRatio.width) × \(studio.nle.aspectRatio.height) · \(studio.nle.aspectRatio.fitMode.rawValue)"
@@ -311,7 +326,7 @@ struct VideoStudioView: View {
                 studio.selected = clip.id
                 studio.deleteSelectedClip()
               }
-            }.padding(10).background(colors.card, in: RoundedRectangle(cornerRadius: 10))
+            }.padding(DeskUI.gap).background(colors.card, in: DeskUI.control)
           }
         }
       }

@@ -1,3 +1,4 @@
+import { checkedSelection } from "../agents/models";
 import { Hono } from "hono";
 import { randomBytes } from "node:crypto";
 import { getDb } from "../db/schema";
@@ -120,7 +121,8 @@ topicsRoutes.post("/extract-notes", async (c) => {
   const existingTitles = existingRes.rows.map((r) => String(r.title));
 
   const providers = detectProviders();
-  const activeProv = process.env.VCM_SKIP_AI_STUDY === "1" || body.offline ? null : providers.find((p) => p.available);
+  const activeProv = process.env.VCM_SKIP_AI_STUDY === "1" || body.offline ? null : providers.find((p) => p.available && (!body.provider || p.kind === body.provider));
+  if (body.provider && !activeProv && !body.offline && process.env.VCM_SKIP_AI_STUDY !== "1") return c.json({error: "Provider unavailable"}, 400);
   let candidates: Array<{
     title: string;
     category: string;
@@ -131,7 +133,7 @@ topicsRoutes.post("/extract-notes", async (c) => {
   }> = [];
 
   if (activeProv) {
-    const provider = createAIProvider(activeProv.kind);
+    const provider = createAIProvider(activeProv.kind, await checkedSelection(activeProv.kind, body.modelId));
     const productList = products.map((p) => `- id: "${p.id}", name: "${p.name}", keyBenefit: "${p.keyBenefit}"`).join("\n");
     const raw = await provider.generateText({
       system: `Kamu adalah Topic Research Agent untuk kreator edukasi teknologi (web dev, AI tools, productivity).

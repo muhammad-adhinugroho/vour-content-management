@@ -1,3 +1,4 @@
+import { modelArgs, freeOpenCodeModels, requireFreeModel } from "@vcm/carousel-engine";
 import { spawn, execFileSync, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import os from "node:os";
@@ -217,7 +218,8 @@ function describeToolCall(name: string, input: any = {}): { type: string; label:
   }
 }
 
-export function startAgentRun(opts: {
+export async function startAgentRun(opts: {
+  modelId?: string;
   editId: string;
   cwd: string;
   agent: CliAgentId;
@@ -281,13 +283,23 @@ export function startAgentRun(opts: {
               "json",
               "--auto",
               ...(opts.resumeId ? ["--session", opts.resumeId] : []),
-              opts.prompt,
+              "--", opts.prompt,
             ];
 
+  const env = buildToolEnv({ FORCE_COLOR: "0" });
+  try {
+    const flags = modelArgs(opts.modelId, opts.agent);
+    if (opts.agent === "opencode") {
+      requireFreeModel(opts.modelId ?? "", await freeOpenCodeModels(bin, opts.cwd, env));
+    }
+    args.splice(opts.agent === "codex" || opts.agent === "opencode" ? 1 : 0, 0, ...flags);
+  } catch (error) {
+    return {ok: false, output: "", error: String(error)};
+  }
   const child = spawn(bin, args, {
     cwd: opts.cwd,
     stdio: ["pipe", "pipe", "pipe"],
-    env: buildToolEnv({ FORCE_COLOR: "0" }),
+    env,
   });
 
   const runState: ActiveRun = {

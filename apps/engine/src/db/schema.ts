@@ -130,6 +130,16 @@ export async function initSchema(db: Client = getDb()): Promise<void> {
     );
   `);
 
+  for (const table of ["carousels", "reverse_jobs", "edits"]) {
+    const columns = await db.execute(`PRAGMA table_info(${table})`);
+    if (table === "edits" && !columns.rows.some(column => column.name === "agent")) {
+      await db.execute("ALTER TABLE edits ADD COLUMN agent TEXT NOT NULL DEFAULT 'claude'");
+    }
+    if (!columns.rows.some(column => column.name === "model_id")) {
+      await db.execute(`ALTER TABLE ${table} ADD COLUMN model_id TEXT NOT NULL DEFAULT ''`);
+    }
+  }
+
   // Seed default active product if empty so Research Agent product classification works out of the box
   const existingProducts = await db.execute("SELECT COUNT(*) as c FROM products");
   const count = Number(existingProducts.rows[0]?.c ?? 0);

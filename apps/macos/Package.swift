@@ -10,7 +10,7 @@ let package = Package(
     ],
     targets: [
         .target(name: "VourContentCore"),
-        .executableTarget(name: "VourContentApp", dependencies: ["VourContentCore"]),
-        .testTarget(name: "VourContentTests", dependencies: ["VourContentCore"])
+        .executableTarget(name: "VourContentApp", dependencies: ["VourContentCore"], resources: [.copy("Resources/vourdev-logo.jpeg")]),
+        .testTarget(name: "VourContentTests", dependencies: ["VourContentCore", "VourContentApp"])
     ]
 )

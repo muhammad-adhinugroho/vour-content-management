@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Storyboard</title>
+<link rel="stylesheet" href="board.css"><script src="gsap.min.js"></script></head>
+<body>
+<div id="root" data-composition-id="storyboard" data-width="1080" data-height="1920" data-fps="30" data-duration="DURATION">
+  <div id="board">
+    <header><i></i><i></i><i></i><b id="file"></b><span>×　＋</span></header>
+    <div id="crumbs">⌘　Vour　 /　<span id="page"></span></div><div id="share">Share</div>
+    <div id="tools">
+      <svg viewBox="0 0 600 80" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round">
+        <rect x="8" y="4" width="72" height="72" rx="16" fill="#1678ff" stroke="none"/>
+        <path stroke="white" d="M30 19L39 60L46 45L63 39Z"/>
+        <path d="M123 20V60M145 20V60M113 29H155M113 51H155 M207 22H241V56H207Z M293 40L313 20L333 40L313 60Z M387 24H421M404 24V57M395 57H413 M480 25H514V49H496L485 59V49H480Z M569 28L557 40L569 52M580 28L592 40L580 52"/>
+      </svg>
+    </div>
+  </div>
+  <div id="camera"><video class="clip" id="take" src="SOURCE" data-track-index="0" data-start="0" data-duration="DURATION" data-has-audio="true" playsinline></video></div>
+  <div id="graphics"></div><div id="captions"></div>
+</div>
+<script src="plan.js"></script><script src="board.js"></script>
+</body></html>

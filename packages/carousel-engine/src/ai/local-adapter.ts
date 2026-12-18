@@ -1,3 +1,4 @@
+import { freeOpenCodeModels, ModelSelectionError, requireFreeModel } from "./open-code";
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import type { LanguageModel } from "ai";
@@ -12,10 +13,10 @@ function findBin(fallbacks: string[]): string | null {
 
 export function detectProviders(): Array<{ kind: AIProviderKind; label: string; available: boolean }> {
   const home = process.env.HOME || "";
-  const claude = findBin(["/opt/homebrew/bin/claude", "/usr/local/bin/claude", `${home}/.local/bin/claude`]);
+  const claude = findBin([process.env.LITE_CLAUDE_BIN || "", "/opt/homebrew/bin/claude", "/usr/local/bin/claude", `${home}/.local/bin/claude`]);
   const codex = findBin([`${home}/.local/bin/codex`, "/opt/homebrew/bin/codex", "/usr/local/bin/codex"]);
   const opencode = findBin([`${home}/.opencode/bin/opencode`, "/opt/homebrew/bin/opencode", "/usr/local/bin/opencode"]);
-  const agy = findBin([`${home}/.local/bin/agy`, "/opt/homebrew/bin/agy", "/usr/local/bin/agy"]);
+  const agy = findBin([process.env.AGY_BIN || "", `${home}/.local/bin/agy`, "/opt/homebrew/bin/agy", "/usr/local/bin/agy"]);
   const freebuff = findBin([`${home}/.config/manicode/freebuff`, "/opt/homebrew/bin/freebuff", "/usr/local/bin/freebuff"]);
   const omni = availableModels().length > 0;
   return [
@@ -74,9 +75,39 @@ function formatPromptMessages(prompt: any[]): string {
     .join("\n\n");
 }
 
-export function resolveLanguageModel(kind: AIProviderKind = "local-claude"): LanguageModel {
-  if (kind === "omniroute" && availableModels().length > 0) {
-    return resolveModel("vour-high");
+export function modelIdFor(value: unknown): string {
+  if (value == null || value === "") return "";
+  if (typeof value !== "string" || !/^[a-zA-Z0-9][a-zA-Z0-9_.:/+#-]{0,159}$/.test(value))
+    throw new ModelSelectionError("Invalid model ID");
+  return value;
+}
+
+// Keep model#variant in the existing project field, translating only at the CLI boundary.
+export function modelArgs(value: unknown, provider = ""): string[] {
+  const id = modelIdFor(value);
+  const kind = provider.replace(/^local-/, "");
+  if (kind === "opencode") {
+    if (!/^opencode\/[a-z0-9][a-z0-9._-]*-free(#[a-z0-9_-]+)?$/.test(id))
+      throw new ModelSelectionError("OpenCode requires an explicit free model.");
+    return ["--model", id];
+  }
+  if (id.includes("#")) {
+    const [model, effort, extra] = id.split("#");
+    if (extra === undefined && kind === "claude" && /^(low|medium|high|xhigh|max)$/.test(effort))
+      return ["--model", model, "--effort", effort];
+    if (extra === undefined && kind === "codex" && /^[a-z0-9_-]+$/.test(effort))
+      return ["--model", model, "-c", 'model_reasoning_effort="' + effort + '"'];
+    throw new ModelSelectionError("Unsupported model variant.");
+  }
+  return id ? ["--model", id] : [];
+}
+
+export function resolveLanguageModel(kind: AIProviderKind = "local-claude", modelId = ""): LanguageModel {
+  const flags = modelArgs(modelId, kind);
+  if (kind === "omniroute") {
+    const combo = availableModels().find(id => id === (modelId || "vour-high"));
+    if (!combo) throw new Error("OmniRoute model is not configured");
+    return resolveModel(combo);
   }
 
   const home = process.env.HOME || "";
@@ -86,31 +117,32 @@ export function resolveLanguageModel(kind: AIProviderKind = "local-claude"): Lan
       : kind === "local-opencode"
         ? findBin([`${home}/.opencode/bin/opencode`, "/opt/homebrew/bin/opencode", "/usr/local/bin/opencode"])
         : kind === "local-antigravity"
-          ? findBin([`${home}/.local/bin/agy`, "/opt/homebrew/bin/agy", "/usr/local/bin/agy"])
+          ? findBin([process.env.AGY_BIN || "", `${home}/.local/bin/agy`, "/opt/homebrew/bin/agy", "/usr/local/bin/agy"])
           : kind === "local-freebuff"
             ? null
-            : findBin(["/opt/homebrew/bin/claude", "/usr/local/bin/claude", `${home}/.local/bin/claude`]);
+            : findBin([process.env.LITE_CLAUDE_BIN || "", "/opt/homebrew/bin/claude", "/usr/local/bin/claude", `${home}/.local/bin/claude`]);
 
   // LanguageModelV3 compatible local CLI wrapper (local CLI execution + AI SDK retry/repair stack)
   const model: any = {
     specificationVersion: "v3",
     provider: "vour-high",
-    modelId: kind,
+    modelId: modelId || kind,
     supportedUrls: {},
     async doGenerate(options: any) {
       if (kind === "local-freebuff") {
         throw new Error("Freebuff CLI is an interactive TUI without headless text output. Use Claude, OpenCode, Antigravity, or Codex.");
       }
       if (!bin) throw new Error(`${kind} CLI is not installed on this computer.`);
+      if (kind === "local-opencode") requireFreeModel(modelId, await freeOpenCodeModels(bin));
       const promptText = formatPromptMessages(options.prompt ?? []);
       const text =
         kind === "local-codex"
-          ? await runCli(bin, ["exec", "-"], promptText)
+          ? await runCli(bin, ["exec", ...flags, "-"], promptText)
           : kind === "local-opencode"
-            ? await runCli(bin, ["run", "--auto", promptText], null)
+            ? await runCli(bin, ["run", ...flags, "--auto", "--", promptText], null)
             : kind === "local-antigravity"
-              ? await runCli(bin, ["--output-format=text", "--mode=plan", `-p=${promptText}`], null)
-              : await runCli(bin, ["-p", "--output-format", "text"], promptText);
+              ? await runCli(bin, [...flags, "--output-format=text", "--mode=plan", `-p=${promptText}`], null)
+              : await runCli(bin, [...flags, "-p", "--output-format", "text"], promptText);
       return {
         content: [{ type: "text", text }],
         finishReason: { unified: "stop", raw: "stop" },
@@ -128,13 +160,15 @@ export function resolveLanguageModel(kind: AIProviderKind = "local-claude"): Lan
   return model as LanguageModel;
 }
 
-export function createAIProvider(kind: AIProviderKind = "local-claude"): AIProvider {
+export function createAIProvider(kind: AIProviderKind = "local-claude", modelId = ""): AIProvider {
   const providers = detectProviders();
-  const entry = providers.find((p) => p.kind === kind) ?? providers[0];
-  const model = resolveLanguageModel(entry.kind);
+  const entry = providers.find((p) => p.kind === kind);
+  if (!entry) throw new Error("Unknown AI provider");
+  const model = resolveLanguageModel(entry.kind, modelId);
 
   return {
     kind: entry.kind,
+    modelId,
     label: entry.label,
     available: entry.available,
     async generateText({ system, prompt }) {

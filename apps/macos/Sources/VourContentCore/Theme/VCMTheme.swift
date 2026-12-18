@@ -21,18 +21,7 @@ public enum VCMTheme: String, CaseIterable, Sendable {
     public var ok: Color { color(0x4ade80,0x15803d) }
     public var warn: Color { color(0xfbbf24,0xb45309) }
     public var bad: Color { color(0xf87171,0xb91c1c) }
-    public static let panelRadius: CGFloat = 18, cardRadius: CGFloat = 10, chipRadius: CGFloat = 8, primaryRadius: CGFloat = 999
-}
-
-public struct BrandMoonMark: Shape {
-    public init() {}
-    public func path(in rect: CGRect) -> Path {
-        var path = Path()
-        path.addArc(center: CGPoint(x: rect.midX, y: rect.midY), radius: min(rect.width,rect.height)/2,
-                    startAngle: .degrees(90), endAngle: .degrees(270), clockwise: false)
-        path.closeSubpath()
-        return path
-    }
+    public static let panelRadius: CGFloat = 18, cardRadius: CGFloat = 10
 }
 
 public struct VCMPressableButtonStyle: ButtonStyle {
