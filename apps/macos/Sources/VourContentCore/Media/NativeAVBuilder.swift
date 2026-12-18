@@ -56,7 +56,7 @@ public enum NativeAVBuilder {
             if let asset = assets[clip.source] { return asset }
             let file: URL
             if clip.source.hasPrefix("sfx/") {
-                let pack = "video-skills/NextPhase-EditorV1/skill/editor-v1/sfx/71 SFX PACK"
+                let pack = "video-skills/VourEditor/skill/vour-editor/sfx/71 SFX PACK"
                 file = EngineProcessManager.root.appending(path: pack).appending(component: String(clip.source.dropFirst(4)))
             } else {
                 file = projectDir.appending(path: clip.source)

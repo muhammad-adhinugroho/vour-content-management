@@ -40,3 +40,4 @@ __pycache__/
 .DS_Store
 **/.backup-before-style/
 /video-skills/Skills-editing-type/STATUS.md
+/video-skills/VourEditor/skill/vour-editor/assets/vendor/gsap.min.js

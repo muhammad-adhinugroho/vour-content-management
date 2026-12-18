@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>__COMP_ID__</title>
+  <link rel="stylesheet" href="./assets/styles.css" />
+  <link rel="stylesheet" href="./assets/presets.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./assets/vendor/three/three.module.min.js",
+        "three/addons/": "./assets/vendor/three/addons/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="root"
+       data-composition-id="__COMP_ID__"
+       data-width="1080"
+       data-height="1920"
+       data-fps="30"
+       data-duration="__DURATION__">
+
+    <audio id="vo-audio" src="./assets/media/vo.wav" preload="auto" data-start="0" data-duration="__DURATION__"></audio>
+
+    <!-- Single Editorial Background Plate -->
+    <div id="bg-grid" class="bg-plate"></div>
+    <div id="bg-dark" class="bg-plate"></div>
+    <div id="bg-cta" class="bg-plate"></div>
+
+    <!-- Three.js Deterministic Stage -->
+    <canvas id="three-stage" width="1080" height="1920"></canvas>
+
+    <!-- HUD Handle -->
+    <div class="hud-chrome">
+      <div class="hud-handle-foot">__HANDLE__</div>
+    </div>
+
+    <!-- Beat 1: Hook -->
+    <div id="b1-wrap" class="stage-beat">
+      <div id="b1-shock-ring"></div>
+      <div class="b1-headline">Topic Hook Headline</div>
+      <div class="b1-hero-pill"><span class="b1-hero-num">KEY STAT</span></div>
+    </div>
+
+    <!-- Beat 2: 3D Workflow Stage -->
+    <div id="b2-dark-wrap" class="stage-beat">
+      <div class="b2-kicker">One clean workflow</div>
+      <div class="b2-accent">fast local execution</div>
+    </div>
+
+    <!-- Beat 3: Pure White Creator CTA -->
+    <div id="cta-wrap" class="stage-beat">
+      <div id="cta-avatar-circle" class="cta-avatar-circle">
+        <img class="cta-avatar-img" src="./assets/media/avatar.jpg" alt="Creator" />
+      </div>
+      <div id="cta-title" class="cta-title">__CTA_TITLE__</div>
+      <div id="cta-handle" class="cta-handle">__HANDLE__</div>
+    </div>
+
+  </div>
+
+  <script src="./assets/vendor/gsap.min.js"></script>
+  <script src="./assets/motion-kit.js"></script>
+  <script type="module" src="./assets/three-stage.js"></script>
+  <script src="./assets/timeline.js"></script>
+  <script>
+    window.__timelines = window.__timelines || {};
+    window.__timelines["__COMP_ID__"] = window.__buildReelTimeline();
+  </script>
+</body>
+</html>

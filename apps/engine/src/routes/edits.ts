@@ -374,6 +374,6 @@ editsRoutes.post("/:id/transcribe", async (c) => {
     return c.json({ ok: true, wordCount: await transcribe(root, await projectNLE(root)) });
   } catch (error) {
     console.error(error);
-    return c.json({ error: "Check for active voice audio and the local editor-v1 speech tools." }, 422);
+    return c.json({ error: "Check for active voice audio and the local vour-editor speech tools." }, 422);
   }
 });

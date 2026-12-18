@@ -8,9 +8,9 @@ export const VCM_ROOT = process.env.VCM_ROOT || path.resolve(HERE, "../../..");
 export const ASSETS_DIR = path.join(VCM_ROOT, "assets");
 export const SKILLS_ROOT = path.join(VCM_ROOT, "video-skills");
 export const EDITING_LIBRARY_ROOT = path.join(SKILLS_ROOT, "Skills-editing-type");
-export const EDITOR_V1_ROOT = path.join(SKILLS_ROOT, "NextPhase-EditorV1", "skill", "editor-v1");
+export const VOUR_EDITOR_ROOT = path.join(SKILLS_ROOT, "VourEditor", "skill", "vour-editor");
 export const FPL_ROOT = path.join(SKILLS_ROOT, "final-phase-lite");
-export const SFX_PACK_DIR = path.join(EDITOR_V1_ROOT, "sfx", "71 SFX PACK");
+export const SFX_PACK_DIR = path.join(VOUR_EDITOR_ROOT, "sfx", "71 SFX PACK");
 
 export const WORKSPACE_DIR = path.join(VCM_ROOT, "workspace");
 export const EDITS_DIR = path.join(WORKSPACE_DIR, "edits");
@@ -21,8 +21,8 @@ export const REFS_DIR = path.join(WORKSPACE_DIR, "references");
 export function resolvePythonBin(): string {
   const home = os.homedir();
   const candidates = [
-    process.env.EV1_PY,
-    path.join(home, ".cache", "editor-v1", "venv", "bin", "python"),
+    process.env.VOUR_EDITOR_PY,
+    path.join(home, ".cache", "vour-editor", "venv", "bin", "python"),
     path.join(home, ".gym-edits", "venv", "bin", "python"),
     "/opt/homebrew/opt/python@3.14/bin/python3.14",
     "/opt/homebrew/bin/python3",
@@ -59,7 +59,7 @@ export function buildToolEnv(extra: Record<string, string> = {}): NodeJS.Process
     "/usr/local/bin",
     path.join(home, ".local", "bin"),
     path.join(home, ".gym-edits", "venv", "bin"),
-    path.join(home, ".cache", "editor-v1", "venv", "bin"),
+    path.join(home, ".cache", "vour-editor", "venv", "bin"),
   ];
   return {
     ...process.env,
@@ -67,7 +67,7 @@ export function buildToolEnv(extra: Record<string, string> = {}): NodeJS.Process
     VCM_ROOT,
     VCM_DB_PATH: path.join(WORKSPACE_DIR, "data", "vcm.db"),
     HF_VERSION: process.env.HF_VERSION || "0.8.181",
-    EV1_PY: resolvePythonBin(),
+    VOUR_EDITOR_PY: resolvePythonBin(),
     PYTHONUTF8: "1",
     ...extra,
   };

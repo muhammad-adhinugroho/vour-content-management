@@ -13,7 +13,7 @@ npm run macos:open
 
 Aplikasi di `dist/VourContent.app` ditandatangani secara lokal. Anda dapat membukanya dari Finder setelah build. Aplikasi membawa Node dan menjalankan engine dari direktori proyek. Simpan direktori ini beserta `node_modules` dan `apps/engine/dist`. Jalankan ulang build bila lokasi proyek atau instalasi Node berubah.
 
-Buka **Setup** untuk memeriksa CLI agen, Python, dan alat tambahan. Transkripsi memerlukan lingkungan Python editor-v1 dan model lokal. Ekspor komposisi memakai HyperFrames melalui npx. Ekspor carousel memakai Chromium dari Playwright. Perintah `npx playwright install chromium` memasang browser tersebut jika diperlukan. Jalankan agen hanya pada proyek yang Anda percayai karena agen dapat mengubah berkas dan menjalankan perintah lokal.
+Buka **Setup** untuk memeriksa CLI agen, Python, dan alat tambahan. Transkripsi memerlukan lingkungan Python vour-editor dan model lokal. Ekspor komposisi memakai HyperFrames melalui npx. Ekspor carousel memakai Chromium dari Playwright. Perintah `npx playwright install chromium` memasang browser tersebut jika diperlukan. Jalankan agen hanya pada proyek yang Anda percayai karena agen dapat mengubah berkas dan menjalankan perintah lokal.
 
 ## Video
 

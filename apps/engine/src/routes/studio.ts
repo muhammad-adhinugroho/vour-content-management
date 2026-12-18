@@ -57,10 +57,10 @@ studioRoutes.get("/styles", async (c) => {
       desc: "Paper, blue ink and editorial typography. Narrated essays, photo sequences and annotated screens in 9:16 or 16:9."});
   }
 
-  // Add standalone faceless-reel, editor-v1, papercut
+  // Add standalone faceless-reel, vour-editor, papercut
   for (const [slug, title, desc] of [
     ["faceless-reel", "Faceless Reel", "9:16 30fps faceless motion-graphics reel with Three.js GLB, Obviously fonts & 71 SFX Pack."],
-    ["editor-v1", "Editor V1", "16:9 fast documentary found-footage edit synced word-by-word."],
+    ["vour-editor", "Vour Editor", "16:9 fast documentary found-footage edit synced word-by-word."],
     ["papercut", "Papercut", "Graph-paper collage, halftone stickers, red keywords & synthesized SFX."],
   ]) {
     const dir = path.join(os.homedir(), ".claude", "skills", slug);

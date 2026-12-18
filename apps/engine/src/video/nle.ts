@@ -18,7 +18,7 @@ import { promisify } from "node:util";
 import { z } from "zod";
 import {
   buildToolEnv,
-  EDITOR_V1_ROOT,
+  VOUR_EDITOR_ROOT,
   EDITS_DIR,
   resolveFfmpegBin,
   resolveFfprobeBin,
@@ -341,7 +341,7 @@ export async function transcribe(root: string, state: NLEState) {
   try {
     const src = path.join(temp, "voice.wav");
     await run(resolveFfmpegBin(), [...graph.args(), "-t", String(duration), "-ar", "16000", "-ac", "1", src]);
-    await run(resolvePythonBin(), [path.join(EDITOR_V1_ROOT, "scripts/transcribe.py"), temp, "--src", src], {
+    await run(resolvePythonBin(), [path.join(VOUR_EDITOR_ROOT, "scripts/transcribe.py"), temp, "--src", src], {
       env: buildToolEnv(),
     });
     const words = JSON.parse(readFileSync(path.join(temp, "work/tx/words.json"), "utf8"));

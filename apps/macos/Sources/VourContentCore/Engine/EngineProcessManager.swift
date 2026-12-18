@@ -33,7 +33,7 @@ import Observation
         let home = env["HOME"] ?? NSHomeDirectory()
         let nodeBin = Bundle.main.object(forInfoDictionaryKey: "VCMNodeBin") as? String
         let paths = [nodeBin, "/opt/homebrew/bin", "\(home)/.local/bin", "\(home)/.opencode/bin",
-                     "\(home)/.cache/editor-v1/venv/bin", "\(home)/.gym-edits/venv/bin", "/usr/local/bin",
+                     "\(home)/.cache/vour-editor/venv/bin", "\(home)/.gym-edits/venv/bin", "/usr/local/bin",
                      env["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin"]
         env["PATH"] = paths.compactMap { path in path }.joined(separator: ":")
         env["VCM_ROOT"] = vcmRoot.path

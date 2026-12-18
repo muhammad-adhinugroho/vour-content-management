@@ -26,6 +26,10 @@ for (const s of BASE_STYLES) {
   targets.set(s, path.join(VCM_ROOT, "video-skills", "Skills-editing-type", "library", s));
 }
 
+// Standalone editors shipped in video-skills/
+targets.set("vour-editor", path.join(VCM_ROOT, "video-skills", "VourEditor", "skill", "vour-editor"));
+targets.set("faceless-reel", path.join(VCM_ROOT, "video-skills", "faceless-reel"));
+
 // Check custom reverse-engineered styles inside library if any exist
 const customFile = path.join(VCM_ROOT, "video-skills", "Skills-editing-type", "profiles", "custom-styles.json");
 if (existsSync(customFile)) {

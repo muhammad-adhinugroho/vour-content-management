@@ -428,7 +428,7 @@ final class EngineAndAVTests: XCTestCase {
         XCTAssertTrue(path.contains("/opt/homebrew/bin"))
         XCTAssertTrue(path.contains("/Users/zero/.local/bin"))
         XCTAssertTrue(path.contains("/Users/zero/.opencode/bin"))
-        XCTAssertTrue(path.contains("/Users/zero/.cache/editor-v1/venv/bin"))
+        XCTAssertTrue(path.contains("/Users/zero/.cache/vour-editor/venv/bin"))
         XCTAssertEqual(env["VCM_ENGINE_PORT"], "4801")
     }
 

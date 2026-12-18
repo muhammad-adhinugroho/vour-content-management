@@ -13,7 +13,7 @@ Design Dials (`DESIGN.md`): `ENERGY 2 / RHYTHM 2 / MOTION 1`
 
 ### Why
 1. **Native Desktop Feel & Responsiveness:** Editing video inside a web browser tab introduces DOM latency, browser chrome clutter, and sluggish multi-track scrubbing. Running natively on macOS unlocks hardware-accelerated `AVFoundation` playback, smooth 60-120fps timeline scrubbing, native Finder drag-and-drop, native file panels (`NSOpenPanel` / `NSSavePanel`), and true fullscreen modes.
-2. **Richer NLE Video Editing Controls + AI Direction Together:** The creator usually imports pre-cut footage (with voice already recorded and cleaned) or clean voiceover audio, then directs AI composition styles (`Graphite`, `Lightbox`, `Faceless Reel`, `Papercut`, `Editor V1`) using **AI Chat** and **Circle** frame annotations. However, final framing and polish still required external editors. Adding **Aspect Ratio switching (`16:9`, `9:16`, `1:1`, `4:3`, `Custom`)**, **Fullscreen preview**, **in-app Timeline Cut/Split/Trim**, **Voice track controls (including optional direct mic recording)**, and **Music + 71 SFX Pack mixing with auto-ducking** turns `VourContent.app` into a self-contained macOS production workstation.
+2. **Richer NLE Video Editing Controls + AI Direction Together:** The creator usually imports pre-cut footage (with voice already recorded and cleaned) or clean voiceover audio, then directs AI composition styles (`Graphite`, `Lightbox`, `Faceless Reel`, `Papercut`, `Vour Editor`) using **AI Chat** and **Circle** frame annotations. However, final framing and polish still required external editors. Adding **Aspect Ratio switching (`16:9`, `9:16`, `1:1`, `4:3`, `Custom`)**, **Fullscreen preview**, **in-app Timeline Cut/Split/Trim**, **Voice track controls (including optional direct mic recording)**, and **Music + 71 SFX Pack mixing with auto-ducking** turns `VourContent.app` into a self-contained macOS production workstation.
 3. **Unified Content Workstation & GitHub Source of Truth:** All existing modules (Home Production Desk, Video Edits, Topic Intelligence Bank, Studio Styles & 3D/Cutout Asset Vault, `@vourdev` 32-Mockup Carousel Studio, Reverse Engineer with Pinterest/URL video fetching, Skills, and Setup Diagnostics) live inside one native macOS app, backed by the existing local engine, and pushed cleanly to GitHub.
 
 ---
@@ -55,7 +55,7 @@ Design Dials (`DESIGN.md`): `ENERGY 2 / RHYTHM 2 / MOTION 1`
 ## 3. Constraints
 
 - **Host & Compiler:** macOS `26.5` (`arm64` Apple Silicon), Xcode `26.1.1`, Apple Swift `6.2.1`; deployment target set to `macOS 15.0+` (`arm64`).
-- **Local Toolchain Integration:** Must resolve local binaries deterministically across GUI `.app` launch environments (where `PATH` is minimal `/usr/bin:/bin`): `/opt/homebrew/bin/{node,ffmpeg,ffprobe,claude,freebuff}`, `~/.local/bin/{codex,agy}`, `~/.opencode/bin/opencode`, `~/.cache/editor-v1/venv/bin/python`, `~/.gym-edits/venv/bin/yt-dlp`, and `/Applications/Google Chrome.app`.
+- **Local Toolchain Integration:** Must resolve local binaries deterministically across GUI `.app` launch environments (where `PATH` is minimal `/usr/bin:/bin`): `/opt/homebrew/bin/{node,ffmpeg,ffprobe,claude,freebuff}`, `~/.local/bin/{codex,agy}`, `~/.opencode/bin/opencode`, `~/.cache/vour-editor/venv/bin/python`, `~/.gym-edits/venv/bin/yt-dlp`, and `/Applications/Google Chrome.app`.
 - **H.264 Pixel Alignment:** Custom aspect ratio widths and heights must always be rounded/clamped to even integers (`240..3840`) so `libx264` (`yuv420p`) encoding never fails with odd-dimension errors.
 - **Non-Destructive Media Handling:** Splitting, trimming, muting, ducking, or changing aspect ratio must write to a sidecar state file (`.final-phase-lite/nle.json`) and never overwrite raw user recordings on disk.
 
@@ -100,7 +100,7 @@ Root `package.json` scripts updated to:
 
 ### 5.2 Managed Engine Lifecycle (`EngineProcessManager.swift`)
 1. On app startup, `EngineProcessManager` probes `http://127.0.0.1:4801/health` (or next available port if occupied by another service).
-2. If not running, it locates `VCM_ROOT` (via `VCM_ROOT` env var, bundle configuration, or parent repo discovery) and spawns `/opt/homebrew/bin/node apps/engine/dist/server.js` with full PATH injection (`/opt/homebrew/bin`, `~/.local/bin`, `~/.opencode/bin`, `~/.cache/editor-v1/venv/bin`, `~/.gym-edits/venv/bin`).
+2. If not running, it locates `VCM_ROOT` (via `VCM_ROOT` env var, bundle configuration, or parent repo discovery) and spawns `/opt/homebrew/bin/node apps/engine/dist/server.js` with full PATH injection (`/opt/homebrew/bin`, `~/.local/bin`, `~/.opencode/bin`, `~/.cache/vour-editor/venv/bin`, `~/.gym-edits/venv/bin`).
 3. Subscribes to `GET /api/events` (SSE) to push live `run` (AI agent 6-step progress) and `reverse-engineer` (7-stage progress) updates directly into SwiftUI `@Observable` stores.
 4. Terminates the spawned child `Process` cleanly on `NSApplication.willTerminateNotification` so no orphan background processes remain.
 
@@ -174,7 +174,7 @@ Persisted at `<projectDir>/.final-phase-lite/nle.json` via `GET/PUT /api/edits/:
      3. Fallback: audio stream extracted/referenced from primary video (`out/final.mp4` or `raw/take.mp4`) -> `sfxClips` starts empty.
 2. `GET /api/studio/sfx`: Lists all `.wav`/`.mp3` files in `SFX_PACK_DIR` (`71 SFX PACK`) and streams audio preview via `GET /api/studio/sfx-file/:name`.
 3. `POST /api/edits/:id/audio`: Accepts imported or mic-recorded Voice / Music files into `<projectDir>/work/audio/` and returns relative path + probed duration & waveform peaks.
-4. `POST /api/edits/:id/transcribe`: Runs local speech transcription (`editor-v1` Parakeet / `faster-whisper` Python script) on the active Voice/Video audio to populate `work/words.json`.
+4. `POST /api/edits/:id/transcribe`: Runs local speech transcription (`vour-editor` Parakeet / `faster-whisper` Python script) on the active Voice/Video audio to populate `work/words.json`.
 5. **Upgraded `exportDualMp4(rootDir)` (`apps/engine/src/video/project.ts`):**
    - Reads `.final-phase-lite/nle.json`.
    - Renders HyperFrames composition (if active) at target `(width, height)`, then runs FFmpeg filtergraph applying:

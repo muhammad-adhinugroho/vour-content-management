@@ -1,4 +1,4 @@
-NEXTPHASE — EDITOR V1 (free Claude Code skill)
+NEXTPHASE — VOUR EDITOR (free Claude Code skill)
 
 The documentary edit. Hand Claude a plain talking-head recording: it finds the real evidence for
 every line you say online, re-colours it, and cuts it into a fast documentary edit, a new picture
@@ -15,14 +15,14 @@ every 0.6-1.5 seconds, rendered on your own computer.
     under your punchline.
 
 HOW TO INSTALL (about 5-10 minutes)
-  1. Download NextPhase-EditorV1.zip. Leave it in your Downloads folder.
+  1. Download VourEditor.zip. Leave it in your Downloads folder.
   2. Open Claude Code in any folder.
   3. Open "SETUP-PROMPT (copy-paste).txt" (in this folder AND inside the zip), copy all of it,
      paste it into Claude Code and press Enter.
   4. Claude installs everything, asks if you want the cut-out device (a 1 GB one-time download),
      and renders a 7-second test video to prove it works.
   5. Start a new Claude Code session and say:
-       "Edit ~/Desktop/my-video.mov with editor-v1"
+       "Edit ~/Desktop/my-video.mov with vour-editor"
 
 Claude shows you the plan (every line, its picture, its source and licence) before it builds,
 then renders and opens the video for you to review. It never posts or uploads anything.

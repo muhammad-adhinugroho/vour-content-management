@@ -1,0 +1,238 @@
+@font-face {
+  font-family: "Playfair Display";
+  src: url("./fonts/serif/PlayfairDisplay-Italic-Var-latin.woff2") format("woff2");
+  font-weight: 400 900;
+  font-style: italic;
+  font-display: block;
+}
+
+/* Mix display serif italic accent words inside Obviously sans headlines */
+.serif-italic {
+  font-family: "Playfair Display", Georgia, serif;
+  font-style: italic;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+/* ── MODE 1: AMETHYST (Dreamy Lavender 3D + Glossy Purple Glass) ── */
+.mode-amethyst {
+  background: radial-gradient(circle at 50% 44%, #ffffff 0%, #f3ecff 42%, #cbb4fa 88%, #b392f5 100%);
+  color: #2e1065;
+}
+.amethyst-title {
+  font-family: "Playfair Display", Georgia, serif;
+  font-style: italic;
+  font-weight: 800;
+  color: #6d28d9;
+  text-shadow: 0 10px 28px rgba(109, 40, 217, 0.22);
+}
+.amethyst-bokeh {
+  position: absolute;
+  border-radius: 36px;
+  background: radial-gradient(circle, rgba(139, 92, 246, 0.55) 0%, rgba(167, 139, 250, 0) 70%);
+  filter: blur(18px);
+  pointer-events: none;
+}
+
+/* ── MODE 2: ECLIPSE (Editorial Stone + Crimson Disc & Orbital Ring Behind Cutout) ── */
+.mode-eclipse {
+  background: radial-gradient(circle at 50% 48%, #f2f1ed 0%, #dfddd7 58%, #b9b7b0 100%);
+  color: #111216;
+}
+.eclipse-disc {
+  position: absolute;
+  width: 640px;
+  height: 640px;
+  border-radius: 9999px;
+  background: #dc2626;
+  box-shadow: 0 24px 64px rgba(220, 38, 38, 0.28);
+}
+.eclipse-orbit {
+  position: absolute;
+  width: 780px;
+  height: 780px;
+  border-radius: 9999px;
+  border: 5px dotted rgba(17, 18, 22, 0.65);
+  pointer-events: none;
+}
+
+/* ── MODE 3: COBALT (Sunlit Grid + Cobalt Blue + Rounded Bottom PiP Card) ── */
+.mode-cobalt {
+  background: #f8f9fb url("./media/bg-grid.jpg") center / cover no-repeat;
+  color: #111216;
+}
+.cobalt-accent {
+  color: #2563eb;
+}
+.pip-card-shell {
+  position: relative;
+  border-radius: 34px;
+  background: #0d0e12;
+  border: 2px solid rgba(17, 18, 22, 0.14);
+  box-shadow: 0 26px 56px rgba(17, 18, 22, 0.16);
+  overflow: hidden;
+}
+.pip-card-shell video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* ── MODE 4: CORTEX (Forest Green + B&W Halftone Speaker + Neon Green Glow Collage) ── */
+.mode-cortex {
+  background: radial-gradient(circle at 50% 45%, #2f5438 0%, #1d3623 62%, #112115 100%);
+  color: #ecfdf5;
+}
+.halftone-box {
+  position: relative;
+  border-radius: 28px;
+  overflow: hidden;
+  border: 2px solid rgba(134, 239, 172, 0.25);
+  box-shadow: 0 28px 64px rgba(0, 0, 0, 0.48);
+  background: #141a15;
+}
+.neon-green-glow {
+  filter: drop-shadow(0 0 18px rgba(74, 222, 128, 0.72)) drop-shadow(0 0 42px rgba(34, 197, 94, 0.42));
+}
+.cortex-display {
+  color: #86efac;
+  text-shadow: 0 0 24px rgba(74, 222, 128, 0.68);
+}
+
+/* ── MODE 5: POPOUT (Obsidian Black + Crimson Box Highlight + Neon Red Icons + Breakout Cam) ── */
+.mode-popout {
+  background: radial-gradient(circle at 50% 34%, #14151b 0%, #060608 70%, #020203 100%);
+  color: #ffffff;
+}
+.red-box-tag {
+  display: inline-block;
+  padding: 2px 18px 6px;
+  background: #dc2626;
+  color: #ffffff;
+  border-radius: 6px;
+}
+.neon-red-icon {
+  filter: drop-shadow(0 0 20px rgba(239, 68, 68, 0.78)) drop-shadow(0 0 46px rgba(220, 38, 38, 0.45));
+}
+.popout-cam-stage {
+  position: relative;
+  overflow: visible;
+}
+.popout-cam-base {
+  position: absolute;
+  inset: 0;
+  border-radius: 36px 36px 0 0;
+  overflow: hidden;
+  background: #111216;
+  border-top: 2px solid rgba(255, 255, 255, 0.14);
+}
+.popout-cam-matte {
+  position: absolute;
+  inset: -110px 0 0 0;
+  pointer-events: none;
+  z-index: 4;
+}
+
+/* ── MODE 6: GRAPHITE (Silver Ribbon Gradient + Localized Square Grid + Monochrome 3D) ── */
+.mode-graphite {
+  background: linear-gradient(155deg, #f3f4f6 0%, #e5e7eb 48%, #c9cdd4 100%);
+  color: #111216;
+}
+.localized-grid-patch {
+  background-image:
+    linear-gradient(to right, rgba(17, 18, 22, 0.10) 1.5px, transparent 1.5px),
+    linear-gradient(to bottom, rgba(17, 18, 22, 0.10) 1.5px, transparent 1.5px);
+  background-size: 64px 64px;
+  -webkit-mask-image: radial-gradient(circle at center, #000 42%, transparent 78%);
+  mask-image: radial-gradient(circle at center, #000 42%, transparent 78%);
+}
+
+/* ── HERO STATUE BEHIND-TYPE COMPOSITIONS (FREELANCER / DEVELOPER Style) ── */
+.giant-back-word {
+  position: relative;
+  z-index: 8;
+  font-family: "Obviously", sans-serif;
+  font-weight: 900;
+  font-stretch: ultra-condensed;
+  font-size: 210px;
+  line-height: 0.92;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+  text-align: center;
+}
+.giant-back-mirror {
+  transform: scaleY(-1);
+  opacity: 0.34;
+  -webkit-mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.85), transparent 82%);
+  mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.85), transparent 82%);
+}
+.statue-foreground {
+  position: relative;
+  z-index: 16;
+  pointer-events: none;
+}
+.screen-glow-purple {
+  background: radial-gradient(circle at 68% 60%, rgba(139, 92, 246, 0.45), transparent 58%);
+  mix-blend-mode: screen;
+}
+.screen-glow-orange {
+  background: radial-gradient(circle at 68% 60%, rgba(249, 115, 22, 0.48), transparent 58%);
+  mix-blend-mode: screen;
+}
+
+/* ── MODE 7: CYBER-PURPLE (Dark Grid + Electric Violet Backlight + Frosted Glass Orbs) ── */
+.mode-cyber-purple {
+  background-color: #07060b;
+  background-image:
+    radial-gradient(circle at 52% 48%, rgba(124, 58, 237, 0.34) 0%, rgba(124, 58, 237, 0.08) 42%, transparent 72%),
+    linear-gradient(to right, rgba(255, 255, 255, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.055) 1px, transparent 1px);
+  background-size: 100% 100%, 72px 72px, 72px 72px;
+  color: #f8fafc;
+}
+.giant-back-purple {
+  background: linear-gradient(180deg, #ede9fe 0%, #8b5cf6 54%, #4c1d95 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.frosted-glass-orb {
+  position: absolute;
+  border-radius: 9999px;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.14), rgba(139, 92, 246, 0.06));
+  border: 1.5px solid rgba(255, 255, 255, 0.24);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+  z-index: 12;
+}
+.frosted-glass-tile {
+  position: absolute;
+  border-radius: 24px;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.12), rgba(139, 92, 246, 0.05));
+  border: 1.5px solid rgba(255, 255, 255, 0.20);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  pointer-events: none;
+  z-index: 12;
+}
+.cyber-badge-pill {
+  display: inline-block;
+  padding: 6px 22px;
+  border-radius: 8px;
+  background: linear-gradient(90deg, #7c3aed 0%, #9333ea 100%);
+  color: #ffffff;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  box-shadow: 0 8px 24px rgba(124, 58, 237, 0.42);
+}
+.cyber-eye-glow {
+  position: absolute;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgba(233, 213, 255, 0.95) 0%, rgba(139, 92, 246, 0.72) 40%, transparent 72%);
+  mix-blend-mode: screen;
+  pointer-events: none;
+  z-index: 18;
+}
