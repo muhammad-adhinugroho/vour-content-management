@@ -3,11 +3,15 @@
 //   node va.mjs new   <video dir> --mode talk|screen --format v|h --take <file> [--screen <file>] [--face-x 0.5] [--force]
 //   node va.mjs build <video dir>      validate + normalise the plan, write index.html size, PLAN.md, work/cues.json, run checkPlan
 //   node va.mjs check <video dir>      build without writing, plus checkRender on out/final.mp4 when it exists
+//   node va.mjs snap  <video dir> <t1,t2,...>   HyperFrames stills at those seconds → work/snap/at-<t>s.png
+//   node va.mjs selftest [project dir]          lavfi take → new → build → snap every beat midpoint; fails on a uniform still
 // A video dir holds comp/ (the HyperFrames page; the plan is comp/assets/plan.js, the single source of truth), work/, out/.
-// `new` is the only command that rewrites plan.js; `build` and `check` never touch it.
-import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, cpSync, readFileSync, writeFileSync } from 'node:fs';
+// `new` is the only command that rewrites plan.js; `build` and `check` never touch it. The page itself imports
+// comp/assets/plan.resolved.js, the normalised plan derived by `build` (and copied by `new` so a fresh project renders).
+import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, cpSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
+import { tmpdir } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { validatePlan, normalizeForFormat, planToMarkdown, cuesFromPlan } from '../lib/plan.mjs';
 import { checkPlan, checkRender } from '../lib/retention.mjs';
@@ -21,6 +25,7 @@ const FFPROBE = existsSync('/opt/homebrew/bin/ffprobe') ? '/opt/homebrew/bin/ffp
 const SFX_DEFAULTS = { face: 'tick', screen: 'tick', graphite: 'tick', lightbox: 'tick', canvas: 'tick' };
 
 const SIZES = { v: [1080, 1920], h: [1920, 1080] };
+const NPX = 'npx';
 
 const argv = process.argv.slice(2);
 const cmd = argv[0];
@@ -55,6 +60,10 @@ async function loadPlan(dir) {
 }
 function writePlan(dir, plan) {
   writeFileSync(planFile(dir), `// Vour Adaptive plan: data only, JSON-compatible. The single source of truth; \`va.mjs new\` is the only command that rewrites it.\nexport const PLAN = ${JSON.stringify(plan, null, 2)};\n`);
+}
+const resolvedFile = (dir) => join(dir, 'comp', 'assets', 'plan.resolved.js');
+function writeResolved(dir, plan, header) {
+  writeFileSync(resolvedFile(dir), `// ${header}\nexport const PLAN = ${JSON.stringify(plan, null, 2)};\n`);
 }
 
 // ------------------------------------------------------------------ new
@@ -94,8 +103,11 @@ async function cmdNew(dir) {
   const plan = await loadPlan(dir);
   const dur = probeDuration(aroll);
   Object.assign(plan, { format, mode, faceX, dur });
-  plan.media = { take: 'assets/media/talk.mp4', screen: screen ? 'assets/media/screen.mp4' : null };
+  // in screen mode the take itself is the camera file of desk + monitor + hands, so it is also the screen source
+  const screenSrc = screen ? 'assets/media/screen.mp4' : mode === 'screen' ? 'assets/media/talk.mp4' : null;
+  plan.media = { take: 'assets/media/talk.mp4', screen: screenSrc };
   writePlan(dir, plan);
+  writeResolved(dir, plan, 'Copy of plan.js written by `va new` so the page renders before the first build; `va build` replaces it.');
 
   console.log(`new: ${dir} (${format}, ${mode}, ${dur} s)`);
   const end = plan.beats.at(-1).off;
@@ -123,9 +135,16 @@ async function evaluate(dir) {
   return { raw, plan, swaps, errors: unique(errors), warnings: unique(warnings) };
 }
 
+const SCREEN_VIDEO = /\n?[ \t]*<video id="screen"[^>]*><\/video>/;
+
 function patchIndex(html, plan) {
   const [w, h] = SIZES[plan.format];
   const dur = String(plan.dur);
+  // a separate screen recording only exists in talk mode with media.screen; in screen mode #talk is the camera file
+  html = html.replace(SCREEN_VIDEO, '');
+  if (plan.mode === 'talk' && plan.media?.screen) {
+    html = html.replace(/(<video id="talk"[^>]*><\/video>)/, `$1\n  <video id="screen" class="clip" src="${plan.media.screen}" data-start="0" data-duration="${dur}" data-track-index="2" muted playsinline></video>`);
+  }
   return html
     .replace(/(<div id="root"[^>]*?)data-duration="[^"]*"/, `$1data-duration="${dur}"`)
     .replace(/(<div id="root"[^>]*?)data-width="[^"]*"/, `$1data-width="${w}"`)
@@ -140,6 +159,7 @@ async function cmdBuild(dir, { write }) {
   if (plan && write) {
     const indexFile = join(dir, 'comp', 'index.html');
     writeFileSync(indexFile, patchIndex(readFileSync(indexFile, 'utf8'), plan));
+    writeResolved(dir, plan, 'Normalised plan derived by `va build`, do not edit. Edit plan.js and run build again.');
     writeFileSync(join(dir, 'PLAN.md'), planToMarkdown(plan));
     mkdirSync(join(dir, 'work'), { recursive: true });
     writeFileSync(join(dir, 'work', 'cues.json'), JSON.stringify(cuesFromPlan(plan, SFX_DEFAULTS), null, 2) + '\n');
@@ -157,11 +177,82 @@ async function cmdBuild(dir, { write }) {
   console.log(write ? `build ok: ${plan.format}, ${plan.dur} s, ${plan.beats.length} beats` : 'check ok');
 }
 
+// ------------------------------------------------------------------ snap
+const stamp = (t) => String(Math.round(t * 1000) / 1000);
+
+/** HyperFrames stills at exact seconds into work/snap/at-<t>s.png (cleared first). Returns the PNG paths. */
+function snap(dir, times) {
+  const out = join(dir, 'work', 'snap');
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(out, { recursive: true });
+  const at = times.map(stamp).join(',');
+  const r = spawnSync(NPX, ['hyperframes', 'snapshot', 'comp', '--at', at, '--no-end', '--keep', '-o', out],
+    { cwd: dir, encoding: 'utf8', timeout: 600_000 });
+  if (r.status !== 0) die(`hyperframes snapshot failed (${r.status}):\n${r.stdout}\n${r.stderr}`);
+  const files = times.map((t) => join(out, `at-${stamp(t)}s.png`));
+  const missing = files.filter((f) => !existsSync(f));
+  if (missing.length) die(`hyperframes snapshot wrote no still for: ${missing.join(', ')}\n${r.stdout}`);
+  return files;
+}
+
+function cmdSnap(dir) {
+  const times = String(positional[1] ?? '').split(',').filter(Boolean).map(Number);
+  if (!times.length || times.some((t) => !Number.isFinite(t) || t < 0)) die('usage: node va.mjs snap <video dir> <t1,t2,...>');
+  for (const f of snap(dir, times)) console.log(f);
+}
+
+// ------------------------------------------------------------------ selftest
+/** Mean and standard deviation of a PNG's luma. */
+function luma(png) {
+  const buf = execFileSync(FFMPEG, ['-v', 'error', '-i', png, '-vf', 'format=gray', '-f', 'rawvideo', '-pix_fmt', 'gray', '-'],
+    { maxBuffer: 256 * 1024 * 1024 });
+  let sum = 0;
+  for (const v of buf) sum += v;
+  const mean = sum / buf.length;
+  let sq = 0;
+  for (const v of buf) sq += (v - mean) ** 2;
+  return { mean, std: Math.sqrt(sq / buf.length) };
+}
+
+function step(label, args) {
+  const r = spawnSync('node', [join(HERE, 'va.mjs'), ...args], { encoding: 'utf8' });
+  process.stdout.write(r.stdout);
+  if (r.status !== 0) die(`selftest: ${label} failed\n${r.stderr}`);
+}
+
+async function cmdSelftest(dir) {
+  const format = opt('format', 'v');
+  const proj = dir ?? join(mkdtempSync(join(tmpdir(), 'va-selftest-')), 'video');
+  mkdirSync(proj, { recursive: true });
+  const take = join(proj, 'take.mp4');
+  run(FFMPEG, ['-y', '-v', 'error',
+    '-f', 'lavfi', '-i', 'testsrc=s=1920x1080:r=30:d=20',
+    '-f', 'lavfi', '-i', 'sine=f=440:r=48000:d=20',
+    '-t', '20', '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '64k', take]);
+  step('new', ['new', proj, '--mode', 'talk', '--format', format, '--take', take, '--force']);
+  step('build', ['build', proj]);
+  const plan = (await import(pathToFileURL(resolvedFile(proj)).href + '?t=' + Date.now())).PLAN;
+  const mids = plan.beats.map((b) => ({ t: (b.on + b.off) / 2, label: `beat ${plan.beats.indexOf(b)} ${b.register}` }));
+  if (plan.cta) mids.push({ t: (plan.cta.on + plan.cta.off) / 2, label: 'cta' });
+  const files = snap(proj, mids.map((m) => m.t));
+  const bad = [];
+  files.forEach((f, i) => {
+    const { mean, std } = luma(f);
+    console.log(`${stamp(mids[i].t).padStart(6)} s  ${mids[i].label.padEnd(18)} luma mean ${mean.toFixed(1)} std ${std.toFixed(1)}  ${f}`);
+    if (std < 2) bad.push(`${mids[i].label} at ${stamp(mids[i].t)} s is uniform (luma std ${std.toFixed(2)})`);
+  });
+  for (const b of bad) console.error(`error: ${b}`);
+  if (bad.length) process.exit(1);
+  console.log(`selftest ok: ${proj}`);
+}
+
 // ------------------------------------------------------------------ main
 const dir = positional[0] ? resolve(positional[0]) : null;
-const usage = 'usage: node va.mjs <new|build|check> <video dir> [options]';
-if (!cmd || !dir) die(usage);
-if (cmd === 'new') await cmdNew(dir);
+const usage = 'usage: node va.mjs <new|build|check|snap> <video dir> [options] | node va.mjs selftest [project dir]';
+if (cmd === 'selftest') await cmdSelftest(dir);
+else if (!cmd || !dir) die(usage);
+else if (cmd === 'new') await cmdNew(dir);
 else if (cmd === 'build') await cmdBuild(dir, { write: true });
 else if (cmd === 'check') await cmdBuild(dir, { write: false });
+else if (cmd === 'snap') cmdSnap(dir);
 else die(usage);

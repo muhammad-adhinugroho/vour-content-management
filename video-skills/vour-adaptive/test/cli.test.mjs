@@ -46,6 +46,10 @@ test('new crops a 16:9 take to 1080x1920 @30 and writes format and mode into pla
   assert.match(plan, /export const PLAN =/);
   assert.match(plan, /"format": "v"/);
   assert.match(plan, /"mode": "talk"/);
+  // the page renders plan.resolved.js; new writes one so a project renders before the first build
+  const resolved = readFileSync(join(d, 'comp', 'assets', 'plan.resolved.js'), 'utf8');
+  assert.match(resolved, /export const PLAN =/);
+  assert.match(resolved, /"format": "v"/);
 });
 
 test('new then build writes dimensions, PLAN.md and cues.json', () => {
@@ -99,6 +103,11 @@ test('16:9 build reports the lightbox to canvas swap and exits 0', () => {
   const r = run('build', d);
   assert.equal(r.status, 0, r.stderr + r.stdout);
   assert.match(r.stdout, /swap beat 3: lightbox → canvas/);
+  const resolved = readFileSync(join(d, 'comp', 'assets', 'plan.resolved.js'), 'utf8');
+  assert.match(resolved, /derived by `va build`, do not edit/);
+  const beats = JSON.parse(resolved.replace(/^[\s\S]*?export const PLAN =\s*/, '').replace(/;\s*$/, '')).beats;
+  assert.equal(beats[3].register, 'canvas');
+  assert.match(readFileSync(join(d, 'comp', 'assets', 'plan.js'), 'utf8'), /"register": "lightbox"/);
   const html = readFileSync(join(d, 'comp', 'index.html'), 'utf8');
   assert.match(html, /data-width="1920" data-height="1080"/);
   const s = probe(join(d, 'work', 'aroll.mp4'));
@@ -113,4 +122,19 @@ test('check validates without writing', () => {
   assert.equal(r.status, 0, r.stderr + r.stdout);
   assert.equal(existsSync(join(d, 'PLAN.md')), false);
   assert.equal(existsSync(join(d, 'work', 'cues.json')), false);
+  assert.doesNotMatch(readFileSync(join(d, 'comp', 'assets', 'plan.resolved.js'), 'utf8'), /derived by `va build`/);
+});
+
+test('build adds the screen recording element only in talk mode with media.screen', () => {
+  const d = fresh('f');
+  ok('new', d, '--mode', 'talk', '--format', 'v', '--take', take, '--screen', take);
+  assert.equal(run('build', d).status, 0);
+  const html = readFileSync(join(d, 'comp', 'index.html'), 'utf8');
+  assert.match(html, /<video id="screen" class="clip" src="assets\/media\/screen\.mp4" data-start="0" data-duration="20"/);
+  assert.equal(run('build', d).status, 0);
+  assert.equal(readFileSync(join(d, 'comp', 'index.html'), 'utf8').match(/id="screen"/g).length, 1, 'build is idempotent');
+  const g = fresh('g');
+  ok('new', g, '--mode', 'screen', '--format', 'v', '--take', take);
+  assert.equal(run('build', g).status, 0);
+  assert.doesNotMatch(readFileSync(join(g, 'comp', 'index.html'), 'utf8'), /id="screen"/);
 });
