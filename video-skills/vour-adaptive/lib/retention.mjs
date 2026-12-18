@@ -1,0 +1,116 @@
+// Retention rules. checkPlan reads the plan; checkRender reads measureVideo output.
+// Hard failures go to errors; flips, cut rate, same-register runs and face share are warnings.
+
+import { DARK } from './registers.mjs';
+
+const EPS = 1e-6;
+const MAX_WORDS = 6;
+const MAX_FIRST_CUT = 1.5;
+const MAX_CTA = 1.5;
+const clock = (n) => n.toFixed(2);
+
+const wordCount = (beat) => (beat.lead?.length ?? 0) + (beat.keyword?.length ?? 0);
+
+const VAGUE_CTA = /^\s*(follow( me)?( for more)?|like|subscribe|follow for more|more to come)\s*[.!]*\s*$|follow for more/i;
+
+/** Seconds of the beat a face (or a cutout of the speaker) is on screen. */
+const isFaceBeat = (b) => b.register === 'face' || b.subject === 'cutout';
+
+/**
+ * @param {import('./plan.mjs').Plan} plan
+ * @returns {{errors: string[], warnings: string[], stats: {firstCut: number, cutsPer10s: number, flips: number, faceShare: number, longestRun: number}}}
+ */
+export function checkPlan(plan) {
+  const errors = [];
+  const warnings = [];
+  const beats = plan.beats ?? [];
+  const dur = plan.dur;
+
+  // First cut and frame 0.
+  const firstCut = beats.length ? beats[0].off : 0;
+  if (firstCut > MAX_FIRST_CUT + EPS) errors.push(`first cut ${clock(firstCut)} s > ${MAX_FIRST_CUT} s`);
+  const b0 = beats[0];
+  if (b0) {
+    const hook = b0.on === 0 && (b0.keyword?.length ?? 0) > 0;
+    const hero = b0.register === 'face' || Boolean(b0.obj) || Boolean(b0.asset);
+    if (!(hook && hero)) errors.push('frame 0 needs a hero or the face plus a hook keyword');
+  }
+
+  // Words per screen.
+  beats.forEach((b, i) => {
+    const n = wordCount(b);
+    if (n > MAX_WORDS) errors.push(`${n} words on screen at beat ${i} (max ${MAX_WORDS})`);
+  });
+  (plan.caps ?? []).forEach((c, i) => {
+    const n = c.words?.length ?? 0;
+    if (n > MAX_WORDS) errors.push(`${n} words on screen at caption ${i} (max ${MAX_WORDS})`);
+  });
+
+  // SFX on every register change (first beat exempt).
+  for (let i = 1; i < beats.length; i++) {
+    if (beats[i].register !== beats[i - 1].register && !beats[i].sfx) {
+      errors.push(`no SFX on register change at ${clock(beats[i].on)} s`);
+    }
+  }
+
+  // CTA.
+  const cta = plan.cta;
+  if (!cta) {
+    errors.push('CTA missing');
+  } else {
+    const text = String(cta.text ?? '').trim();
+    if (!text || VAGUE_CTA.test(text)) errors.push('CTA must ask for a specific action');
+    const len = cta.off - cta.on;
+    if (len > MAX_CTA + EPS) errors.push(`CTA ${clock(len)} s > ${MAX_CTA} s`);
+  }
+
+  // Reel length.
+  if (plan.target === 'reel' && plan.format === 'v' && (dur < 18 - EPS || dur > 21 + EPS)) {
+    errors.push(`reel length ${dur.toFixed(1)} s outside 18–21 s`);
+  }
+
+  // Warnings and stats.
+  let flips = 0;
+  for (let i = 1; i < beats.length; i++) {
+    if (DARK.has(beats[i].register) !== DARK.has(beats[i - 1].register)) flips++;
+  }
+  if (flips < 3) warnings.push(`light/dark flips ${flips} < 3`);
+
+  const cutsPer10s = dur > 0 ? (Math.max(beats.length - 1, 0) / dur) * 10 : 0;
+  if (cutsPer10s < 2.5 - EPS) warnings.push(`cuts per 10 s ${cutsPer10s.toFixed(1)} < 2.5`);
+
+  let longestRun = 0;
+  for (let i = 0; i < beats.length;) {
+    let j = i;
+    while (j + 1 < beats.length && beats[j + 1].register === beats[i].register) j++;
+    const s = beats[j].off - beats[i].on;
+    longestRun = Math.max(longestRun, s);
+    if (s > 8 + EPS) warnings.push(`register "${beats[i].register}" runs ${Math.round(s * 100) / 100} s > 8 s`);
+    i = j + 1;
+  }
+
+  const faceSeconds = beats.filter(isFaceBeat).reduce((a, b) => a + (b.off - b.on), 0);
+  const faceShare = dur > 0 ? faceSeconds / dur : 0;
+  if (plan.mode === 'talk' && (faceShare < 0.3 - EPS || faceShare > 0.5 + EPS)) {
+    warnings.push(`face share ${Math.round(faceShare * 100)}% outside 30–50%`);
+  }
+
+  return { errors, warnings, stats: { firstCut, cutsPer10s, flips, faceShare, longestRun } };
+}
+
+/**
+ * @param {{duration: number, fps: number, uniformRuns: {start: number, frames: number}[], cuts: number[]}} measure
+ * @returns {{errors: string[], warnings: string[]}}
+ */
+export function checkRender(measure, plan) { // eslint-disable-line no-unused-vars
+  const errors = [];
+  const warnings = [];
+  for (const run of measure.uniformRuns) {
+    if (run.frames > 2) errors.push(`uniform run of ${run.frames} frames at ${clock(run.start)} s`);
+  }
+  const first = measure.cuts[0];
+  if (first !== undefined && first > MAX_FIRST_CUT + EPS) {
+    warnings.push(`first cut ${clock(first)} s > ${MAX_FIRST_CUT} s measured`);
+  }
+  return { errors, warnings };
+}
