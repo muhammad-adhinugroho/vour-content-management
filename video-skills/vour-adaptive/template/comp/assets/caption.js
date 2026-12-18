@@ -27,9 +27,9 @@ function fit(node, maxW) {
  */
 export function renderCaption(el, caps, t, tokens) {
   const box = layer(el, 'cap');
-  box.style.top = (tokens.capY * 100).toFixed(2) + '%';
   const chunk = activeAt(caps, t);
-  if (!chunk) { box.style.display = 'none'; return; }
+  // no chunk: empty the box too, so the DOM never depends on which chunk was seen before (seek purity)
+  if (!chunk) { box.__chunk = null; box.innerHTML = ''; box.removeAttribute('style'); box.style.display = 'none'; return; }
   if (box.__chunk !== chunk) {
     box.__chunk = chunk;
     box.innerHTML = '';
@@ -48,6 +48,7 @@ export function renderCaption(el, caps, t, tokens) {
     fit(box, tokens.W * 0.9);
   }
   box.style.display = 'block';
+  box.style.top = (tokens.capY * 100).toFixed(2) + '%';
   let shown = 0;
   box.querySelectorAll('.cw').forEach((w, i) => {
     const p = reveal(t, chunk.words[i][1]);
