@@ -256,3 +256,16 @@ test('finish on the selftest project: final.mp4 1080x1920, final-wa.mp4 720x1280
   const lufs = integratedLufs(final);
   assert.ok(lufs >= -15 && lufs <= -13, `integrated loudness ${lufs} LUFS outside -15…-13`);
 });
+
+test('finish on the 16:9 selftest project: final.mp4 1920x1080, final-wa.mp4 1280x720, no render errors', { skip }, () => {
+  assert.equal(resultH.status, 0, resultH.stdout + resultH.stderr);
+  const r = spawnSync('node', [va, 'finish', projH], { encoding: 'utf8', timeout: 3_600_000 });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.deepEqual(size(join(projH, 'out', 'final.mp4')), [1920, 1080]);
+  assert.deepEqual(size(join(projH, 'out', 'final-wa.mp4')), [1280, 720]);
+  const ret = JSON.parse(readFileSync(join(projH, 'work', 'retention.json'), 'utf8'));
+  assert.deepEqual(ret.plan.errors, []);
+  assert.deepEqual(ret.render.errors, []);
+  const lufs = integratedLufs(join(projH, 'out', 'final.mp4'));
+  assert.ok(lufs >= -15 && lufs <= -13, `integrated loudness ${lufs} LUFS outside -15…-13`);
+});

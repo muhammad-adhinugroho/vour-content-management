@@ -394,6 +394,7 @@ async function cmdFinish(dir) {
     plan: { errors: ev.errors, warnings: ev.warnings, stats: ev.stats },
     render: render && { errors: render.errors, warnings: render.warnings },
   }, null, 2) + '\n');
+  if (!DRY) rmSync(retentionFile, { force: true });   // never leave a previous run's verdict beside a failed one
   const ev = await deliveryBuild(dir, { onErrors: (e) => { if (!DRY) { mkdirSync(join(dir, 'work'), { recursive: true }); writeRetention(e, null); } } });
   renderPicture(dir);
   if (DRY) { console.log(inDir(dir, 'python3', MIX_ARGS)); return; }
@@ -403,6 +404,10 @@ async function cmdFinish(dir) {
   rmSync(wa, { force: true });
   const mix = spawnSync('python3', MIX_ARGS, { cwd: dir, stdio: 'inherit' });
   if (mix.status !== 0 || !existsSync(final) || !existsSync(wa)) die(`finish: mix_dual.py failed (${mix.error?.message ?? 'exit ' + mix.status})`);
+
+  const want = SIZES[ev.plan.format].join('x');
+  const got = videoSize(final);
+  if (got !== want) die(`finish: ${final} is ${got}, expected ${want} for format "${ev.plan.format}"`);
 
   const { measureVideo } = await import('../lib/measure.mjs');
   const measure = await measureVideo(final);

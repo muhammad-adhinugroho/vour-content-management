@@ -356,3 +356,38 @@ test('finish fails on an explicit sfx file missing from the pack', () => {
   assert.equal(r.status, 1, r.stdout);
   assert.match(r.stderr, /error: sfx nope\.wav not found in /);
 });
+
+// ------------------------------------------------------------------ mix_dual.py WhatsApp copy orientation, finish size guard
+function mixOnce(w, h) {
+  const t = mkdtempSync(join(root, `mix-${w}x${h}-`));
+  execFileSync(FFMPEG, ['-y', '-v', 'error', '-f', 'lavfi', '-i', `color=c=0x336699:s=${w}x${h}:r=30:d=3`,
+    '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', join(t, 'picture.mp4')]);
+  execFileSync(FFMPEG, ['-y', '-v', 'error', '-f', 'lavfi', '-i', 'sine=f=440:r=48000:d=3', '-ac', '1', join(t, 'voice.wav')]);
+  // every cues key is optional in mix_dual.py; "bgm": null skips the default music bed to keep this fast
+  writeFileSync(join(t, 'cues.json'), JSON.stringify({ bgm: null, cues: [] }));
+  execFileSync('python3', [MIX, '--video', 'picture.mp4', '--vo', 'voice.wav', '--cues', 'cues.json', '--out-dir', join(t, 'out')],
+    { cwd: t, stdio: 'pipe' });
+  const dims = (f) => { const s = probe(join(t, 'out', f)); return [s.width, s.height]; };
+  return { final: dims('final.mp4'), wa: dims('final-wa.mp4') };
+}
+
+test('mix_dual.py makes a 1280x720 WhatsApp copy of a landscape master', () => {
+  assert.deepEqual(mixOnce(1920, 1080), { final: [1920, 1080], wa: [1280, 720] });
+});
+
+test('mix_dual.py keeps the 720x1280 WhatsApp copy for a portrait master', () => {
+  assert.deepEqual(mixOnce(1080, 1920), { final: [1080, 1920], wa: [720, 1280] });
+});
+
+test('finish fails when out/final.mp4 does not match the plan format, and clears a stale retention.json', () => {
+  const d = fresh('finish-size');
+  ok('new', d, '--mode', 'talk', '--format', 'v', '--take', take);
+  // a stand-in npx whose "render" is a 16:9 picture for this 9:16 project
+  const bin = mkdtempSync(join(root, 'fakebin-'));
+  writeFileSync(join(bin, 'npx'), `#!/bin/sh\n"${FFMPEG}" -y -v error -f lavfi -i testsrc=s=1920x1080:r=30:d=20 -c:v libx264 -preset ultrafast -pix_fmt yuv420p work/picture.mp4\n`, { mode: 0o755 });
+  writeFileSync(join(d, 'work', 'retention.json'), '{"stale":true}\n');
+  const r = va2(['finish', d], { PATH: `${bin}:${process.env.PATH}` });
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stderr, /finish: .*final\.mp4 is 1920x1080, expected 1080x1920 for format "v"/);
+  assert.equal(existsSync(join(d, 'work', 'retention.json')), false);
+});
