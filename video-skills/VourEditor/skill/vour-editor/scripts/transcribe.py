@@ -6,6 +6,11 @@
 
 Writes <video-dir>/work/tx/words.json  [{"w": "Right", "s": 0.0, "e": 0.24}, ...]
        <video-dir>/work/tx/transcript.txt  (the words, one sentence per line, to read through)
+       <video-dir>/work/tx/lang.json       {"language": "en", "source": "forced" | "asr" | "guess" | "unknown"}
+
+Without --language the engine detects the language (never pass one you have not confirmed: whisper
+then translates the speech into it). lang.json records what was used: the --language given, the
+language the engine reported, or a guess from common words (English / Indonesian) when it reports none.
 
 Why windows: on long files the Parakeet engine can SILENTLY drop whole spans of speech (it
 once lost 77 s of a 164 s take with no error). Every file is cut into 20 s windows with 2 s
@@ -43,7 +48,26 @@ def window(src, ss, t, lang, tmp):
         cmd += ['--language', lang]
     res = json.loads(run(cmd).stdout.strip().splitlines()[-1])
     words = json.load(open(res.get('transcriptPath') or os.path.join(d, 'transcript.json')))
+    window.detected = window.detected or res.get('detectedLanguage') or res.get('language')
     return [(w['text'].strip(), w['start'] + ss, w['end'] + ss) for w in words if w.get('text', '').strip()], res.get('engine')
+
+
+window.detected = None
+
+# the most frequent short words of each language the guess can name (lower case, no punctuation)
+COMMON = {
+    'en': set('the a an and or but of to in on at for with is are was were be it its i im you your we they he she this that '
+              'my me so not do dont just like what how why when have has can will about'.split()),
+    'id': set('yang dan di ke dari ini itu saya aku kamu kita kami tidak bukan ada untuk dengan jadi juga sudah akan bisa '
+              'apa kalau karena atau dalam pada lagi mau gak nggak banget'.split()),
+}
+
+
+def guess_language(words):
+    toks = [re.sub(r'[^a-z]', '', w.lower()) for w, _, _ in words]
+    counts = {k: sum(t in v for t in toks) for k, v in COMMON.items()}
+    best = max(counts, key=counts.get)
+    return best if counts[best] >= 2 and counts[best] > 1.5 * max(c for k, c in counts.items() if k != best) else None
 
 
 def rms_100ms(src):
@@ -95,7 +119,16 @@ def main():
         run_ = run_ + 1 if (sp and not cv) else 0
         if run_ == 15:
             gaps.append(i / 10 - 1.4)
+    if a.language:
+        lang, how = a.language, 'forced'
+    elif window.detected:
+        lang, how = str(window.detected).lower(), 'asr'
+    else:
+        lang = guess_language(words)
+        how = 'guess' if lang else 'unknown'
+    json.dump({'language': lang, 'source': how}, open(os.path.join(out, 'lang.json'), 'w'))
     print(f'transcribe: {len(words)} words, {engine}, {D:.1f}s -> {out}/words.json')
+    print(f'  language: {lang or "unknown"} ({how})')
     for g in gaps:
         print(f'  CHECK {g:6.1f}s: speech-level audio with no words for 1.5 s+ (a dropped span?)')
     if not gaps:

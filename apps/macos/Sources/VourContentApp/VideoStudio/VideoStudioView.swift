@@ -47,7 +47,6 @@ struct VideoStudioView: View {
   @Environment(\.colorScheme) private var scheme
   @State private var loadAttempt = 0
   @State private var confirmDelete = false
-  @State private var expandedPhases = Set<Int>()
   @State private var studio: VideoStudioViewModel
   init(id: String) { _studio = State(initialValue: VideoStudioViewModel(id: id)) }
   private var colors: VCMTheme { scheme == .dark ? .dark : .light }
@@ -206,11 +205,10 @@ struct VideoStudioView: View {
         }
       }
       Text(studio.detail["edit"]["status"].string.capitalized).foregroundStyle(.secondary)
-      ScrollView {
-        VStack(alignment: .leading, spacing: 8) {
-          ForEach(stepGroups, id: \.phase) { group in phaseRow(group) }
-        }.frame(maxWidth: .infinity, alignment: .leading)
+      VStack(alignment: .leading, spacing: 4) {
+        ForEach(studio.detail["progressSteps"].array, id: \.self) { step in phaseRow(step) }
       }
+      Spacer(minLength: 0)
       if studio.run != .null {
         Button("Stop agent") { studio.perform { _ = try await studio.api.stopRun(id: studio.id) } }
       } else if studio.canContinue {
@@ -219,41 +217,31 @@ struct VideoStudioView: View {
       Button("Show in Finder") { NSWorkspace.shared.open(studio.directory) }
     }
   }
-  private var stepGroups: [AgentStepGroup] {
-    AgentSteps.groups(steps: studio.shownSteps, phases: studio.detail["progressSteps"].array)
-  }
-
-  private func phaseRow(_ group: AgentStepGroup) -> some View {
-    let running = studio.run != .null
-    let current = studio.run["currentStepIndex"].int
-    let isCurrent = running && current == group.phase
-    let reached = stepGroups.filter { !$0.steps.isEmpty }.map(\.phase).max() ?? 0
-    let finished = ["ready", "approved"].contains(studio.detail["edit"]["status"].string)
-    let done = running ? group.phase < current : (finished || group.phase < reached)
-    return DisclosureGroup(
-      isExpanded: Binding(
-        get: { isCurrent || expandedPhases.contains(group.phase) },
-        set: { open in
-          if open { expandedPhases.insert(group.phase) } else { expandedPhases.remove(group.phase) }
-        })
-    ) {
-      VStack(alignment: .leading, spacing: 4) {
-        ForEach(group.steps, id: \.self) { step in
-          HStack(alignment: .top, spacing: 6) {
-            Image(systemName: AgentSteps.symbol(for: step["type"].string)).frame(width: 14)
-            Text(step["label"].string).lineLimit(3).fixedSize(horizontal: false, vertical: true)
-          }.font(.caption).help(step["detail"].string)
+  /// One progress phase, like a checklist: done, working (spinner, highlighted row), stopped or not reached yet.
+  /// The individual steps are shown in the chat, not here.
+  private func phaseRow(_ step: JSON) -> some View {
+    let state = AgentSteps.phaseState(
+      step["step"].int, running: studio.run != .null, current: studio.run["currentStepIndex"].int,
+      finished: ["ready", "approved"].contains(studio.detail["edit"]["status"].string),
+      reached: AgentSteps.reached(studio.shownSteps))
+    return HStack(alignment: .top, spacing: 10) {
+      Group {
+        switch state {
+        case .done: Image(systemName: "checkmark.circle.fill")
+        case .current: ProgressView().controlSize(.small)
+        case .stopped: Image(systemName: "pause.circle")
+        case .pending: Image(systemName: "circle")
         }
-      }.padding(.top, 4)
-    } label: {
-      HStack(alignment: .top, spacing: 6) {
-        Image(
-          systemName: done
-            ? "checkmark.circle.fill" : (isCurrent ? "\(group.phase).circle.fill" : "\(group.phase).circle"))
-        Text(group.label).fixedSize(horizontal: false, vertical: true)
-        if !group.steps.isEmpty { Text("\(group.steps.count)").font(.caption).foregroundStyle(colors.muted) }
-      }
-    }.foregroundStyle(isCurrent ? colors.fg : colors.muted)
+      }.frame(width: 18, height: 18)
+      Text(step["label"].string).fixedSize(horizontal: false, vertical: true)
+    }
+    .padding(.vertical, 8).padding(.horizontal, 10)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background(state == .current ? colors.card : Color.clear, in: DeskUI.control)
+    .foregroundStyle(state == .pending ? colors.muted : colors.fg)
+    .accessibilityElement(children: .combine)
+    .accessibilityValue(
+      state == .done ? "Done" : state == .current ? "In progress" : state == .stopped ? "Stopped" : "Not started")
   }
 
   private var inspector: some View {
@@ -308,8 +296,32 @@ struct VideoStudioView: View {
   private func check(_ text: String, _ ok: Bool) -> some View {
     Label(text, systemImage: ok ? "checkmark.circle" : "circle")
   }
+  /// What the agent did, as chat lines: commands, file edits, searches. Newest last; the raw command on hover.
+  private var agentSteps: some View {
+    VStack(alignment: .leading, spacing: 6) {
+      HStack(spacing: 6) {
+        Text(studio.detail["edit"]["agent"].string.capitalized).font(.caption.weight(.semibold))
+        if studio.run != .null { ProgressView().controlSize(.mini) }
+      }.foregroundStyle(.secondary)
+      ForEach(Array(studio.shownSteps.enumerated()), id: \.offset) { _, step in
+        HStack(alignment: .top, spacing: 8) {
+          Image(systemName: step["kind"].string == "prompt" ? "text.bubble" : AgentSteps.symbol(for: step["type"].string))
+            .frame(width: 14).foregroundStyle(.secondary)
+          VStack(alignment: .leading, spacing: 2) {
+            Text(step["label"].string).lineLimit(3).fixedSize(horizontal: false, vertical: true)
+            if ["run", "render", "check"].contains(step["type"].string), !step["detail"].string.isEmpty {
+              Text(step["detail"].string).font(.caption.monospaced()).foregroundStyle(.secondary).lineLimit(2)
+            }
+          }
+        }.font(.caption).help(step["detail"].string).textSelection(.enabled)
+      }
+    }.padding(DeskUI.gap).frame(maxWidth: .infinity, alignment: .leading)
+      .background(colors.card, in: DeskUI.control)
+  }
+
   private var chat: some View {
     VStack(alignment: .leading, spacing: DeskUI.gap) {
+      ScrollViewReader { proxy in
       ScrollView {
         LazyVStack(alignment: .leading, spacing: DeskUI.gap) {
           ForEach(studio.timeline["notes"].array, id: \.self) { item in
@@ -322,7 +334,14 @@ struct VideoStudioView: View {
             }.padding(DeskUI.gap).frame(maxWidth: .infinity, alignment: .leading)
               .background(colors.card, in: DeskUI.control)
           }
+          if !studio.shownSteps.isEmpty {
+            agentSteps
+          }
+          Color.clear.frame(height: 1).id("chat-end")
         }
+      }
+      // follow the agent: keep the newest step in view while it works
+      .onChange(of: studio.shownSteps.count) { proxy.scrollTo("chat-end", anchor: .bottom) }
       }
       Text(String(format: "At %.2fs", studio.time)).font(.caption).foregroundStyle(.secondary)
       AISelector(provider: $studio.agent, modelID: $studio.modelID, agentOnly: true)

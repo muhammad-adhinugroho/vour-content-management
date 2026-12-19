@@ -59,6 +59,39 @@ describe("NLE state, zero-double-mix seeding, and 71 SFX API", () => {
     expect(s2.sfxClips).toHaveLength(0);
   });
 
+  it("re-seeds an untouched timeline when the agent's output changes, but never a timeline the user edited", async () => {
+    const { projectNLE } = await import("../src/video/project");
+    const proj = path.join(tmp, "proj-reseed");
+    mkdirSync(path.join(proj, "raw"), { recursive: true });
+    mkdirSync(path.join(proj, "work"), { recursive: true });
+    const take = path.join(proj, "raw", "take.mp4");
+    execFileSync(resolveFfmpegBin(), ["-v", "error", "-f", "lavfi", "-i", "color=s=64x112:r=30:d=2", "-f", "lavfi", "-i", "sine=d=2",
+      "-shortest", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", take]);
+    // scaffold time: only the raw take exists
+    const first = await projectNLE(proj);
+    expect(first.videoClips[0]?.source).toBe("raw/take.mp4");
+    expect(first.sfxClips).toHaveLength(0);
+
+    // the agent finishes: a render, a voice stem and SFX cues appear
+    await new Promise((r) => setTimeout(r, 20));
+    mkdirSync(path.join(proj, "out"), { recursive: true });
+    execFileSync("cp", [take, path.join(proj, "out", "final.mp4")]);
+    execFileSync(resolveFfmpegBin(), ["-v", "error", "-f", "lavfi", "-i", "sine=d=2", path.join(proj, "work", "voice.wav")]);
+    writeFileSync(path.join(proj, "work", "cues.json"), JSON.stringify({ cues: [{ file: "camera-shutter-6305.mp3", at: 0.5, gain: 0.4, max_dur: 0.8 }] }));
+    const second = await projectNLE(proj);
+    expect(second.videoClips[0]?.source).toBe(".final-phase-lite/original.mp4");
+    expect(second.voiceClips[0]?.source).toBe("work/voice.wav");
+    expect(second.sfxClips.map((c) => c.timelineStart)).toEqual([0.5]);
+
+    // the user edits the timeline: later agent output must not overwrite it
+    const edited = saveNLEState(proj, { ...second, autoDuckMusic: false });
+    await new Promise((r) => setTimeout(r, 20));
+    writeFileSync(path.join(proj, "work", "cues.json"), JSON.stringify({ cues: [] }));
+    const third = await projectNLE(proj);
+    expect(third.autoDuckMusic).toBe(false);
+    expect(third.sfxClips).toHaveLength(edited.sfxClips.length);
+  });
+
   it("serves GET/PUT /api/edits/:id/nle and GET /api/studio/sfx", async () => {
     const getRes = await app.request("/api/edits/fixture/nle");
     expect(getRes.status).toBe(200);

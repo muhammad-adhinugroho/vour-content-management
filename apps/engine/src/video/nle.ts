@@ -11,6 +11,7 @@ import {
   realpathSync,
   renameSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import path from "node:path";
@@ -129,10 +130,47 @@ function writeJSON(root: string, rel: string, value: unknown) {
   renameSync(tmp, file);
 }
 const sidecar = ".final-phase-lite/nle.json";
+// Present while the timeline is still the automatic seed. It records what the seed was built from, so the
+// timeline can follow the agent's later output (a render, a voice stem, SFX cues) until the user edits it.
+const seedMarker = ".final-phase-lite/nle.seed";
+const seedSources = ["out/final.mp4", "raw/take.mp4", "out/render.mp4", "work/cues.json", ...[
+  "work/final_mix.wav", "work/mix.wav", "assets/media/vo.wav", "work/voice.wav", "assets/media/vo.mp3", "assets/media/vo.m4a",
+]];
+
+function seedInputs(root: string): string {
+  return seedSources
+    .map((f) => {
+      const st = statSync(projectPath(root, f), { throwIfNoEntry: false });
+      return st ? `${f}:${st.size}:${Math.round(st.mtimeMs)}` : "";
+    })
+    .filter(Boolean)
+    .join("|");
+}
+
+/** True when the timeline is still the untouched automatic seed and what it was built from has changed. */
+export function seedIsStale(root: string): boolean {
+  const marker = projectPath(root, seedMarker);
+  if (!existsSync(marker) || !existsSync(projectPath(root, sidecar))) return false;
+  return readFileSync(marker, "utf8") !== seedInputs(root);
+}
+
+/** Drops the automatic seed (timeline and its derived copy of the render) so the next load builds a fresh one. */
+export function discardSeed(root: string) {
+  for (const f of [sidecar, seedMarker, ".final-phase-lite/original.mp4"]) rmSync(projectPath(root, f), { force: true });
+}
+
+/** A timeline the user saved is theirs: it is never re-seeded. */
 export function saveNLEState(root: string, input: unknown) {
   const state = parseState(root, input);
   writeJSON(root, sidecar, state);
+  rmSync(projectPath(root, seedMarker), { force: true });
   return state;
+}
+
+function saveSeed(root: string, state: NLEState) {
+  const saved = saveNLEState(root, state);
+  writeFileSync(projectPath(root, seedMarker), seedInputs(root));
+  return saved;
 }
 
 function initialCues(root: string): NLESfxClip[] {
@@ -208,7 +246,7 @@ export function loadOrInitNLEState(
     autoDuckMusic: true,
     duckAmountDb: -12,
   };
-  return duration > 0 ? saveNLEState(root, state) : state;
+  return duration > 0 ? saveSeed(root, state) : state;
 }
 
 export async function audioInfo(file: string) {

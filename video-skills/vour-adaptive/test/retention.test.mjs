@@ -236,3 +236,33 @@ test('screen mode warns (only) when it does not open or close on screen', () => 
   const t = checkPlan(PLAN);
   assert.ok(!has(t.warnings, /screen mode should/));
 });
+
+test('transcript check: on-screen words missing from words.json are warnings, case and punctuation ignored; skipped without words', () => {
+  const words = ['Berhenti', 'scroll.', 'Kamu', 'buang', 'waktu', 'tiap', 'hari,', 'Cukup', 'satu', 'prompt', 'Agen', 'jalan', 'sendiri', 'Hasilnya',
+    'terbukti', 'Coba', 'sekarang', 'gratis!'].map((w, i) => ({ w, s: i, e: i + 0.5 }));
+  assert.deepEqual(checkPlan(PLAN, { words }).warnings.filter((w) => /transcript/.test(w)), []);
+  assert.ok(!has(checkPlan(PLAN).warnings, /transcript/), 'no words.json: no check');
+  const p = clone(PLAN);
+  p.beats[1].keyword = [['time', 2.1]];
+  p.caps[2].words[0] = ['Enough', 5.1];
+  const w = checkPlan(p, { words }).warnings;
+  assert.ok(has(w, /^on-screen word "time" at beat 1 is not in the transcript — on-screen text must be the speaker's own words in their language$/), w.join('\n'));
+  assert.ok(has(w, /on-screen word "Enough" at caption 2 is not in the transcript/));
+  // a hyphenated on-screen word matches the ASR's split words, and the other way round
+  const split = [{ w: 'self', s: 0, e: 0.2 }, { w: 'realization.', s: 0.2, e: 0.6 }];
+  const q = clone(PLAN); q.beats[0].keyword = [['self-realization', 0.1]]; q.beats[0].lead = [['selfrealization', 0]];
+  assert.ok(!has(checkPlan(q, { words: split }).warnings, /at beat 0 is not/));
+});
+
+test('object meaning: a warning when another object clearly fits the beat words better', () => {
+  const p = clone(PLAN);
+  p.beats[1].obj = 'lens';
+  p.beats[1].lead = [["I'm", 1.4], ['aware', 1.7]];
+  p.beats[1].keyword = [['mental', 2.1]];
+  assert.ok(has(checkPlan(p).warnings, /^beat 1: "mental" suggests people \(circle: three people figures\), not lens \(camera lens\)/));
+  p.beats[1].obj = 'circle';
+  assert.ok(!has(checkPlan(p).warnings, /suggests/));
+  p.beats[1].obj = 'people';
+  assert.ok(!has(checkPlan(p).warnings, /suggests/), 'an alias counts as its object');
+  assert.ok(!has(checkPlan(PLAN).warnings, /suggests/), 'the template plan picks fitting objects');
+});

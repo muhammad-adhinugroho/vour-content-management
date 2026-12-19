@@ -19,10 +19,11 @@ const LIST_STEP = 0.3;
 
 /** Layout in px for the 9:16 frame: headline lines, object square S centred on (cx, cy), list cards from card.y down. */
 export function lightboxLayout(W, H, { list = 0, fg = false } = {}) {
-  const head = { leadY: 0.185, keyY: 0.252, leadSize: 0.034 * H, keySize: 0.088 * H, cx: 504, maxW: 744 };
-  // 9:16 platform-safe band ends at y 1248: the cards stack upwards from just above it, the object makes room above them;
-  // with a cut-out (and no cards) the object sits higher and smaller, behind the speaker's head
-  const card = { x: 132, w: 744, h: 80, gap: 12 };
+  // everything centred on the frame (as in the Lightbox reel); 9:16 platform-safe band ends at y 1248: the cards stack
+  // upwards from just above it, the object makes room above them; with a cut-out (and no cards) the object sits higher
+  // and smaller, behind the speaker's head
+  const head = { leadY: 0.185, keyY: 0.252, leadSize: 0.034 * H, keySize: 0.088 * H, cx: 0.5 * W, maxW: 744 };
+  const card = { x: Math.round(0.5 * W - 372), w: 744, h: 80, gap: 12 };
   card.y = 1240 - list * (card.h + card.gap) + card.gap;
   const obj = list ? { cx: 0.5 * W, cy: (0.3 * H + card.y) / 2 + 0.02 * H, S: 0.56 * W }
     : fg ? { cx: 0.5 * W, cy: 0.42 * H, S: 0.58 * W }
@@ -195,7 +196,7 @@ export default {
     state.cam.style.transform = `scale(${(1 + 0.028 * (1 - eOut(prog(age, 0, Math.max(1, len))))).toFixed(5)})`;
 
     renderHeadline(ctx.headline, beat, t, {
-      ink: '#161616', keyInk: 'var(--accent-key-light)', cx: L.cx, maxW: L.maxW, leadY: L.leadY, keyY: L.keyY, leadSize: L.leadSize, keySize: L.keySize,
+      ink: '#161616', keyInk: 'var(--accent-key-light)', leadFromStart: true, cx: L.cx, maxW: L.maxW, leadY: L.leadY, keyY: L.keyY, leadSize: L.leadSize, keySize: L.keySize,
     });
 
     // glass list cards: house reveal (opacity + blur + slide up), the light running round the edge

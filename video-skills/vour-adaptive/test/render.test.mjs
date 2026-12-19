@@ -67,15 +67,17 @@ test('selftest exits 0 and writes one PNG per beat midpoint', { skip }, async ()
   for (const b of plan.beats) assert.ok(existsSync(snapAt(mid(b))), `missing snapshot at ${mid(b)} s (${b.register})`);
 });
 
-test('selftest snaps the caption inside a chunk on every register and reads the same caption look', { skip }, async () => {
+test('selftest snaps the caption inside a chunk on every register: one look on talking registers, none on stage ones', { skip }, async () => {
+  const TALKING = new Set(['face', 'screen']);
   for (const [r, p] of [[result, proj], [resultH, projH]]) {
     assert.equal(r.status, 0, r.stdout + r.stderr);
     const plan = await resolved(p);
     for (const reg of new Set(plan.beats.map((b) => b.register))) {
-      assert.match(r.stdout, new RegExp(`caption on ${reg} +caption \\S+ \\d+px at y \\d+`), `${p}: ${reg}`);
+      if (TALKING.has(reg)) assert.match(r.stdout, new RegExp(`caption on ${reg} +caption \\S+ \\d+px at y \\d+`), `${p}: ${reg}`);
+      else assert.match(r.stdout, new RegExp(`caption on ${reg} +no caption \\(stage register\\)`), `${p}: ${reg}`);
     }
-    const looks = new Set([...r.stdout.matchAll(/caption on \w+ +(caption .*?)  /g)].map((m) => m[1]));
-    assert.equal(looks.size, 1, `one caption look across registers: ${[...looks].join(' | ')}`);
+    const looks = new Set([...r.stdout.matchAll(/caption on \w+ +caption (\S+ \d+px at y \d+)/g)].map((m) => m[1]));
+    assert.equal(looks.size, 1, `one caption look across talking registers: ${[...looks].join(' | ')}`);
   }
 });
 
@@ -119,8 +121,9 @@ async function checkGraphiteCard(p, [W, H]) {
   const border = Math.max(edgeDensity(png, [0, by, bw, bh]), edgeDensity(png, [W - bw, by, bw, bh]));
   assert.ok(centre > border, `centre edge density ${centre.toFixed(4)} not above card border ${border.toFixed(4)}`);
   // the object itself: the middle of the grid (object over grid lines) has far more contrast than a corner cell (grid lines only).
-  // Grid square per layout, as in registers/graphite.js: 9:16 side 0.48 W centred (0.42 W, 0.405 H); 16:9 side 0.6 H centred (0.5 W, 0.42 H).
-  const [gx, gy, g] = W < H ? [0.42 * W, 0.405 * H, 0.48 * W] : [0.5 * W, 0.42 * H, 0.6 * H];
+  // Grid square per layout, as in registers/graphite.js: 9:16 side 0.79 W centred on the frame (0.5 W, 0.5 H), as in the
+  // Graphite awareness reel; 16:9 side 0.6 H centred (0.5 W, 0.42 H).
+  const [gx, gy, g] = W < H ? [0.5 * W, 0.5 * H, 0.79 * W] : [0.5 * W, 0.42 * H, 0.6 * H];
   const box = (cx, cy, s) => `${Math.round(s)}:${Math.round(s)}:${Math.round(cx - s / 2)}:${Math.round(cy - s / 2)}`;
   const middle = stats(gray(png, box(gx, gy, g * 0.3))).std;
   const corner = stats(gray(png, box(gx - g * 0.375, gy + g * 0.375, g * 0.25))).std;
@@ -155,9 +158,8 @@ test('lightbox beat (9:16): white soft-light stage, the 3D object carries more d
   assert.equal(beat.obj, 'terminal');
   const png = snapAt(mid(beat));
   assert.ok(existsSync(png), `missing lightbox snapshot at ${mid(beat)} s`);
-  // the stage's brightness, without the shared text layers (headline 0.15-0.31 H, caption pill 0.76-0.84 H): they are not
-  // the stage, and the dark caption pill sits on this midpoint since the example's caption chunks run to the next beat.
-  // The dark terminal object takes ~15 % of what is left (224.9 measured, unchanged since the register landed).
+  // the stage's brightness, without the headline band (0.15-0.31 H) and the bottom band (0.76-0.84 H, where the CTA pill
+  // goes; stage registers show no caption). The dark terminal object takes ~15 % of what is left (224.9 measured).
   const rows = (y0, y1) => gray(png, `1080:${Math.round((y1 - y0) * 1920)}:0:${Math.round(y0 * 1920)}`);
   const { mean } = stats(Buffer.concat([rows(0, 0.15), rows(0.31, 0.76), rows(0.84, 1)]));
   assert.ok(mean > 220, `lightbox stage mean luma ${mean.toFixed(1)} not above 220`);
@@ -198,7 +200,7 @@ const box = (x, y, w, h) => `${Math.round(w)}:${Math.round(h)}:${Math.round(x)}:
 /**
  * Canvas beat at the example plan's canvas midpoint (beat 4, 15 s, line fully drawn): paper at (5 %, 5 %), the proof
  * (the grey stand-in proof.png) differs from the paper, the accent line in its lane beside the headline.
- * Layout as in registers/canvas.js canvasLayout: v proof 0.52 W x 4:5 centred x 504 from y 0.15 H;
+ * Layout as in registers/canvas.js canvasLayout: v proof 0.52 W x 4:5 centred on the frame (x 0.5 W) from y 0.15 H;
  * h proof 0.4 W x 4:3 centred (0.27 W, 0.45 H), headline centred 0.74 W, the line coming down at x ~0.5 W.
  */
 async function checkCanvas(p, [W, H]) {
@@ -209,7 +211,7 @@ async function checkCanvas(p, [W, H]) {
   assert.ok(existsSync(png), `missing canvas snapshot at ${mid(beat)} s`);
   const paper = rgbMean(png, box(0.05 * W - 6, 0.05 * H - 6, 12, 12));
   [0xee, 0xec, 0xf0].forEach((v, k) => assert.ok(Math.abs(paper[k] - v) <= 6, `paper at (5 %, 5 %) is rgb(${paper.map((c) => c.toFixed(0)).join(', ')}), not #eeecf0 ±6`));
-  const [pcx, pcy, pw, ph] = W < H ? [504, 0.15 * H + 0.52 * W * 0.625, 0.52 * W, 0.52 * W * 1.25] : [0.27 * W, 0.45 * H, 0.4 * W, 0.3 * W];
+  const [pcx, pcy, pw, ph] = W < H ? [0.5 * W, 0.15 * H + 0.52 * W * 0.625, 0.52 * W, 0.52 * W * 1.25] : [0.27 * W, 0.45 * H, 0.4 * W, 0.3 * W];
   const proof = rgbMean(png, box(pcx - pw * 0.3, pcy - ph * 0.3, pw * 0.6, ph * 0.6));
   const diff = Math.max(...proof.map((v, k) => Math.abs(v - paper[k])));
   assert.ok(diff > 15, `proof region rgb(${proof.map((c) => c.toFixed(0)).join(', ')}) is not distinct from the paper (max channel diff ${diff.toFixed(1)})`);
@@ -253,7 +255,7 @@ test('canvas: a 16:9 proof shows its full width (both edge colours inside the wi
     '-t', '20', '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-c:a', 'aac', take]);
   for (const [format, W, H] of [['v', 1080, 1920], ['h', 1920, 1080]]) {
     const p = join(root, `wide-${format}`);
-    execFileSync('node', [va, 'new', p, '--format', format, '--take', take]);
+    execFileSync('node', [va, 'new', '--example', p, '--format', format, '--take', take]);
     execFileSync(FFMPEG, ['-y', '-v', 'error', '-f', 'lavfi', '-i',
       'color=c=0x808080:s=1600x900,drawbox=x=0:y=0:w=200:h=900:color=0xff0000:t=fill,drawbox=x=1400:y=0:w=200:h=900:color=0x0000ff:t=fill',
       '-frames:v', '1', join(p, 'comp', 'assets', 'media', 'wide.png')]);

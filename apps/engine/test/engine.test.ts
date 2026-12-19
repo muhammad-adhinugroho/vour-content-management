@@ -147,6 +147,17 @@ describe("@vcm/engine API & integration", () => {
       expect(existsSync(path.join(projectDir, "raw/take.mp4"))).toBe(true);
     });
 
+    it("tells the agent to let va words detect the language and to keep every on-screen word in it", async () => {
+      const {scaffoldProjectFromUpload} = await import("../src/video/scaffold");
+      const file = await lavfiTake();
+      const upload = path.join(tempDir, "prompt-take.mp4");
+      writeFileSync(upload, Buffer.from(await file.arrayBuffer()));
+      const {initialPrompt} = await scaffoldProjectFromUpload({title: "Prompt check", mode: "footage", styleSlug: "vour-adaptive", uploadedFilePath: upload});
+      expect(initialPrompt).toMatch(/Run `words` first, without --language/);
+      expect(initialPrompt).toMatch(/plan\.lang/);
+      expect(initialPrompt).toMatch(/in the detected language, verbatim from the transcript, never translated/);
+    });
+
     it("plans footage mode as a talking head", async () => {
       const {readFileSync} = await import("node:fs");
       const response = await post({mode: "footage"}, await lavfiTake());

@@ -1,7 +1,7 @@
 // Vour Adaptive runtime: one plan, one paused GSAP timeline, register modules seeked as a pure function of t.
 // The page renders plan.resolved.js (derived by `va build` from plan.js), never plan.js directly.
 import { PLAN } from './plan.resolved.js';
-import { activeIndex, inkFor, formatError, accentOn } from './time.js';
+import { activeIndex, inkFor, formatError, accentOn, showsCaption } from './time.js';
 import { renderCaption, renderCta } from './caption.js';
 import face from './registers/face.js';
 import screen from './registers/screen.js';
@@ -38,8 +38,8 @@ export function createRuntime({ root, plan, registers }) {
   root.style.setProperty('--accent', accent);
   root.style.setProperty('--accent-ink', inkFor(accent));
   // the keyword on every light stage (graphite, lightbox, canvas): the accent where it reads at 3:1 on the darkest light
-  // ground (graphite #dcdcdc), else darkened toward ink just enough. Strokes, the caption pill, the CTA and dark stages
-  // keep the pure accent.
+  // ground (graphite #dcdcdc), else darkened toward ink just enough. Strokes, the caption keyword on the take, the CTA and dark
+  // stages keep the pure accent.
   const accentKeyLight = accentOn(accent, '#dcdcdc', 3.0);
   root.style.setProperty('--accent-key-light', accentKeyLight);
 
@@ -87,7 +87,9 @@ export function createRuntime({ root, plan, registers }) {
     if (ctx.screen) ctx.screen.style.opacity = '0';
     for (const v of root.querySelectorAll('video.fg')) v.style.opacity = '0';
     if (i >= 0) registers[plan.beats[i].register].render(plan.beats[i], state, t, ctx);
-    renderCaption(ctx.caps, plan.caps, t, ctx.tokens);
+    // the caption only on talking registers (module.showsCaption: true, or a function of (beat, t)); stage registers
+    // carry the words in their headline. The CTA shows on every register.
+    renderCaption(ctx.caps, i >= 0 && showsCaption(registers[plan.beats[i].register], plan.beats[i], t) ? plan.caps : null, t, ctx.tokens);
     renderCta(ctx.caps, plan.cta, t, ctx.tokens);
   }
 
@@ -98,7 +100,7 @@ export function createRuntime({ root, plan, registers }) {
     const v = (name) => css.getPropertyValue(name).trim();
     ctx.tokens = {
       accent, accentInk: inkFor(accent), accentKeyLight, font: v('--font'), sigGraphite: v('--sig-graphite'), sigCanvas: v('--sig-canvas'),
-      capY: Number(v(vertical ? '--cap-y-v' : '--cap-y-h')), W, H,
+      capY: Number(v(vertical ? '--cap-y-v' : '--cap-y-h')), ctaY: Number(v(vertical ? '--cta-y-v' : '--cta-y-h')), W, H,
     };
     // WebGL only when a register in this plan draws 3D (graphite, lightbox); other plans never load three
     if (used.some((name) => registers[name].uses3D)) ctx.three = await makeThree(W, H);

@@ -1,10 +1,12 @@
 // `screen`: the screen recording full frame (talk mode, media.screen) or the desk camera file (screen mode,
-// where talk.mp4 is desk + monitor + hands); keyword headline in the top third.
+// where talk.mp4 is desk + monitor + hands); keyword headline in the top third (the recording needs the label) and the
+// runtime's caption (showsCaption).
 import { renderHeadline } from '../headline.js';
 
 export default {
   name: 'screen',
   formats: ['v', 'h'],
+  showsCaption: true,
   init() {},
   mount() { return null; },
   render(beat, state, t, ctx) {

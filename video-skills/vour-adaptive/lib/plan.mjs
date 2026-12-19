@@ -4,6 +4,7 @@
 import { REGISTERS, AVAILABLE, H_LAYOUTS, SWAP_H, PHASE } from './registers.mjs';
 import { GRAPHITE_OBJECTS } from './graphite-objects.mjs';
 import { LIGHTBOX_OBJECTS } from './lightbox-objects.mjs';
+import { resolveObject, closestObjects } from './object-catalog.mjs';
 
 /**
  * @typedef {[string, number]} Word        word text and its start time in seconds
@@ -32,6 +33,7 @@ import { LIGHTBOX_OBJECTS } from './lightbox-objects.mjs';
  * @property {string} accent               '#rrggbb'
  * @property {number} dur
  * @property {number} faceX
+ * @property {string} [lang]               the speaker's language as detected by `va words` ('en', 'id', ...)
  * @property {{take: string, screen: string|null}} media
  * @property {Beat[]} beats
  * @property {Cap[]} caps
@@ -68,16 +70,26 @@ function checkHLayout(beat, i, plan, errors) {
   }
 }
 
+/** An unknown object id: the closest ids of the register, each with what it looks like. */
+function unknownObject(i, obj, register, ids) {
+  const near = closestObjects(obj, ids).map((o) => `${o.id} (${o.short})`).join(', ');
+  return `beat ${i}: unknown object "${obj}" for ${register}; closest: ${near} (all: ${ids.join(', ')}; \`va objects <word>\` ranks them by meaning)`;
+}
+
+/** obj may be a real id or a catalog alias (lib/object-catalog.mjs); normalizeForFormat writes the real id. */
+function checkObject(beat, i, register, ids, errors) {
+  if (beat.obj == null || beat.obj === '') errors.push(`beat ${i}: ${register} beat needs obj (one of: ${ids.join(', ')})`);
+  else if (typeof beat.obj !== 'string' || !ids.includes(resolveObject(beat.obj))) errors.push(unknownObject(i, String(beat.obj), register, ids));
+}
+
 function checkGraphiteObject(beat, i, plan, errors) {
   if (beat.register !== 'graphite') return;
-  if (beat.obj == null || beat.obj === '') errors.push(`beat ${i}: graphite beat needs obj (one of: ${GRAPHITE_OBJECTS.join(', ')})`);
-  else if (!GRAPHITE_OBJECTS.includes(beat.obj)) errors.push(`beat ${i}: unknown object "${beat.obj}" (graphite objects: ${GRAPHITE_OBJECTS.join(', ')})`);
+  checkObject(beat, i, 'graphite', GRAPHITE_OBJECTS, errors);
 }
 
 function checkLightbox(beat, i, plan, errors) {
   if (beat.register !== 'lightbox') return;
-  if (beat.obj == null || beat.obj === '') errors.push(`beat ${i}: lightbox beat needs obj (one of: ${LIGHTBOX_OBJECTS.join(', ')})`);
-  else if (!LIGHTBOX_OBJECTS.includes(beat.obj)) errors.push(`beat ${i}: unknown object "${beat.obj}" (lightbox objects: ${LIGHTBOX_OBJECTS.join(', ')})`);
+  checkObject(beat, i, 'lightbox', LIGHTBOX_OBJECTS, errors);
   if (beat.list != null) {
     if (!Array.isArray(beat.list) || beat.list.some((s) => typeof s !== 'string')) errors.push(`beat ${i}: list must be an array of strings`);
     else if (beat.list.length > 3) errors.push(`beat ${i}: list has more than 3 items`);
@@ -114,6 +126,7 @@ export function validatePlan(plan) {
   if (typeof plan.accent !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(plan.accent)) errors.push('accent must be #rrggbb');
   if (!isNum(plan.dur) || plan.dur <= 0) errors.push('dur must be a positive number');
   if (!isNum(plan.faceX)) errors.push('faceX must be a number');
+  if (plan.lang != null && (typeof plan.lang !== 'string' || !/^[a-z]{2,3}([-_][A-Za-z]{2,4})?$/.test(plan.lang))) errors.push(`lang must be a language code like "en" or "id" (got ${JSON.stringify(plan.lang)})`);
   // media paths end up in index.html attributes: only what `va new` writes, relative paths under assets/media/
   if (!plan.media || !isMediaPath(plan.media.take)) errors.push(`media.take must be a path under assets/media/ (got ${JSON.stringify(plan.media?.take)})`);
   if (plan.media?.screen != null && !isMediaPath(plan.media.screen)) errors.push(`media.screen must be a path under assets/media/ (got ${JSON.stringify(plan.media.screen)})`);
@@ -161,12 +174,14 @@ export function validatePlan(plan) {
 }
 
 /**
- * Returns a deep copy; for format 'h' replaces registers without a 16:9 layout per SWAP_H. A beat swapped to canvas
+ * Returns a deep copy with object aliases resolved to real ids; for format 'h' replaces registers without a 16:9 layout per SWAP_H. A beat swapped to canvas
  * with no asset of its own gets PLACEHOLDER_ASSET, and its swap carries `placeholder: true`.
  */
 export function normalizeForFormat(plan) {
   const copy = JSON.parse(JSON.stringify(plan));
   const swaps = [];
+  // object aliases ('people') become the real ids ('circle') the runtime knows
+  for (const b of copy.beats ?? []) if (b && typeof b.obj === 'string') b.obj = resolveObject(b.obj);
   if (copy.format === 'h') {
     copy.beats.forEach((b, index) => {
       if (!H_LAYOUTS.has(b.register) && SWAP_H[b.register]) {

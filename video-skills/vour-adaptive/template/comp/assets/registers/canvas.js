@@ -37,11 +37,11 @@ export function canvasLayout(W, H, aspect = null) {
   if (H > W) {
     const bw = Math.round(0.52 * W), bh = Math.round(bw * 1.25), top = Math.round(0.15 * H);
     const [w, h] = fitIn(bw, bh, PROOF_ASPECT.v);
-    // the 9:16 platform-safe band is x 120-888 (centre 504), y 288-1248: proof and headline stay inside it
+    // centred on the frame; vertically inside the 9:16 platform-safe band (y 288-1248)
     return {
       vertical: true, stroke: 14,
-      proof: { cx: 504, cy: top + bh - h / 2, w, h, r: 18, rot: -1.5 },
-      head: { cx: 504, maxW: 744, leadY: 0.548, keyY: 0.598, leadSize: 0.026 * H, keySize: 0.064 * H },
+      proof: { cx: Math.round(0.5 * W), cy: top + bh - h / 2, w, h, r: 18, rot: -1.5 },
+      head: { cx: Math.round(0.5 * W), maxW: 744, leadY: 0.548, keyY: 0.598, leadSize: 0.026 * H, keySize: 0.064 * H },
     };
   }
   const bw = Math.round(0.4 * W), bh = Math.round(bw * 0.75);
@@ -175,6 +175,8 @@ function buildScene(beat, ctx, L) {
 
 export default {
   name: 'canvas',
+  // the caption only while the speaker holds the first half of a face: true beat; the proof's headline carries the words
+  showsCaption: (beat, t) => beat.face === true && t < beat.on + (beat.off - beat.on) / 2,
   formats: ['v', 'h'],
 
   async init(ctx) {
@@ -223,7 +225,7 @@ export default {
     ctx.stage.style.background = PAPER;
     const age = t - state.start;
 
-    renderHeadline(ctx.headline, beat, t, { signature: 'canvas', ink: INK, keyInk: 'var(--accent-key-light)', ...L.head });
+    renderHeadline(ctx.headline, beat, t, { signature: 'canvas', ink: INK, keyInk: 'var(--accent-key-light)', leadFromStart: true, leadAt: state.start, ...L.head });
 
     // the line ends at the keyword: measured once per (re)built headline, from layout boxes (no transforms involved)
     if (fresh) {

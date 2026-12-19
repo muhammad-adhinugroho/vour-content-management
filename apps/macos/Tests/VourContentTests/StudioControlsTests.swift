@@ -12,44 +12,6 @@ final class StudioControlsTests: XCTestCase {
     XCTAssertEqual(EditTitle.committed(String(repeating: "x", count: EditTitle.maxLength), current: "Old")?.count, EditTitle.maxLength)
   }
 
-  private func decode(_ body: String) throws -> [JSON] {
-    try JSONDecoder().decode(JSON.self, from: Data(body.utf8)).array
-  }
-
-  func testStepsGroupUnderTheirPhaseInOrder() throws {
-    let phases = try decode(#"[{"step":1,"label":"Checking"},{"step":2,"label":"Planning"},{"step":4,"label":"Building"}]"#)
-    let steps = try decode(
-      #"""
-      [{"id":"a","label":"Reading plan.js","phase":2},
-       {"id":"b","label":"Editing index.html","phase":4},
-       {"id":"c","label":"Building the plan (va build)","phase":4},
-       {"id":"d","label":"Searching files","phase":2}]
-      """#)
-    let groups = AgentSteps.groups(steps: steps, phases: phases)
-    XCTAssertEqual(groups.map(\.phase), [1, 2, 4], "every known phase is listed, in order")
-    XCTAssertEqual(groups[0].steps.count, 0)
-    XCTAssertEqual(groups[1].label, "Planning")
-    XCTAssertEqual(groups[1].steps.map { $0["id"].string }, ["a", "d"], "chronological inside a phase")
-    XCTAssertEqual(groups[2].steps.map { $0["id"].string }, ["b", "c"])
-  }
-
-  func testStepsWithoutPhaseJoinThePreviousOneAndUnknownPhasesAreKept() throws {
-    let phases = try decode(#"[{"step":1,"label":"Checking"},{"step":2,"label":"Planning"}]"#)
-    let steps = try decode(
-      #"""
-      [{"id":"a","label":"x","phase":2},
-       {"id":"b","label":"text line"},
-       {"id":"c","label":"y","phase":9}]
-      """#)
-    let groups = AgentSteps.groups(steps: steps, phases: phases)
-    XCTAssertEqual(groups.first { $0.phase == 2 }?.steps.map { $0["id"].string }, ["a", "b"])
-    XCTAssertEqual(groups.last?.phase, 9, "a phase the list does not know still shows its steps")
-    XCTAssertEqual(groups.last?.steps.map { $0["id"].string }, ["c"])
-    XCTAssertEqual(AgentSteps.groups(steps: [], phases: []).count, 0)
-    let first = try decode(#"[{"id":"z","label":"no phase at all"}]"#)
-    XCTAssertEqual(AgentSteps.groups(steps: first, phases: phases).first?.steps.count, 1, "a leading step with no phase lands in phase 1")
-  }
-
   func testIconNamesCoverEveryStepType() {
     for type in ["read", "write", "search", "run", "render", "check", "skill", "plan", "unknown", ""] {
       XCTAssertFalse(AgentSteps.symbol(for: type).isEmpty)
@@ -83,5 +45,27 @@ final class EditSelectionTests: XCTestCase {
     selection.prune(keeping: ["b", "c", "d"])
     XCTAssertEqual(selection.ids, ["b", "c"])
     XCTAssertEqual(selection.ordered(in: ["d", "c", "b", "a"]), ["c", "b"], "follows the list order, not insertion order")
+  }
+}
+
+final class PhaseStateTests: XCTestCase {
+  func testRunningRunMarksEarlierDoneCurrentActiveRestPending() {
+    XCTAssertEqual(AgentSteps.phaseState(1, running: true, current: 3, finished: false, reached: 3), .done)
+    XCTAssertEqual(AgentSteps.phaseState(3, running: true, current: 3, finished: false, reached: 3), .current)
+    XCTAssertEqual(AgentSteps.phaseState(5, running: true, current: 3, finished: false, reached: 3), .pending)
+  }
+
+  func testIdleRunUsesFinishedStatusOrHowFarTheLastRunGot() {
+    XCTAssertEqual(AgentSteps.phaseState(6, running: false, current: 0, finished: true, reached: 0), .done)
+    XCTAssertEqual(AgentSteps.phaseState(2, running: false, current: 0, finished: false, reached: 4), .done)
+    XCTAssertEqual(AgentSteps.phaseState(4, running: false, current: 0, finished: false, reached: 4), .stopped, "the phase a stopped run was in")
+    XCTAssertEqual(AgentSteps.phaseState(5, running: false, current: 0, finished: false, reached: 4), .pending)
+    XCTAssertEqual(AgentSteps.phaseState(1, running: false, current: 0, finished: false, reached: 0), .pending, "never started")
+  }
+
+  func testReachedIsTheHighestPhaseInTheSteps() throws {
+    let steps = try JSONDecoder().decode(JSON.self, from: Data(#"[{"phase":2},{"phase":4},{"label":"x"},{"phase":3}]"#.utf8)).array
+    XCTAssertEqual(AgentSteps.reached(steps), 4)
+    XCTAssertEqual(AgentSteps.reached([]), 0)
   }
 }

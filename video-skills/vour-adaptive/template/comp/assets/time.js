@@ -68,3 +68,12 @@ export function formatError(plan, registers) {
   }
   return null;
 }
+
+/**
+ * Whether a register module shows the caption track at t of beat: module.showsCaption is true (face, screen), a function
+ * of (beat, t) (canvas: the face half of a face: true beat), or absent (stage registers, whose headline carries the words).
+ */
+export function showsCaption(module, beat, t) {
+  const s = module?.showsCaption;
+  return typeof s === 'function' ? !!s(beat, t) : !!s;
+}

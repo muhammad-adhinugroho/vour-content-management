@@ -1,19 +1,21 @@
 #!/usr/bin/env node
 // Vour Adaptive CLI: one Node entry point.
-//   node va.mjs new   <video dir> --mode talk|screen --format v|h --take <file> [--screen <file>] [--face-x 0.5] [--force]
+//   node va.mjs new   <video dir> --mode talk|screen --format v|h --take <file> [--screen <file>] [--face-x 0.5] [--force] [--example]
 //   node va.mjs reframe <video dir>    re-frame the kept take (work/source/take.*) for plan.format and plan.faceX, then build
-//   node va.mjs build <video dir>      validate + normalise the plan, write index.html size, PLAN.md, work/cues.json, run checkPlan
+//   node va.mjs build <video dir>      validate + normalise the plan, write index.html size and sound (voice + one <audio> per SFX cue), PLAN.md, work/cues.json, run checkPlan
 //   node va.mjs check <video dir>      build without writing, plus checkRender on out/final.mp4 when it exists
 //   node va.mjs matte <video dir>      speaker cut-out (Lightbox matte.py) for lightbox beats with subject 'cutout'; VA_DRY=1 prints only
 //   node va.mjs snap  <video dir> <t1,t2,...>   HyperFrames stills at those seconds → work/snap/at-<t>s.png
-//   node va.mjs words <video dir> [--language id]   word timings of work/voice.wav → work/tx/words.json (VourEditor transcribe.py); VA_DRY=1 prints only
+//   node va.mjs words <video dir> [--language xx]   word timings of work/voice.wav → work/tx/words.json (VourEditor transcribe.py), language
+//                                      auto-detected unless --language / EDIT_LANG; prints it and writes plan.lang (only that field); VA_DRY=1 prints only
 //   node va.mjs render <video dir>     build (strict) then HyperFrames render → work/picture.mp4; VA_DRY=1 checks and prints only
 //   node va.mjs finish <video dir>     build (strict) → render → mix_dual.py (out/final.mp4 + out/final-wa.mp4) → checkRender → work/retention.json
+//   node va.mjs objects [word...]     3D objects ranked for the words (lib/object-catalog.mjs), or the whole catalog
 //   node va.mjs selftest [project dir]          lavfi take → new → build → snap every beat midpoint; fails on a uniform still
-//                                               plus one caption moment per register: fails unless the caption looks the same
+//                                               plus one caption moment per register: fails unless talking registers show one caption look and stage registers none
 // render and finish build strictly: a canvas asset missing from comp/ or an sfx file missing from the pack is an error there (build only warns).
 // A video dir holds comp/ (the HyperFrames page; the plan is comp/assets/plan.js, the single source of truth), work/, out/.
-// `new` and `matte` (beat.fg only) are the only commands that rewrite plan.js; `build` and `check` never touch it. The page itself imports
+// `new`, `matte` (beat.fg only) and `words` (plan.lang only) are the only commands that rewrite plan.js; `build` and `check` never touch it. The page itself imports
 // comp/assets/plan.resolved.js, the normalised plan derived by `build` (and copied by `new` so a fresh project renders).
 import { execFileSync, spawnSync, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, cpSync, copyFileSync, readFileSync, readdirSync, writeFileSync, rmSync, constants as fsConstants } from 'node:fs';
@@ -23,6 +25,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { validatePlan, normalizeForFormat, planToMarkdown, cuesFromPlan, isMediaPath } from '../lib/plan.mjs';
 import { checkPlan, checkRender } from '../lib/retention.mjs';
 import { SFX_DEFAULTS, SFX_DIR } from '../lib/sfx.mjs';
+import { OBJECT_CATALOG, rankObjects, REGISTER_OBJECTS } from '../lib/object-catalog.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SKILL = dirname(HERE);
@@ -34,7 +37,7 @@ const NPX = 'npx';
 
 const argv = process.argv.slice(2);
 const cmd = argv[0];
-const BOOLEAN_FLAGS = new Set(['--force']);
+const BOOLEAN_FLAGS = new Set(['--force', '--example']);
 // positionals are the args that are neither a flag nor a flag's value
 const positional = argv.slice(1).filter((a, i, all) => !a.startsWith('--') && !(i > 0 && all[i - 1].startsWith('--') && !BOOLEAN_FLAGS.has(all[i - 1])));
 function opt(name, fallback = null) {
@@ -76,7 +79,7 @@ async function loadPlan(dir) {
   return structuredClone((await import(pathToFileURL(f).href + '?t=' + Date.now())).PLAN);
 }
 function writePlan(dir, plan) {
-  writeFileSync(planFile(dir), `// Vour Adaptive plan: data only, JSON-compatible. The single source of truth; only \`va.mjs new\` (and \`va.mjs matte\`, for beat.fg) rewrite it.\nexport const PLAN = ${JSON.stringify(plan, null, 2)};\n`);
+  writeFileSync(planFile(dir), `// Vour Adaptive plan: data only, JSON-compatible. The single source of truth; only \`va.mjs new\` (and \`va.mjs matte\` for beat.fg, \`va.mjs words\` for lang) rewrite it.\nexport const PLAN = ${JSON.stringify(plan, null, 2)};\n`);
 }
 const resolvedFile = (dir) => join(dir, 'comp', 'assets', 'plan.resolved.js');
 function writeResolved(dir, plan, header) {
@@ -155,12 +158,23 @@ async function cmdNew(dir) {
   // in screen mode the take itself is the camera file of desk + monitor + hands, so it is also the screen source
   const screenSrc = screen ? 'assets/media/screen.mp4' : mode === 'screen' ? 'assets/media/talk.mp4' : null;
   plan.media = { take: 'assets/media/talk.mp4', screen: screenSrc };
+  if (!flag('example')) {
+    // A new project shows the take untouched until the agent writes real beats from the transcript:
+    // the template's example beats must never look like an edit that already happened.
+    plan.beats = [{ on: 0, off: dur, register: mode === 'screen' ? 'screen' : 'face' }];
+    plan.caps = [];
+    plan.cta = null;
+  }
   writePlan(dir, plan);
   writeResolved(dir, plan, 'Copy of plan.js written by `va new` so the page renders before the first build; `va build` replaces it.');
 
   console.log(`new: ${dir} (${format}, ${mode}, ${dur} s)`);
-  const end = plan.beats.at(-1).off;
-  if (Math.abs(end - dur) > 0.01) console.log(`note: plan beats need rewriting for dur ${dur} (example beats end at ${end})`);
+  if (flag('example')) {
+    const end = plan.beats.at(-1).off;
+    if (Math.abs(end - dur) > 0.01) console.log(`note: plan beats need rewriting for dur ${dur} (example beats end at ${end})`);
+  } else {
+    console.log('next: run `va words`, then write the beats, captions and CTA in comp/assets/plan.js and run `va build`');
+  }
 }
 
 /** Re-frame the kept take for the plan's current format and faceX (plan.js untouched), then build. */
@@ -210,7 +224,13 @@ async function evaluate(dir, { strict = false } = {}) {
   const after = validatePlan(plan);
   errors.push(...after.errors);
   warnings.push(...after.warnings);
-  const retention = checkPlan(plan);
+  // on-screen words are checked against the transcript once `va words` has written it
+  const wordsFile = join(dir, 'work', 'tx', 'words.json');
+  let words = null;
+  if (existsSync(wordsFile)) {
+    try { words = JSON.parse(readFileSync(wordsFile, 'utf8')); } catch (e) { warnings.push(`work/tx/words.json is not valid JSON (${e.message}); transcript check skipped`); }
+  }
+  const retention = checkPlan(plan, { words });
   errors.push(...retention.errors);
   // canvas images are build-time files: a missing one is a warning at build (the page shows an empty frame there), an error at render
   for (const b of plan.beats) {
@@ -234,9 +254,30 @@ const attr = (v) => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').rep
 /** The cut-out clip of lightbox beat i (registers/lightbox.js creates the same element when a page lacks it). */
 const fgClip = (b, i) => `<video id="fg-${i}" class="clip fg" src="${attr(b.fg)}" data-start="${sec(b.on)}" data-duration="${sec(b.off - b.on)}" data-track-index="${10 + i}" muted playsinline></video>`;
 
-function patchIndex(html, plan) {
+/**
+ * The composition's sound, between marker comments so a rebuild replaces it: the voice (assets/media/voice.wav) and one
+ * clip per SFX cue (assets/sfx/<file>), so the HyperFrames preview and any HyperFrames render play the SFX. `va finish`
+ * still mixes the delivery from work/voice.wav + work/cues.json (mix_dual.py maps only the picture's video stream).
+ * audio: {voice: {src, duration}|null, sfx: [{src, at, duration, gain}]}
+ */
+const AUDIO_BLOCK = /\n?[ \t]*<!-- va:audio[\s\S]*?<!-- \/va:audio -->/;
+function audioBlock(audio) {
+  const lines = [];
+  if (audio.voice) lines.push(`<audio id="voice" class="clip" src="${attr(audio.voice.src)}" data-start="0" data-duration="${sec(audio.voice.duration)}" data-track-index="20" data-volume="1"></audio>`);
+  audio.sfx.forEach((c, n) => lines.push(`<audio id="sfx-${n}" class="clip" src="${attr(c.src)}" data-start="${sec(c.at)}" data-duration="${sec(c.duration)}" data-track-index="21" data-volume="${sec(c.gain)}"></audio>`));
+  return ['<!-- va:audio: written by `va build` from work/voice.wav and work/cues.json; edit the plan, not this block -->', ...lines, '<!-- /va:audio -->']
+    .map((l) => '  ' + l).join('\n');
+}
+
+function patchIndex(html, plan, audio = null) {
   const [w, h] = SIZES[plan.format];
   const dur = String(plan.dur);
+  html = html.replace(AUDIO_BLOCK, '');
+  if (audio && (audio.voice || audio.sfx.length)) {
+    const block = audioBlock(audio);
+    const end = /\n<\/div>\s*\n<script type="module"/.exec(html);
+    html = end ? html.slice(0, end.index) + '\n' + block + html.slice(end.index) : html.replace('</body>', () => block + '\n</body>');
+  }
   // a separate screen recording only exists in talk mode with media.screen; in screen mode #talk is the camera file
   html = html.replace(SCREEN_VIDEO, '');
   if (plan.mode === 'talk' && plan.media?.screen) {
@@ -258,6 +299,51 @@ function patchIndex(html, plan) {
 /** work/cues.json for mix_dual.py: the plan's cues, resolved against the 71 SFX PACK. */
 const cuesFor = (plan) => ({ sfx_dir: SFX_DIR, ...cuesFromPlan(plan, SFX_DEFAULTS) });
 
+/** Seconds of audio in a file (format duration), or null when ffprobe cannot read it. */
+function audioLength(file) {
+  const r = spawnSync(FFPROBE, ['-v', 'error', '-show_entries', 'format=duration', '-of', 'default=nw=1:nk=1', file], { encoding: 'utf8' });
+  const d = Number(r.stdout.trim());
+  return r.status === 0 && Number.isFinite(d) && d > 0 ? d : null;
+}
+/** A file name safe in an src attribute and a URL: lower case letters, digits, dot and dash. */
+const safeName = (name) => basename(name).toLowerCase().replace(/[^a-z0-9.]+/g, '-').replace(/^-+|-+$/g, '') || 'sfx';
+
+/**
+ * Copy the composition's sound into comp/: work/voice.wav → assets/media/voice.wav, each cue's SFX → assets/sfx/<safe name>
+ * (the folder is cleared first, so a dropped cue leaves no stale file). A cue whose file is missing is skipped here
+ * (`render` and `finish` fail on it). Returns the audio description patchIndex writes.
+ */
+function stageAudio(dir, plan, cues) {
+  const comp = join(dir, 'comp');
+  const voice = join(dir, 'work', 'voice.wav');
+  let v = null;
+  if (existsSync(voice)) {
+    const dest = join(comp, 'assets', 'media', 'voice.wav');
+    mkdirSync(dirname(dest), { recursive: true });
+    rmSync(dest, { force: true });
+    copyFileSync(voice, dest, fsConstants.COPYFILE_FICLONE);
+    v = { src: 'assets/media/voice.wav', duration: Math.min(audioLength(voice) ?? plan.dur, plan.dur) };
+  }
+  const sfxDir = join(comp, 'assets', 'sfx');
+  rmSync(sfxDir, { recursive: true, force: true });
+  const sfx = [];
+  const lengths = new Map();
+  for (const c of cues.cues) {
+    const file = c.file.startsWith('/') ? c.file : join(cues.sfx_dir, c.file);
+    if (!existsSync(file)) continue;
+    const name = safeName(c.file);
+    if (!lengths.has(name)) {
+      mkdirSync(sfxDir, { recursive: true });
+      copyFileSync(file, join(sfxDir, name), fsConstants.COPYFILE_FICLONE);
+      lengths.set(name, audioLength(file));
+    }
+    const len = lengths.get(name) ?? c.max_dur;
+    const duration = Math.min(c.max_dur, len, plan.dur - c.at);
+    if (duration > 0) sfx.push({ src: `assets/sfx/${name}`, at: c.at, duration, gain: c.gain });
+  }
+  return { voice: v, sfx };
+}
+
 /** evaluate, report swaps, and (write) derive plan.resolved.js, index.html, PLAN.md and work/cues.json. */
 async function prepare(dir, { write, strict = false }) {
   const ev = await evaluate(dir, { strict });
@@ -265,11 +351,12 @@ async function prepare(dir, { write, strict = false }) {
   if (plan) for (const s of swaps) console.log(`swap beat ${s.index}: ${s.from} → ${s.to}${s.placeholder ? ' (placeholder proof asset)' : ''}`);
   if (plan && write) {
     const indexFile = join(dir, 'comp', 'index.html');
-    writeFileSync(indexFile, patchIndex(readFileSync(indexFile, 'utf8'), plan));
+    const cues = cuesFor(plan);
+    writeFileSync(indexFile, patchIndex(readFileSync(indexFile, 'utf8'), plan, stageAudio(dir, plan, cues)));
     writeResolved(dir, plan, 'Normalised plan derived by `va build`, do not edit. Edit plan.js and run build again.');
     writeFileSync(join(dir, 'PLAN.md'), planToMarkdown(plan));
     mkdirSync(join(dir, 'work'), { recursive: true });
-    writeFileSync(join(dir, 'work', 'cues.json'), JSON.stringify(cuesFor(plan), null, 2) + '\n');
+    writeFileSync(join(dir, 'work', 'cues.json'), JSON.stringify(cues, null, 2) + '\n');
   }
   return ev;
 }
@@ -349,6 +436,55 @@ function setBeatField(src, index, key, value) {
   return src.slice(0, span[0]) + out + src.slice(span[1]);
 }
 
+/** The PLAN object literal's top-level keys: {key, at (index where the key starts), valueStart, valueEnd (the comma or closing brace)}. */
+function topFields(src) {
+  const m = /\bPLAN\s*=\s*\{/.exec(src);
+  if (!m) return null;
+  const keys = [];
+  let depth = 0, cur = null, expectKey = true;
+  for (let i = m.index + m[0].length; i < src.length; i++) {
+    const ch = src[i];
+    if (/\s/.test(ch)) continue;
+    if (ch === '/' && src[i + 1] === '/') { i = src.indexOf('\n', i); if (i < 0) return null; continue; }
+    if (ch === '/' && src[i + 1] === '*') { i = src.indexOf('*/', i) + 1; if (i <= 0) return null; continue; }
+    if (depth === 0 && expectKey) {
+      const k = /^(["']?)([A-Za-z_$][\w$]*)\1\s*:/.exec(src.slice(i, i + 100));
+      if (k) { cur = { key: k[2], at: i, valueStart: i + k[0].length }; expectKey = false; i += k[0].length - 1; continue; }
+    }
+    if (ch === '"' || ch === "'" || ch === '`') { for (i++; i < src.length && src[i] !== ch; i++) if (src[i] === '\\') i++; continue; }
+    if ('{(['.includes(ch)) depth++;
+    else if ('})]'.includes(ch)) {
+      if (depth === 0) { if (cur) keys.push({ ...cur, valueEnd: i }); return keys; }
+      depth--;
+    } else if (ch === ',' && depth === 0) { if (cur) keys.push({ ...cur, valueEnd: i }); cur = null; expectKey = true; }
+  }
+  return null;
+}
+
+/** plan.js source with the PLAN object's top-level string field `key` set to `value`, every other byte unchanged; null if not found. */
+function setTopField(src, key, value) {
+  const keys = topFields(src);
+  if (!keys) return null;
+  const json = /"format"\s*:/.test(src);
+  const lit = JSON.stringify(value);
+  const lit2 = json ? lit : `'${String(value).replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
+  const have = keys.find((k) => k.key === key);
+  if (have) {
+    const raw = src.slice(have.valueStart, have.valueEnd);
+    const lead = /^\s*/.exec(raw)[0], trail = /\s*$/.exec(raw)[0];
+    return src.slice(0, have.valueStart) + lead + lit2 + trail + src.slice(have.valueEnd);
+  }
+  // a new field goes on its own line after the last scalar-looking field before beats (after "faceX" when present)
+  const after = keys.find((k) => k.key === 'faceX') ?? keys.find((k) => k.key === 'dur') ?? keys[0];
+  if (!after) return null;
+  const lineStart = src.lastIndexOf('\n', after.at) + 1;
+  const indent = /^[ \t]*/.exec(src.slice(lineStart))[0];
+  const prop = (json ? `"${key}"` : key) + ': ' + lit2;
+  const end = after.valueEnd;
+  if (src[end] !== ',') return null;
+  return src.slice(0, end + 1) + '\n' + indent + prop + ',' + src.slice(end + 1);
+}
+
 async function cmdMatte(dir) {
   const plan = await loadPlan(dir);
   if (plan.format === 'h') { console.log('matte: skipped, 16:9 project (lightbox beats render as canvas)'); return; }
@@ -418,17 +554,44 @@ const RENDER_ARGS = ['hyperframes', 'render', 'comp', '-q', 'delivery', '-f', '3
 const MIX_ARGS = [MIX_PY, '--video', 'work/picture.mp4', '--vo', 'work/voice.wav', '--cues', 'work/cues.json', '--out-dir', 'out'];
 const inDir = (dir, bin, args) => `cd ${shq(dir)} && ${[bin, ...args].map(shq).join(' ')}`;
 
-function cmdWords(dir) {
-  const lang = opt('language') || process.env.EDIT_LANG || 'id';
+async function cmdWords(dir) {
+  // no --language unless the user gave one: forcing a language makes whisper translate the speech into it
+  const lang = opt('language') || process.env.EDIT_LANG || null;
   const voice = join(dir, 'work', 'voice.wav');
   const py = pythonBin();
-  const args = [TRANSCRIBE_PY, dir, '--src', voice, '--language', lang];
+  const args = [TRANSCRIBE_PY, dir, '--src', voice, ...(lang ? ['--language', lang] : [])];
   if (DRY) { console.log([py, ...args].map(shq).join(' ')); return; }
   if (!existsSync(voice)) die(`words: no ${voice}; run: node va.mjs new <dir> ...`);
   const r = spawnSync(py, args, { stdio: 'inherit' });
   const out = join(dir, 'work', 'tx', 'words.json');
   if (r.status !== 0 || !existsSync(out)) die(`words: transcribe.py failed (${r.error?.message ?? 'exit ' + r.status})`);
   console.log(`words: ${JSON.parse(readFileSync(out, 'utf8')).length} words → ${out}`);
+  const langFile = join(dir, 'work', 'tx', 'lang.json');
+  const found = existsSync(langFile) ? JSON.parse(readFileSync(langFile, 'utf8')) : { language: lang, source: lang ? 'forced' : 'unknown' };
+  if (!found.language) {
+    console.log('words: language not detected; read work/tx/transcript.txt and write every on-screen word in the language spoken there');
+    return;
+  }
+  console.log(`words: language ${found.language} (${found.source}); write every caption, title, list card and the CTA in it, verbatim from the transcript`);
+  if (existsSync(planFile(dir))) setPlanLang(dir, found.language);
+}
+
+/** plan.lang = lang, every other byte of plan.js unchanged (falls back to a full rewrite if the edit does not land). */
+async function setPlanLang(dir, lang) {
+  const before = await loadPlan(dir);
+  if (before.lang === lang) return;
+  const src = readFileSync(planFile(dir), 'utf8');
+  const next = setTopField(src, 'lang', lang);
+  const strip = ({ lang: _, ...rest }) => JSON.stringify(rest);
+  if (next != null) writeFileSync(planFile(dir), next);
+  const got = next != null ? await loadPlan(dir) : null;
+  if (!got || got.lang !== lang || strip(got) !== strip(before)) {
+    const entries = Object.entries(before).filter(([k]) => k !== 'lang');
+    const at = entries.findIndex(([k]) => k === 'faceX') + 1 || entries.length;
+    writePlan(dir, Object.fromEntries([...entries.slice(0, at), ['lang', lang], ...entries.slice(at)]));
+    console.log('words: plan.js rewritten in full (could not set lang in place)');
+  }
+  console.log(`words: plan.lang = "${lang}"`);
 }
 
 /** The strict build every delivery starts with; exits 1 on errors (finish first records them in work/retention.json). */
@@ -548,16 +711,21 @@ function compareGraphite(proj, plan, mids, files) {
 
 /**
  * One time per register in the plan inside a caption chunk: the middle of the first chunk's overlap with the first beat
- * of that register that has one. The caption must look the same over every register.
+ * of that register that has one. `show`: whether that register's module shows the caption there (module.showsCaption,
+ * read from the project's own register files): talking registers must show it with one look, stage registers must not.
  */
-function captionTimes(plan) {
+async function captionTimes(proj, plan) {
+  const assets = join(proj, 'comp', 'assets');
+  const { showsCaption } = await import(pathToFileURL(join(assets, 'time.js')).href);
   const out = [];
   for (const reg of unique(plan.beats.map((b) => b.register))) {
+    const module = (await import(pathToFileURL(join(assets, 'registers', `${reg}.js`)).href)).default;
     for (const b of plan.beats.filter((x) => x.register === reg)) {
       const c = (plan.caps ?? []).find((k) => k.on < b.off && k.off > b.on);
       if (!c) continue;
       const a = Math.max(b.on, c.on), z = Math.min(b.off, c.off);
-      out.push({ t: Math.round(((a + z) / 2) * 1000) / 1000, label: `caption on ${reg}`, reg });
+      const t = Math.round(((a + z) / 2) * 1000) / 1000;
+      out.push({ t, label: `caption on ${reg}`, reg, show: showsCaption(module, b, t) });
       break;
     }
   }
@@ -586,7 +754,7 @@ const out = ${JSON.stringify(times)}.map((t) => {
   if (!c || s.display === 'none') return null;
   const b = c.getBoundingClientRect();
   return { fontFamily: s.fontFamily, fontSize: s.fontSize, fontWeight: s.fontWeight, centreX: Math.round(b.left + b.width / 2),
-    centreY: Math.round(b.top + b.height / 2), height: Math.round(b.height), background: s.backgroundColor };
+    centreY: Math.round(b.top + b.height / 2), height: Math.round(b.height), background: s.backgroundColor, color: s.color };
 });
 const p = document.createElement('pre'); p.id = 'va-probe'; p.textContent = JSON.stringify(out); document.body.appendChild(p);
 </script>\n</body>`));
@@ -625,12 +793,12 @@ async function cmdSelftest(dir) {
     '-f', 'lavfi', '-i', 'testsrc=s=1920x1080:r=30:d=20',
     '-f', 'lavfi', '-i', 'sine=f=440:r=48000:d=20',
     '-t', '20', '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '64k', take]);
-  step('new', ['new', proj, '--mode', 'talk', '--format', format, '--take', take, '--force']);
+  step('new', ['new', proj, '--mode', 'talk', '--format', format, '--take', take, '--force', '--example']);
   step('build', ['build', proj]);
   const plan = (await import(pathToFileURL(resolvedFile(proj)).href + '?t=' + Date.now())).PLAN;
   const mids = plan.beats.map((b) => ({ t: (b.on + b.off) / 2, label: `beat ${plan.beats.indexOf(b)} ${b.register}` }));
   if (plan.cta) mids.push({ t: (plan.cta.on + plan.cta.off) / 2, label: 'cta' });
-  const caps = captionTimes(plan);
+  const caps = await captionTimes(proj, plan);
   const all = snap(proj, [...mids, ...caps].map((m) => m.t));
   const files = all.slice(0, mids.length);
   const bad = [];
@@ -640,18 +808,25 @@ async function cmdSelftest(dir) {
     if (std < 2) bad.push(`${mids[i].label} at ${stamp(mids[i].t)} s is uniform (luma std ${std.toFixed(2)})`);
   });
   compareGraphite(proj, plan, mids, files);
-  // the persistent caption inside a chunk on every register: shown, at capY, with one font, size and box everywhere
+  // inside a chunk: talking registers show the caption at capY, without a box, with one font, size and colour;
+  // stage registers (their headline carries the words) show none
   const tokens = readFileSync(join(proj, 'comp', 'assets', 'tokens.css'), 'utf8');
   const capY = Number(new RegExp(`--cap-y-${plan.format === 'h' ? 'h' : 'v'}:\\s*([\\d.]+)`).exec(tokens)?.[1]);
   const size = SIZES[plan.format];
   const looks = await probeCaptions(proj, caps.map((c) => c.t), size);
-  const ref = looks.find(Boolean);
+  const ref = looks.find((l, k) => l && caps[k].show);
   caps.forEach((c, k) => {
     const look = looks[k];
-    console.log(`${stamp(c.t).padStart(6)} s  ${c.label.padEnd(18)} ${look ? `caption ${look.fontFamily} ${look.fontSize} at y ${look.centreY}, ${look.height} px tall` : 'no caption'}  ${all[mids.length + k]}`);
+    const what = look ? `caption ${look.fontFamily} ${look.fontSize} at y ${look.centreY}, ${look.height} px tall` : c.show ? 'no caption' : 'no caption (stage register)';
+    console.log(`${stamp(c.t).padStart(6)} s  ${c.label.padEnd(18)} ${what}  ${all[mids.length + k]}`);
+    if (!c.show) {
+      if (look) bad.push(`${c.label} at ${stamp(c.t)} s: a caption is shown on a stage register (its headline carries the words)`);
+      return;
+    }
     if (!look) { bad.push(`${c.label} at ${stamp(c.t)} s: the caption is not shown`); return; }
     if (Math.abs(look.centreY - capY * size[1]) > 2 || Math.abs(look.centreX - size[0] / 2) > 2) bad.push(`${c.label} at ${stamp(c.t)} s: caption centred at ${look.centreX},${look.centreY}, not ${size[0] / 2},${Math.round(capY * size[1])}`);
-    for (const key of ['fontFamily', 'fontSize', 'fontWeight', 'height', 'background']) {
+    if (look.background !== 'rgba(0, 0, 0, 0)') bad.push(`${c.label} at ${stamp(c.t)} s: caption has a background (${look.background})`);
+    for (const key of ['fontFamily', 'fontSize', 'fontWeight', 'color', 'background']) {
       if (look[key] !== ref[key]) bad.push(`${c.label} at ${stamp(c.t)} s: caption ${key} ${look[key]} differs from ${caps[looks.indexOf(ref)].label} (${ref[key]})`);
     }
   });
@@ -660,10 +835,30 @@ async function cmdSelftest(dir) {
   console.log(`selftest ok: ${proj}`);
 }
 
+// ------------------------------------------------------------------ objects
+/** `va objects [word...]`: objects ranked for the words (what each looks like), or the whole catalog without words. */
+function cmdObjects(words) {
+  const where = (id) => (REGISTER_OBJECTS.lightbox.includes(id) ? 'graphite, lightbox' : 'graphite');
+  if (!words.length) {
+    console.log('id        registers           aliases                        looks like');
+    for (const o of OBJECT_CATALOG) console.log(`${o.id.padEnd(9)} ${where(o.id).padEnd(19)} ${o.aliases.join(', ').padEnd(30)} ${o.looks}`);
+    console.log('\nmeanings: `va objects <word...>` ranks the objects for the words a line uses (English or Indonesian)');
+    return;
+  }
+  const ranked = rankObjects(words);
+  console.log(`objects for: ${words.join(' ')}`);
+  const hits = ranked.filter((o) => o.score > 0);
+  for (const o of hits.length ? hits : ranked.slice(0, 5)) {
+    console.log(`${String(o.score).padStart(3)}  ${o.id.padEnd(9)} ${o.short.padEnd(28)} ${o.looks}${o.hits.length ? `  (matched: ${o.hits.join(', ')})` : ''}  [${where(o.id)}]`);
+  }
+  if (!hits.length) console.log('no object means these words; choose by what the speaker means, or stage the line on another register');
+}
+
 // ------------------------------------------------------------------ main
 const dir = positional[0] ? resolve(positional[0]) : null;
-const usage = 'usage: node va.mjs <new|reframe|build|check|matte|words|snap|render|finish> <video dir> [options] | node va.mjs selftest [project dir]';
-if (cmd === 'selftest') await cmdSelftest(dir);
+const usage = 'usage: node va.mjs <new|reframe|build|check|matte|words|snap|render|finish> <video dir> [options] | node va.mjs selftest [project dir] | node va.mjs objects [word...]';
+if (cmd === 'objects') cmdObjects(argv.slice(1));
+else if (cmd === 'selftest') await cmdSelftest(dir);
 else if (!cmd || !dir) die(usage);
 else if (cmd === 'new') await cmdNew(dir);
 else if (cmd === 'reframe') await cmdReframe(dir);
@@ -671,7 +866,7 @@ else if (cmd === 'build') await cmdBuild(dir, { write: true });
 else if (cmd === 'check') await cmdBuild(dir, { write: false });
 else if (cmd === 'matte') await cmdMatte(dir);
 else if (cmd === 'snap') cmdSnap(dir);
-else if (cmd === 'words') cmdWords(dir);
+else if (cmd === 'words') await cmdWords(dir);
 else if (cmd === 'render') await cmdRender(dir);
 else if (cmd === 'finish') await cmdFinish(dir);
 else die(usage);

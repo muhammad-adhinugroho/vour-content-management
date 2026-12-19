@@ -157,7 +157,30 @@ test('the example plan lightbox beat is valid', () => {
 
 test('lightbox beat with an unknown object is an error', () => {
   const p = clone(PLAN); p.beats[3].obj = 'clock';
-  assert.match(validatePlan(p).errors.join('\n'), /beat 3: unknown object "clock" \(lightbox objects:/);
+  assert.match(validatePlan(p).errors.join('\n'), /beat 3: unknown object "clock" for lightbox; closest: /);
+});
+
+test('an object alias validates and normalizeForFormat writes the real id; an alias of a graphite-only object fails on lightbox', () => {
+  const p = clone(PLAN); p.beats[1].obj = 'people'; p.beats[3].obj = 'camera';
+  assert.deepEqual(validatePlan(p).errors, []);
+  const { plan } = normalizeForFormat(p);
+  assert.equal(plan.beats[1].obj, 'circle');
+  assert.equal(plan.beats[3].obj, 'lens');
+  assert.equal(p.beats[1].obj, 'people', 'the input plan is not changed');
+  p.beats[3].obj = 'price';
+  assert.match(validatePlan(p).errors.join('\n'), /beat 3: unknown object "price" for lightbox; closest: .*\(.+\)/);
+});
+
+test('an unknown object lists the closest ids with what they look like', () => {
+  const p = clone(PLAN); p.beats[1].obj = 'peeple';
+  assert.match(validatePlan(p).errors.join('\n'), /beat 1: unknown object "peeple" for graphite; closest: circle \(three people figures\)/);
+});
+
+test('plan.lang is optional and must be a language code', () => {
+  const p = clone(PLAN); p.lang = 'en';
+  assert.deepEqual(validatePlan(p).errors, []);
+  p.lang = 'English';
+  assert.match(validatePlan(p).errors.join('\n'), /lang must be a language code/);
 });
 
 test('lightbox beat without obj is an error', () => {

@@ -2,6 +2,7 @@
 // Hard failures go to errors; flips, cut rate, same-register runs and face share are warnings.
 
 import { DARK } from './registers.mjs';
+import { normWord, objectMeaningWarning } from './object-catalog.mjs';
 
 const EPS = 1e-6;
 const MAX_WORDS = 6;
@@ -28,10 +29,36 @@ function faceSeconds(b, mode) {
 }
 
 /**
+ * On-screen words (beat lead and keyword, caption words) that are not in the transcript, compared lower case without
+ * punctuation. On-screen text is the speaker's own words in their language: a word missing here was translated or
+ * made up. A word ASR split or joined ("self-realization" / "self realization") matches its parts or its join.
  * @param {import('./plan.mjs').Plan} plan
+ * @param {{w: string}[]} words work/tx/words.json
+ */
+export function transcriptWarnings(plan, words) {
+  const said = new Set();
+  const list = words.map((x) => normWord(x.w ?? x.text ?? x[0] ?? '')).filter(Boolean);
+  list.forEach((w, i) => { said.add(w); if (list[i + 1]) said.add(w + list[i + 1]); });
+  const known = (raw) => {
+    const parts = String(raw).split(/[\s\-\u2010-\u2015/]+/).map(normWord).filter(Boolean);
+    return !parts.length || said.has(parts.join('')) || parts.every((p) => said.has(p));
+  };
+  const out = [];
+  const check = (w, where) => {
+    const text = Array.isArray(w) ? w[0] : w;
+    if (!known(text)) out.push(`on-screen word "${text}" at ${where} is not in the transcript — on-screen text must be the speaker's own words in their language`);
+  };
+  (plan.beats ?? []).forEach((b, i) => [...(b.lead ?? []), ...(b.keyword ?? [])].forEach((w) => check(w, `beat ${i}`)));
+  (plan.caps ?? []).forEach((c, i) => (c.words ?? []).forEach((w) => check(w, `caption ${i}`)));
+  return out;
+}
+
+/**
+ * @param {import('./plan.mjs').Plan} plan
+ * @param {{words?: {w: string}[]|null}} [opts] words: work/tx/words.json; without it the transcript check is skipped
  * @returns {{errors: string[], warnings: string[], stats: {firstCut: number, cutsPer10s: number, flips: number, faceShare: number, longestRun: number}}}
  */
-export function checkPlan(plan) {
+export function checkPlan(plan, { words = null } = {}) {
   const errors = [];
   const warnings = [];
   const beats = plan.beats ?? [];
@@ -114,12 +141,22 @@ export function checkPlan(plan) {
     warnings.push(`face share ${Math.round(faceShare * 100)}% outside 30–50%`);
   }
 
-  // The persistent caption: a warning only, a plan may be captioned after its beats are planned.
+  // The caption track (shown on talking registers; stage headlines carry the words): a warning only, a plan may be
+  // captioned after its beats are planned.
   const capSeconds = (plan.caps ?? []).reduce((a, c) => a + Math.max(0, Math.min(c.off, dur) - Math.max(c.on, 0)), 0);
   const captionCover = dur > 0 ? Math.min(1, capSeconds / dur) : 0;
   if (captionCover < MIN_CAPTION_COVER - EPS) {
     warnings.push(`captions cover ${Math.round(captionCover * 100)}% of the video, below ${MIN_CAPTION_COVER * 100}%`);
   }
+
+  // The 3D object should show what the speaker means (lib/object-catalog.mjs): a warning when another object fits the
+  // beat's words clearly better.
+  beats.forEach((b, i) => {
+    if (b.register !== 'graphite' && b.register !== 'lightbox') return;
+    const w = objectMeaningWarning(b, i);
+    if (w) warnings.push(w);
+  });
+  if (Array.isArray(words)) warnings.push(...transcriptWarnings(plan, words));
 
   return { errors, warnings, stats: { firstCut, cutsPer10s, flips, faceShare, longestRun, captionCover } };
 }
