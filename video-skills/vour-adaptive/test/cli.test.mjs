@@ -143,6 +143,17 @@ test('build adds the screen recording element only in talk mode with media.scree
   assert.doesNotMatch(readFileSync(join(g, 'comp', 'index.html'), 'utf8'), /id="screen"/);
 });
 
+test('new refuses an audio-only take before creating anything', () => {
+  const d = fresh('audio-only');
+  const audio = join(root, 'voice-only.m4a');
+  execFileSync(FFMPEG, ['-y', '-v', 'error', '-f', 'lavfi', '-i', 'sine=f=440:r=48000:d=2', '-c:a', 'aac', audio]);
+  const r = run('new', d, '--mode', 'talk', '--format', 'v', '--take', audio);
+  assert.equal(r.status, 1, r.stdout);
+  assert.equal(r.stderr.trim(), `Vour Adaptive needs a video take (no video stream found in ${audio})`);
+  assert.equal(existsSync(join(d, 'comp')), false);
+  assert.equal(existsSync(join(d, 'work')), false);
+});
+
 // ------------------------------------------------------------------ reframe and the talk.mp4 size guard
 const setPlanText = (d, from, to) => {
   const f = join(d, 'comp', 'assets', 'plan.js');

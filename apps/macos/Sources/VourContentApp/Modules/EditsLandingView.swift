@@ -20,16 +20,18 @@ struct EditsLandingView: View {
   /// Faceless builds from a script and may carry a voiceover; footage and screen need a video file.
   private var usesScript: Bool { mode == "faceless" }
   private var needsVideo: Bool { !usesScript }
-  private var acceptedTypes: [UTType] { Self.acceptedTypes(for: mode) }
+  private var acceptedTypes: [UTType] { Self.acceptedTypes(for: mode, style: style) }
 
-  /// Screen recordings are video only; footage may also arrive as audio.
-  static func acceptedTypes(for mode: String) -> [UTType] {
-    mode == "screen" ? [.movie] : [.movie, .audio]
+  /// Screen recordings are video only; footage may also arrive as audio, except for Vour Adaptive,
+  /// which stages the take's picture and so needs a video.
+  static func acceptedTypes(for mode: String, style: String = "") -> [UTType] {
+    let videoOnly = mode == "screen" || (mode == "footage" && style == "vour-adaptive")
+    return videoOnly ? [.movie] : [.movie, .audio]
   }
 
-  static func accepts(_ url: URL, mode: String) -> Bool {
+  static func accepts(_ url: URL, mode: String, style: String = "") -> Bool {
     guard let type = UTType(filenameExtension: url.pathExtension) else { return false }
-    return acceptedTypes(for: mode).contains(where: { type.conforms(to: $0) })
+    return acceptedTypes(for: mode, style: style).contains(where: { type.conforms(to: $0) })
   }
 
   /// The style to select after the mode changes. Another mode's default never carries over
@@ -76,7 +78,10 @@ struct EditsLandingView: View {
         )
         .onChange(of: mode) { _, next in
           style = Self.styleAfterModeChange(current: style, to: next, styles: styles)
-          if let file, !Self.accepts(file, mode: next) { self.file = nil }
+          if let file, !Self.accepts(file, mode: next, style: style) { self.file = nil }
+        }
+        .onChange(of: style) { _, next in
+          if let file, !Self.accepts(file, mode: mode, style: next) { self.file = nil }
         }
         Spacer()
         Button("Try it on a sample") {
@@ -186,7 +191,9 @@ struct EditsLandingView: View {
               ? "Drop a voiceover or browse (optional)"
               : mode == "screen"
                 ? "Drop your screen recording here, or browse"
-                : "Drop video or audio here, or browse"),
+                : acceptedTypes == [.movie]
+                  ? "Drop your video here, or browse"
+                  : "Drop video or audio here, or browse"),
           systemImage: "square.and.arrow.down"
         )
         .frame(maxWidth: .infinity, minHeight: 80).contentShape(Rectangle())
@@ -200,7 +207,7 @@ struct EditsLandingView: View {
     )
     .dropDestination(for: URL.self) { urls, _ in
       guard let url = urls.first, url.isFileURL,
-        Self.accepts(url, mode: mode)
+        Self.accepts(url, mode: mode, style: style)
       else { return false }
       file = url
       return true

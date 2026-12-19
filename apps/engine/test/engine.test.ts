@@ -157,10 +157,31 @@ describe("@vcm/engine API & integration", () => {
       expect(readFileSync(path.join(projectDir, "comp/assets/plan.js"), "utf8")).toContain('"mode": "talk"');
     });
 
-    it("returns the va new error when the take is not a video", async () => {
+    const projectDirs = async () => {
+      const {readdirSync} = await import("node:fs");
+      const {EDITS_DIR} = await import("../src/paths");
+      return existsSync(EDITS_DIR) ? readdirSync(EDITS_DIR).filter((n) => n !== "_uploads").sort() : [];
+    };
+
+    it("returns the va new error as 422 when the take is not a video, and removes the half-built project", async () => {
+      const before = await projectDirs();
       const response = await post({mode: "screen"}, new File(["not a video"], "take.mp4", {type: "video/mp4"}));
-      expect(response.status).toBeGreaterThanOrEqual(400);
-      expect(JSON.stringify(await response.json())).toMatch(/ffmpeg failed[\s\S]*Invalid data/i);
+      expect(response.status).toBe(422);
+      expect(JSON.stringify(await response.json())).toMatch(/Invalid data/i);
+      expect(await projectDirs()).toEqual(before);
+    });
+
+    it("rejects an audio-only upload with the default style as 400 and removes the project dir", async () => {
+      const {readFileSync} = await import("node:fs");
+      const {execFileSync} = await import("node:child_process");
+      const {resolveFfmpegBin} = await import("../src/paths");
+      const audio = path.join(tempDir, "voice-only.m4a");
+      execFileSync(resolveFfmpegBin(), ["-v","error","-y","-f","lavfi","-i","sine=frequency=220:duration=1","-c:a","aac",audio]);
+      const before = await projectDirs();
+      const response = await post({mode: "footage"}, new File([readFileSync(audio)], "voice.m4a", {type: "audio/mp4"}));
+      expect(response.status).toBe(400);
+      expect((await response.json()).error).toMatch(/^Vour Adaptive needs a video take \(no video stream found in raw\/take\.m4a\)$/);
+      expect(await projectDirs()).toEqual(before);
     });
 
     it("requires a video in screen mode", async () => {

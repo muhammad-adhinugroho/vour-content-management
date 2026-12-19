@@ -74,4 +74,16 @@ final class EditsLandingTests: XCTestCase {
     XCTAssertTrue(EditsLandingView.accepts(audio, mode: "footage"))
     XCTAssertTrue(EditsLandingView.accepts(audio, mode: "faceless"))
   }
+
+  func testVourAdaptiveFootageAcceptsVideoOnly() {
+    let video = URL(fileURLWithPath: "/tmp/take.mov")
+    let audio = URL(fileURLWithPath: "/tmp/voice.m4a")
+    XCTAssertTrue(EditsLandingView.accepts(video, mode: "footage", style: "vour-adaptive"))
+    XCTAssertFalse(EditsLandingView.accepts(audio, mode: "footage", style: "vour-adaptive"))
+    XCTAssertTrue(EditsLandingView.accepts(audio, mode: "footage", style: "skylight"))
+    XCTAssertFalse(EditsLandingView.accepts(audio, mode: "screen", style: "skylight"))
+    XCTAssertTrue(EditsLandingView.accepts(audio, mode: "faceless", style: "vour-adaptive"))
+    XCTAssertEqual(EditsLandingView.acceptedTypes(for: "footage", style: "vour-adaptive"), [.movie])
+    XCTAssertEqual(EditsLandingView.acceptedTypes(for: "footage", style: "skylight"), [.movie, .audio])
+  }
 }

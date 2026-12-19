@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { probeVideoMeta } from "./project";
-import { constants, readFileSync, copyFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { constants, readFileSync, copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
 import { VCM_ROOT, buildToolEnv, EDITS_DIR, EDITING_LIBRARY_ROOT, CANVAS_DIR, REFS_DIR, VOUR_ADAPTIVE_ROOT, resolveFfmpegBin } from "../paths";
@@ -164,9 +164,14 @@ async function prepareVourAdaptive(projectDir: string, takeFile: string, mode: "
   const script = path.join(VOUR_ADAPTIVE_ROOT, "scripts", "va.mjs");
   if (!existsSync(script)) throw new ScaffoldError("Vour Adaptive is not installed (video-skills/vour-adaptive is missing).");
   const args = [script, "new", projectDir, "--mode", mode === "screen" ? "screen" : "talk", "--format", "v", "--take", path.join("raw", takeFile)];
-  // Not swallowed like the legacy CLIs: a project without comp/assets/plan.js is unusable.
+  // Not swallowed like the legacy CLIs: a project without comp/assets/plan.js is unusable, so the half-built project
+  // dir (created by scaffoldProjectFromUpload for this upload alone) is removed and the failure goes to the client.
   await execFileAsync("node", args, {env, cwd: projectDir}).catch((error) => {
-    throw new ScaffoldError(`Vour Adaptive setup failed: ${describeFailure(error)}`);
+    rmSync(projectDir, {recursive: true, force: true});
+    const failure = describeFailure(error);
+    const noVideo = /^Vour Adaptive needs a video take \(no video stream found in .*\)$/m.exec(failure);
+    if (noVideo) throw new ScaffoldError(noVideo[0], 400);
+    throw new ScaffoldError(`Vour Adaptive setup failed: ${failure}`);
   });
 }
 

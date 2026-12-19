@@ -59,6 +59,14 @@ function probeDuration(file) {
   return Math.round(d * 100) / 100;
 }
 
+/** Whether a file has a real video stream (cover art in an audio file does not count). Exits on an unreadable file. */
+function hasVideo(file) {
+  const r = spawnSync(FFPROBE, ['-v', 'error', '-select_streams', 'v', '-show_entries', 'stream=index:stream_disposition=attached_pic',
+    '-of', 'json', file], { encoding: 'utf8' });
+  if (r.status !== 0) die(`ffprobe failed: ${String(r.stderr || r.error?.message).trim().split('\n').slice(-6).join('\n')}`);
+  return (JSON.parse(r.stdout).streams ?? []).some((st) => !st.disposition?.attached_pic);
+}
+
 // ------------------------------------------------------------------ plan file
 const planFile = (dir) => join(dir, 'comp', 'assets', 'plan.js');
 async function loadPlan(dir) {
@@ -115,6 +123,8 @@ async function cmdNew(dir) {
   if (!['talk', 'screen'].includes(mode)) die('--mode must be talk or screen');
   if (!SIZES[format]) die('--format must be v or h');
   if (!take || !existsSync(take)) die('--take <file> is required and must exist');
+  // before anything is written: an audio-only file would otherwise fail half-way through with a cryptic ffmpeg error
+  if (!hasVideo(take)) die(`Vour Adaptive needs a video take (no video stream found in ${take})`);
   if (screen && !existsSync(screen)) die(`--screen file not found: ${screen}`);
   if (!Number.isFinite(faceX) || faceX < 0 || faceX > 1) die('--face-x must be between 0 and 1');
   if (existsSync(join(dir, 'comp')) && !flag('force')) die(`${join(dir, 'comp')} already exists (pass --force to overwrite)`);
