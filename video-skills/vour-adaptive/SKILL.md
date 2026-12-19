@@ -97,7 +97,8 @@ naming the phase and a replacement.
 - **Beats are contiguous**: the first starts at 0, each `on` equals the previous `off`, the last `off` equals `dur`.
   Cut on speech pauses from `words.json`, one idea per beat. `on` is a little before the first word.
 - **Same register at most 8 s in a row**; if a line needs longer, alternate with `face` or `screen`.
-- **Talk mode**: face share 30 to 50 % of runtime (only `register: 'face'` beats and beats with an explicit `subject: 'cutout'` count; the lightbox default cut-out when `subject` is omitted and canvas `face: true` do not, so write `subject: 'cutout'` out). The
+- **Talk mode**: face share 30 to 50 % of runtime (counted as `va matte` cuts: `face` beats, lightbox beats whose `subject` is `'cutout'` (the default in `talk` mode),
+  and half of a canvas `face: true` beat). The
   face is the anchor. Beats on `screen` need `media.screen` (`new --screen`); without it never plan one.
 - **Screen mode**: open and close on `screen`, concept registers in between. The checker warns
   (`screen mode should open on "screen"` / `should close on "screen"`; the closing beat is the last one starting before the CTA).
@@ -113,7 +114,8 @@ naming the phase and a replacement.
 - **Never trim the take.** The plan covers the whole take. A 9:16 reel for TikTok/Reels must be 18 to 21 s: when the
   take is longer, propose a cut-down to the user (which lines to drop) and wait; do not cut it yourself.
   `target: 'long'` or `format: 'h'` has no length rule.
-- Captions: write `caps` from `words.json`, 2 to 5 words per chunk, the keyword marked `'k'`.
+- Captions: write `caps` from `words.json`, 2 to 5 words per chunk, the keyword marked `'k'`. They should cover at least
+  60 % of the runtime (a warning otherwise, also for empty `caps`).
 
 ## Retention checks
 
@@ -128,7 +130,7 @@ Hard errors fail `build`, `render` and `finish`:
 
 Warnings only (printed, never fail): light/dark flips under 3, cuts per 10 s under 2.5, one register over 8 s in a
 row, face share outside 30 to 50 % in `talk` mode, a `screen` mode plan that does not open or close on `screen`,
-measured first cut over 1.5 s. `finish` prints the plan and
+captions covering under 60 % of the runtime, measured first cut over 1.5 s. `finish` prints the plan and
 measured numbers and writes `work/retention.json`.
 
 Other plan errors that `build` reports: beats overlap or leave a gap, unknown register or object, a `screen` beat

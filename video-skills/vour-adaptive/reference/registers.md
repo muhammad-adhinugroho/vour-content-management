@@ -73,8 +73,8 @@ A not-yet register in a plan fails `build` ("register "eclipse" arrives in phase
   `"none"`), `fg?` (path written by `va matte`), `lead?`, `keyword`, `sfx?`.
 - **Example**: `{"on": 9, "off": 13, "register": "lightbox", "obj": "terminal", "subject": "cutout", "list": ["Baca file", "Jalankan tes", "Buka PR"], "sfx": "auto", "lead": [["Agen", 9.1], ["jalan", 9.4]], "keyword": [["sendiri", 9.9]]}`
 - **Subject**: `subject: "cutout"` (default in `talk` mode) puts the speaker cut out in front of the object; `"none"`
-  leaves the stage clean. Face share counts only beats that say `subject: "cutout"` explicitly, so write it out when
-  you rely on it.
+  leaves the stage clean. Face share counts the beat when `va matte` cuts it out: `subject: "cutout"`, or no
+  `subject` in `talk` mode.
 - **16:9**: not available; `build` swaps to `canvas` (the beat then needs an `asset`, otherwise it gets the grey
   placeholder proof). Run `matte` only in `v` projects.
 - **Limits**: the cut-out needs `va matte` (it writes `fg`, `assets/media/fg_<k>.webm`); without `fg` the stage shows no
@@ -91,8 +91,8 @@ A not-yet register in a plan fails `build` ("register "eclipse" arrives in phase
 - **Fields**: `asset` (required, a path under `assets/media/`, e.g. `assets/media/proof.png`), `face?` (`true`: the
   speaker holds the first half of the beat, the proof arrives at the midpoint), `lead?`, `keyword`, `sfx?`.
 - **Example**: `{"on": 13, "off": 17, "register": "canvas", "asset": "assets/media/proof.png", "face": true, "sfx": "auto", "lead": [["Hasilnya", 13.1]], "keyword": [["terbukti", 13.6]]}`
-- **Subject**: alternates face and proof through `face: true`; otherwise face-free. `face: true` beats do not count
-  toward the checker's face share (only `register: 'face'` and `subject: 'cutout'` do).
+- **Subject**: alternates face and proof through `face: true`; otherwise face-free. Half of a `face: true` beat
+  counts toward the checker's face share (the speaker half).
 - **16:9**: yes, proof window on the left, headline right.
 - **Limits**: the proof window takes the image's own aspect, clamped to 4:5 to 16:10 in 9:16 (always 0.52 W wide, its
   bottom just above the headline) and 1:1 to 16:10 in 16:9 (inside 0.4 W x 4:3, left half). Inside that range nothing is

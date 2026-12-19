@@ -13,8 +13,19 @@ const wordCount = (beat) => (beat.lead?.length ?? 0) + (beat.keyword?.length ?? 
 
 const VAGUE_CTA = /^\s*(follow( me)?( for more)?|like|subscribe|follow for more|more to come)\s*[.!]*\s*$|follow for more/i;
 
-/** Seconds of the beat a face (or a cutout of the speaker) is on screen. */
-const isFaceBeat = (b) => b.register === 'face' || b.subject === 'cutout';
+const MIN_CAPTION_COVER = 0.6;
+
+/**
+ * Seconds of the beat the speaker is on screen: a face beat, a lightbox beat `va matte` cuts the speaker out for (its
+ * subject, default 'cutout' in talk mode and 'none' in screen mode), and the first half of a canvas `face: true` beat.
+ */
+function faceSeconds(b, mode) {
+  const len = b.off - b.on;
+  if (b.register === 'face') return len;
+  if (b.register === 'lightbox' && (b.subject ?? (mode === 'talk' ? 'cutout' : 'none')) === 'cutout') return len;
+  if (b.register === 'canvas' && b.face === true) return len / 2;
+  return 0;
+}
 
 /**
  * @param {import('./plan.mjs').Plan} plan
@@ -98,13 +109,19 @@ export function checkPlan(plan) {
     i = j + 1;
   }
 
-  const faceSeconds = beats.filter(isFaceBeat).reduce((a, b) => a + (b.off - b.on), 0);
-  const faceShare = dur > 0 ? faceSeconds / dur : 0;
+  const faceShare = dur > 0 ? beats.reduce((a, b) => a + faceSeconds(b, plan.mode), 0) / dur : 0;
   if (plan.mode === 'talk' && (faceShare < 0.3 - EPS || faceShare > 0.5 + EPS)) {
     warnings.push(`face share ${Math.round(faceShare * 100)}% outside 30–50%`);
   }
 
-  return { errors, warnings, stats: { firstCut, cutsPer10s, flips, faceShare, longestRun } };
+  // The persistent caption: a warning only, a plan may be captioned after its beats are planned.
+  const capSeconds = (plan.caps ?? []).reduce((a, c) => a + Math.max(0, Math.min(c.off, dur) - Math.max(c.on, 0)), 0);
+  const captionCover = dur > 0 ? Math.min(1, capSeconds / dur) : 0;
+  if (captionCover < MIN_CAPTION_COVER - EPS) {
+    warnings.push(`captions cover ${Math.round(captionCover * 100)}% of the video, below ${MIN_CAPTION_COVER * 100}%`);
+  }
+
+  return { errors, warnings, stats: { firstCut, cutsPer10s, flips, faceShare, longestRun, captionCover } };
 }
 
 /**

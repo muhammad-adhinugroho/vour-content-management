@@ -151,7 +151,8 @@ test('every known graphite object validates', () => {
 test('the example plan lightbox beat is valid', () => {
   assert.equal(PLAN.beats[3].register, 'lightbox');
   assert.ok(LIGHTBOX_OBJECTS.includes(PLAN.beats[3].obj));
-  assert.equal(PLAN.beats[3].subject, 'cutout');
+  // a clean stage: the cut-out would push the example's face share over 50 % (va matte cuts out by default in talk mode)
+  assert.equal(PLAN.beats[3].subject, 'none');
 });
 
 test('lightbox beat with an unknown object is an error', () => {

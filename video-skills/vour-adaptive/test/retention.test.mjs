@@ -103,11 +103,51 @@ test('soft rules are warnings only', () => {
 test('face share warns only in talk mode and counts cutouts', () => {
   const s = clone(PLAN);
   s.mode = 'screen';
-  s.media.screen = 'media/screen.mp4';
+  s.media.screen = 'assets/media/screen.mp4';
   assert.ok(!has(checkPlan(s).warnings, /face share/));
-  const r = checkPlan(PLAN);
+  // face beats 0-1.3, 5-9, 17-20 (8.3 s of 20) plus a cut-out lightbox 9-13 (4 s): 62 %
+  const p = clone(PLAN);
+  p.beats[3].subject = 'cutout';
+  const r = checkPlan(p);
   assert.ok(has(r.warnings, /face share 62% outside 30–50%/));
   assert.equal(Math.round(r.stats.faceShare * 100), 62);
+});
+
+test('face share counts a lightbox beat the way va matte cuts it out: default cutout in talk mode, half a canvas face beat', () => {
+  const p = clone(PLAN);
+  delete p.beats[3].subject;                    // talk mode default: cutout, as va matte does
+  assert.equal(Math.round(checkPlan(p).stats.faceShare * 100), 62);
+  p.beats[3].subject = 'none';
+  assert.equal(Math.round(checkPlan(p).stats.faceShare * 1000), 415);
+  p.beats[4].face = true;                       // canvas 13-17: the speaker holds the first 2 s
+  assert.equal(Math.round(checkPlan(p).stats.faceShare * 1000), 515);
+  const s = clone(PLAN);
+  s.mode = 'screen';
+  s.media.screen = 'assets/media/screen.mp4';
+  delete s.beats[3].subject;                    // screen mode default: no cutout
+  assert.equal(Math.round(checkPlan(s).stats.faceShare * 1000), 415);
+});
+
+test('the example plan warns only about flips (0 until eclipse) and keeps face share in 30–50 %', () => {
+  const r = checkPlan(PLAN);
+  assert.deepEqual(r.errors, []);
+  assert.deepEqual(r.warnings, ['light/dark flips 0 < 3']);
+  assert.ok(r.stats.faceShare >= 0.3 && r.stats.faceShare <= 0.5, `face share ${r.stats.faceShare}`);
+});
+
+test('captions covering under 60 % of the video warn, never fail', () => {
+  const p = clone(PLAN);
+  p.caps = [{ on: 0.1, off: 1.3, words: [['Berhenti', 0.1, 'k']] }];
+  const r = checkPlan(p);
+  assert.ok(has(r.warnings, /^captions cover 6% of the video, below 60%$/), r.warnings.join('; '));
+  assert.ok(!has(r.errors, /caption/));
+  for (const caps of [[], undefined]) {
+    const q = clone(PLAN);
+    q.caps = caps;
+    const w = checkPlan(q);
+    assert.ok(has(w.warnings, /^captions cover 0% of the video, below 60%$/), String(caps));
+    assert.ok(!has(w.errors, /caption/));
+  }
 });
 
 // ---- render check -----------------------------------------------------------------------

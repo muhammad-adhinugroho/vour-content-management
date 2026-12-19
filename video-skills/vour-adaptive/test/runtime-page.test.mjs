@@ -117,7 +117,7 @@ before(() => {
     '-c:v', 'libvpx-vp9', '-pix_fmt', 'yuva420p', '-auto-alt-ref', '0', '-b:v', '0', '-crf', '40', '-deadline', 'realtime', '-cpu-used', '8',
     join(projFg, 'comp', 'assets', 'media', 'fg_0.webm')]);
   const pf = join(projFg, 'comp', 'assets', 'plan.js');
-  writeFileSync(pf, readFileSync(pf, 'utf8').replace('"subject": "cutout",',
+  writeFileSync(pf, readFileSync(pf, 'utf8').replace('"subject": "none",',
     '"subject": "cutout",\n      "fg": "assets/media/fg_0.webm",\n      "list": ["Baca repo", "Tulis tes", "Kirim PR"],'));
   ok('build', projFg);
   ok('snap', projFg, '11');

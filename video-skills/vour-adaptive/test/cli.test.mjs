@@ -245,9 +245,13 @@ function fakePython() {
 }
 const matte = (d, env) => spawnSync('node', [va, 'matte', d], { encoding: 'utf8', env: { ...process.env, ...env } });
 
+/** The example's lightbox beat (9-13) is a clean stage; the matte tests cut the speaker out of it. */
+const cutoutBeat3 = (d) => editPlan(d, (p) => { p.beats[3].subject = 'cutout'; });
+
 test('matte with VA_DRY=1 prints one matte.py command with the lightbox beat range and touches nothing', () => {
   const d = fresh('m1');
   ok('new', d, '--mode', 'talk', '--format', 'v', '--take', take);
+  cutoutBeat3(d);
   const plan = readFileSync(join(d, 'comp', 'assets', 'plan.js'), 'utf8');
   const r = matte(d, { VA_DRY: '1', VOUR_EDITOR_PY: '/opt/py/bin/python' });
   assert.equal(r.status, 0, r.stderr + r.stdout);
@@ -263,6 +267,7 @@ test('matte picks every cut-out lightbox beat (subject default in talk mode), sk
   ok('new', d, '--mode', 'talk', '--format', 'v', '--take', take);
   editPlan(d, (p) => {
     p.beats[1] = { ...p.beats[1], register: 'lightbox', obj: 'lock' };          // no subject: cutout in talk mode
+    delete p.beats[3].subject;
     p.beats[4] = { ...p.beats[4], register: 'lightbox', obj: 'globe', subject: 'none' };
   });
   const r = matte(d, { VA_DRY: '1' });
@@ -288,6 +293,7 @@ test('matte is skipped for a 16:9 project and in screen mode', () => {
 test('matte copies work/fg_<k>.webm, writes beat.fg into plan.js (only that field), rebuilds and adds the clip', () => {
   const d = fresh('m5');
   ok('new', d, '--mode', 'talk', '--format', 'v', '--take', take);
+  cutoutBeat3(d);
   const py = fakePython();
   const planFile = join(d, 'comp', 'assets', 'plan.js');
   const before = readFileSync(planFile, 'utf8');
@@ -316,7 +322,8 @@ test('matte keeps a hand-written plan.js byte-stable apart from the fg field', (
   const planFile = join(d, 'comp', 'assets', 'plan.js');
   // the template's own JS-literal style (single quotes, one beat per line), with the new project's media path
   const tpl = readFileSync(join(HERE, '..', 'template', 'comp', 'assets', 'plan.js'), 'utf8')
-    .replace("take: 'media/take.mp4'", "take: 'assets/media/talk.mp4'");
+    .replace("take: 'media/take.mp4'", "take: 'assets/media/talk.mp4'")
+    .replace("subject: 'none'", "subject: 'cutout'");
   writeFileSync(planFile, tpl);
   const r = matte(d, { VOUR_EDITOR_PY: fakePython() });
   assert.equal(r.status, 0, r.stderr + r.stdout);
