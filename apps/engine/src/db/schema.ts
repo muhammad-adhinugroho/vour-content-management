@@ -135,6 +135,10 @@ export async function initSchema(db: Client = getDb()): Promise<void> {
     if (table === "edits" && !columns.rows.some(column => column.name === "agent")) {
       await db.execute("ALTER TABLE edits ADD COLUMN agent TEXT NOT NULL DEFAULT 'claude'");
     }
+    if (table === "edits" && !columns.rows.some(column => column.name === "last_session_id")) {
+      // Lets Continue resume the agent's last session even after the app restarts.
+      await db.execute("ALTER TABLE edits ADD COLUMN last_session_id TEXT NOT NULL DEFAULT ''");
+    }
     if (!columns.rows.some(column => column.name === "model_id")) {
       await db.execute(`ALTER TABLE ${table} ADD COLUMN model_id TEXT NOT NULL DEFAULT ''`);
     }

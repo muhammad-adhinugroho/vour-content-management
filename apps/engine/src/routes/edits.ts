@@ -29,8 +29,18 @@ import {
 } from "../agents/cli-bridge";
 import { importAudio, saveNLEState, transcribe } from "../video/nle";
 import { EDITS_DIR } from "../paths";
+import { isInside, moveToTrash } from "../video/trash";
 
 export const editsRoutes = new Hono();
+
+/** Runs the agent and remembers its session id so Continue can resume it later, even after a restart. */
+async function trackedRun(editId: string, opts: Parameters<typeof startAgentRun>[0]) {
+  const res = await startAgentRun(opts);
+  if (res.sessionId) {
+    await getDb().execute({ sql: "UPDATE edits SET last_session_id = ? WHERE id = ?", args: [res.sessionId, editId] });
+  }
+  return res;
+}
 
 async function getEditRow(id: string) {
   const res = await getDb().execute({ sql: "SELECT * FROM edits WHERE id = ?", args: [id] });
@@ -118,7 +128,7 @@ editsRoutes.post("/", async (c) => {
     });
 
     if (startAi) {
-      void startAgentRun({
+      void trackedRun(scaffolded.id, {
         editId: scaffolded.id,
         cwd: scaffolded.projectDir,
         agent, modelId,
@@ -198,22 +208,51 @@ editsRoutes.get("/:id", async (c) => {
     versions: scanned.versions,
     timeline,
     activeRun,
+    lastSessionId: String(row.last_session_id ?? ""),
+    // Idle and not finished: either the agent was stopped, it failed, or it never started.
+    canContinue: !activeRun && String(row.status) !== "ready" && existsSync(projectDir),
     progressSteps: PROGRESS_STEPS,
     sessions,
     agents: getAgentCatalog(),
   });
 });
 
+const MAX_TITLE = 120;
+
 editsRoutes.patch("/:id", async (c) => {
   const id = c.req.param("id");
   const row = await getEditRow(id);
   if (!row) return c.json({ error: "Edit not found" }, 404);
   const body = await c.req.json();
+  let title: string | null = null;
+  if (body.title !== undefined) {
+    title = typeof body.title === "string" ? body.title.trim() : "";
+    if (!title) return c.json({ error: "Title cannot be empty" }, 400);
+    if (title.length > MAX_TITLE) return c.json({ error: `Title must be ${MAX_TITLE} characters or fewer` }, 400);
+  }
   await getDb().execute({
-    sql: "UPDATE edits SET status = COALESCE(?, status), active_version = COALESCE(?, active_version), due_at = COALESCE(?, due_at), updated_at = ? WHERE id = ?",
-    args: [body.status ?? null, body.activeVersion ?? null, body.dueAt ?? null, Date.now(), id],
+    sql: "UPDATE edits SET title = COALESCE(?, title), status = COALESCE(?, status), active_version = COALESCE(?, active_version), due_at = COALESCE(?, due_at), updated_at = ? WHERE id = ?",
+    args: [title, body.status ?? null, body.activeVersion ?? null, body.dueAt ?? null, Date.now(), id],
   });
   return c.json({ ok: true });
+});
+
+editsRoutes.delete("/:id", async (c) => {
+  const id = c.req.param("id");
+  const row = await getEditRow(id);
+  if (!row) return c.json({ error: "Edit not found" }, 404);
+  stopActiveRun(id);
+  const projectDir = String(row.project_dir);
+  // Only folders the studio created are moved. A project imported from elsewhere keeps its files.
+  let trashed = false;
+  if (existsSync(projectDir) && isInside(EDITS_DIR, projectDir)) {
+    moveToTrash(projectDir);
+    trashed = true;
+  }
+  const db = getDb();
+  await db.execute({ sql: "UPDATE topics SET edit_id = NULL WHERE edit_id = ?", args: [id] });
+  await db.execute({ sql: "DELETE FROM edits WHERE id = ?", args: [id] });
+  return c.json({ ok: true, trashed });
 });
 
 editsRoutes.post("/:id/note", async (c) => {
@@ -282,7 +321,7 @@ editsRoutes.post("/:id/note", async (c) => {
     note.status = "sent";
     saveNotes(projectDir, notes);
 
-    void startAgentRun({
+    void trackedRun(id, {
       editId: id,
       cwd: projectDir,
       agent, modelId,
@@ -304,6 +343,39 @@ editsRoutes.post("/:id/note", async (c) => {
 editsRoutes.post("/:id/stop", (c) => {
   const stopped = stopActiveRun(c.req.param("id"));
   return c.json({ ok: true, stopped });
+});
+
+editsRoutes.post("/:id/continue", async (c) => {
+  const id = c.req.param("id");
+  const row = await getEditRow(id);
+  if (!row) return c.json({ error: "Edit not found" }, 404);
+  if (getActiveRun(id)) return c.json({ error: "The agent is already running" }, 409);
+  const projectDir = String(row.project_dir);
+  if (!existsSync(projectDir)) return c.json({ error: "The project folder is missing" }, 409);
+  const body = await c.req.json().catch(() => ({}));
+  const agent = normalizeAgentId(body.agent ?? row.agent);
+  const modelId = await checkedSelection(agent, body.modelId ?? (agent === row.agent ? row.model_id : ""), projectDir);
+  const resumeId = String(row.last_session_id ?? "");
+  await getDb().execute({
+    sql: "UPDATE edits SET agent = ?, model_id = ?, status = 'working', updated_at = ? WHERE id = ?",
+    args: [agent, modelId, Date.now(), id],
+  });
+  void trackedRun(id, {
+    editId: id,
+    cwd: projectDir,
+    agent, modelId,
+    prompt: [
+      `Continue where you left off on the edit in "${projectDir}".`,
+      "Look at the current state of the project first, then finish the remaining work. Do not start over or redo finished steps.",
+    ].join("\n"),
+    resumeId: resumeId || undefined,
+  }).then(async (res) => {
+    await getDb().execute({
+      sql: "UPDATE edits SET status = ?, updated_at = ? WHERE id = ?",
+      args: [res.ok ? "ready" : "draft", Date.now(), id],
+    });
+  });
+  return c.json({ ok: true, resumed: Boolean(resumeId) });
 });
 
 editsRoutes.post("/:id/export", async (c) => {
