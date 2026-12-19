@@ -36,7 +36,7 @@ $VA snap   <video dir> 0.5,3,7.5,12           # HyperFrames stills at those seco
 $VA finish <video dir>                        # strict build, render, mix, retention report
 $VA check  <video dir>                        # build without writing + check of out/final.mp4 when it exists
 $VA render <video dir>                        # strict build + render only: work/picture.mp4
-$VA selftest [project dir]                    # synthetic take through new, build, snap; fails on a blank still
+$VA selftest [project dir]                    # synthetic take through new, build, snap; fails on a blank still or a caption that moves
 ```
 
 1. `new` copies the template into `<dir>/comp`, makes `work/aroll.mp4` and `work/voice.wav` from the take, writes
@@ -57,7 +57,9 @@ $VA selftest [project dir]                    # synthetic take through new, buil
 7. `finish` runs a strict build (a missing canvas image is a warning in `build` but an error here; a missing SFX file is checked only by `render` and `finish`),
    `hyperframes render`, `mix_dual.py` (`out/final.mp4` + `out/final-wa.mp4`, -14 LUFS) and the measured render
    check, then prints a summary and writes `work/retention.json`. `render` stops after `work/picture.mp4`.
-8. `selftest` builds a synthetic take, runs `new`, `build` and `snap` on every beat, and fails on a blank still.
+8. `selftest` builds a synthetic take, runs `new`, `build` and `snap` on every beat, and fails on a blank still. It also
+   snaps one moment inside a caption chunk per register and fails unless the caption shows there with the same font,
+   size and position (read from the page in HyperFrames' Chrome).
    Run it after touching the template. `VA_DRY=1` makes `words`, `matte`, `render` and `finish` print the
    command they would run instead of running it.
 

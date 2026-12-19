@@ -67,6 +67,18 @@ test('selftest exits 0 and writes one PNG per beat midpoint', { skip }, async ()
   for (const b of plan.beats) assert.ok(existsSync(snapAt(mid(b))), `missing snapshot at ${mid(b)} s (${b.register})`);
 });
 
+test('selftest snaps the caption inside a chunk on every register and reads the same caption look', { skip }, async () => {
+  for (const [r, p] of [[result, proj], [resultH, projH]]) {
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    const plan = await resolved(p);
+    for (const reg of new Set(plan.beats.map((b) => b.register))) {
+      assert.match(r.stdout, new RegExp(`caption on ${reg} +caption \\S+ \\d+px at y \\d+`), `${p}: ${reg}`);
+    }
+    const looks = new Set([...r.stdout.matchAll(/caption on \w+ +(caption .*?)  /g)].map((m) => m[1]));
+    assert.equal(looks.size, 1, `one caption look across registers: ${[...looks].join(' | ')}`);
+  }
+});
+
 test('the CTA midpoint is not uniform', { skip }, async () => {
   const plan = await resolved();
   const t = mid(plan.cta);

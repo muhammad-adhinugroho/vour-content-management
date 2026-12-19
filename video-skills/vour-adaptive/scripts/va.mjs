@@ -10,11 +10,12 @@
 //   node va.mjs render <video dir>     build (strict) then HyperFrames render → work/picture.mp4; VA_DRY=1 checks and prints only
 //   node va.mjs finish <video dir>     build (strict) → render → mix_dual.py (out/final.mp4 + out/final-wa.mp4) → checkRender → work/retention.json
 //   node va.mjs selftest [project dir]          lavfi take → new → build → snap every beat midpoint; fails on a uniform still
+//                                               plus one caption moment per register: fails unless the caption looks the same
 // render and finish build strictly: a canvas asset missing from comp/ or an sfx file missing from the pack is an error there (build only warns).
 // A video dir holds comp/ (the HyperFrames page; the plan is comp/assets/plan.js, the single source of truth), work/, out/.
 // `new` and `matte` (beat.fg only) are the only commands that rewrite plan.js; `build` and `check` never touch it. The page itself imports
 // comp/assets/plan.resolved.js, the normalised plan derived by `build` (and copied by `new` so a fresh project renders).
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, cpSync, copyFileSync, readFileSync, readdirSync, writeFileSync, rmSync, constants as fsConstants } from 'node:fs';
 import { join, resolve, dirname, basename, extname } from 'node:path';
 import { tmpdir, homedir } from 'node:os';
@@ -545,6 +546,76 @@ function compareGraphite(proj, plan, mids, files) {
   console.log(`compare_graphite.png: ${mids[i].label} beside ${GRAPHITE_REF} at ${GRAPHITE_REF_T} s → ${out}`);
 }
 
+/**
+ * One time per register in the plan inside a caption chunk: the middle of the first chunk's overlap with the first beat
+ * of that register that has one. The caption must look the same over every register.
+ */
+function captionTimes(plan) {
+  const out = [];
+  for (const reg of unique(plan.beats.map((b) => b.register))) {
+    for (const b of plan.beats.filter((x) => x.register === reg)) {
+      const c = (plan.caps ?? []).find((k) => k.on < b.off && k.off > b.on);
+      if (!c) continue;
+      const a = Math.max(b.on, c.on), z = Math.min(b.off, c.off);
+      out.push({ t: Math.round(((a + z) / 2) * 1000) / 1000, label: `caption on ${reg}`, reg });
+      break;
+    }
+  }
+  return out;
+}
+
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.mp4': 'video/mp4',
+  '.webm': 'video/webm', '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json' };
+
+/**
+ * The caption element's computed look at each time, read from the real page in headless Chrome (HyperFrames' browser):
+ * comp/ is served locally with a probe module that seeks window.__va.renderAt(t) and reads #caps .cap.
+ */
+async function probeCaptions(proj, times, [W, H]) {
+  const { createServer } = await import('node:http');
+  const comp = join(proj, 'comp');
+  const chrome = execFileSync(NPX, ['hyperframes', 'browser', 'path'], { encoding: 'utf8' }).trim().split('\n').at(-1);
+  const probe = join(comp, 'va-probe.html');
+  writeFileSync(probe, readFileSync(join(comp, 'index.html'), 'utf8').replace('</body>', `<script type="module">
+const until = async (f) => { for (let i = 0; i < 2000 && !f(); i++) await new Promise((r) => setTimeout(r, 10)); };
+await until(() => window.__timelines && window.__timelines.main);
+const out = ${JSON.stringify(times)}.map((t) => {
+  window.__va.renderAt(t);
+  const c = document.querySelector('#caps .cap');
+  const s = c && getComputedStyle(c);
+  if (!c || s.display === 'none') return null;
+  const b = c.getBoundingClientRect();
+  return { fontFamily: s.fontFamily, fontSize: s.fontSize, fontWeight: s.fontWeight, centreX: Math.round(b.left + b.width / 2),
+    centreY: Math.round(b.top + b.height / 2), height: Math.round(b.height), background: s.backgroundColor };
+});
+const p = document.createElement('pre'); p.id = 'va-probe'; p.textContent = JSON.stringify(out); document.body.appendChild(p);
+</script>\n</body>`));
+  const server = createServer((req, res) => {
+    const file = join(comp, decodeURIComponent(req.url.split('?')[0]).replace(/\.\.+/g, ''));
+    if (!file.startsWith(comp) || !existsSync(file)) { res.writeHead(404); res.end(); return; }
+    res.writeHead(200, { 'content-type': MIME[extname(file)] || 'application/octet-stream' });
+    res.end(readFileSync(file));
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  try {
+    // async: the server lives in this process
+    const stdout = await new Promise((done) => {
+      const p = spawn(chrome, ['--headless', '--no-sandbox', '--hide-scrollbars', '--mute-audio', `--window-size=${W},${H}`,
+        '--virtual-time-budget=30000', '--dump-dom', `http://127.0.0.1:${server.address().port}/va-probe.html`]);
+      let out = '';
+      p.stdout.on('data', (d) => { out += d; });
+      const kill = setTimeout(() => p.kill('SIGKILL'), 120_000);
+      p.on('close', () => { clearTimeout(kill); done(out); });
+    });
+    const m = /<pre id="va-probe">([\s\S]*?)<\/pre>/.exec(stdout);
+    if (!m) die('selftest: the caption probe page produced no result');
+    return JSON.parse(m[1].replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'));
+  } finally {
+    server.close();
+    rmSync(probe, { force: true });
+  }
+}
+
 async function cmdSelftest(dir) {
   const format = opt('format', 'v');
   const proj = dir ?? join(mkdtempSync(join(tmpdir(), 'va-selftest-')), 'video');
@@ -559,7 +630,9 @@ async function cmdSelftest(dir) {
   const plan = (await import(pathToFileURL(resolvedFile(proj)).href + '?t=' + Date.now())).PLAN;
   const mids = plan.beats.map((b) => ({ t: (b.on + b.off) / 2, label: `beat ${plan.beats.indexOf(b)} ${b.register}` }));
   if (plan.cta) mids.push({ t: (plan.cta.on + plan.cta.off) / 2, label: 'cta' });
-  const files = snap(proj, mids.map((m) => m.t));
+  const caps = captionTimes(plan);
+  const all = snap(proj, [...mids, ...caps].map((m) => m.t));
+  const files = all.slice(0, mids.length);
   const bad = [];
   files.forEach((f, i) => {
     const { mean, std } = luma(f);
@@ -567,6 +640,21 @@ async function cmdSelftest(dir) {
     if (std < 2) bad.push(`${mids[i].label} at ${stamp(mids[i].t)} s is uniform (luma std ${std.toFixed(2)})`);
   });
   compareGraphite(proj, plan, mids, files);
+  // the persistent caption inside a chunk on every register: shown, at capY, with one font, size and box everywhere
+  const tokens = readFileSync(join(proj, 'comp', 'assets', 'tokens.css'), 'utf8');
+  const capY = Number(new RegExp(`--cap-y-${plan.format === 'h' ? 'h' : 'v'}:\\s*([\\d.]+)`).exec(tokens)?.[1]);
+  const size = SIZES[plan.format];
+  const looks = await probeCaptions(proj, caps.map((c) => c.t), size);
+  const ref = looks.find(Boolean);
+  caps.forEach((c, k) => {
+    const look = looks[k];
+    console.log(`${stamp(c.t).padStart(6)} s  ${c.label.padEnd(18)} ${look ? `caption ${look.fontFamily} ${look.fontSize} at y ${look.centreY}, ${look.height} px tall` : 'no caption'}  ${all[mids.length + k]}`);
+    if (!look) { bad.push(`${c.label} at ${stamp(c.t)} s: the caption is not shown`); return; }
+    if (Math.abs(look.centreY - capY * size[1]) > 2 || Math.abs(look.centreX - size[0] / 2) > 2) bad.push(`${c.label} at ${stamp(c.t)} s: caption centred at ${look.centreX},${look.centreY}, not ${size[0] / 2},${Math.round(capY * size[1])}`);
+    for (const key of ['fontFamily', 'fontSize', 'fontWeight', 'height', 'background']) {
+      if (look[key] !== ref[key]) bad.push(`${c.label} at ${stamp(c.t)} s: caption ${key} ${look[key]} differs from ${caps[looks.indexOf(ref)].label} (${ref[key]})`);
+    }
+  });
   for (const b of bad) console.error(`error: ${b}`);
   if (bad.length) process.exit(1);
   console.log(`selftest ok: ${proj}`);
