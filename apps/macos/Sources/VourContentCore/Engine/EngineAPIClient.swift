@@ -95,6 +95,9 @@ public actor EngineAPIClient {
     }
     public func sendFrameNote(id: String, body: JSON) async throws -> JSON { try await post("/api/edits/\(id)/note", body) }
     public func stopRun(id: String) async throws -> JSON { try await post("/api/edits/\(id)/stop") }
+    public func continueRun(id: String) async throws -> JSON { try await post("/api/edits/\(id)/continue") }
+    public func renameEdit(id: String, title: String) async throws -> JSON { try await patch("/api/edits/\(id)", ["title": .string(title)]) }
+    public func deleteEdit(id: String) async throws -> JSON { try await delete("/api/edits/\(id)") }
     public func exportEdit(id: String) async throws -> JSON { try await post("/api/edits/\(id)/export") }
     public func uploadEditAudio(id: String, kind: String, fileURL: URL) async throws -> AudioUpload {
         try await upload("/api/edits/\(id)/audio", fields: ["kind":kind], files: ["file":fileURL]).decode(AudioUpload.self)

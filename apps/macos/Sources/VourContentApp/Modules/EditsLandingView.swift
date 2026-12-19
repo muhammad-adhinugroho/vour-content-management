@@ -17,6 +17,7 @@ struct EditsLandingView: View {
   @State private var targeted = false
   @State private var startAI = true
   @State private var styles = [JSON]()
+  @State private var pendingDelete: JSON?
   /// Faceless builds from a script and may carry a voiceover; footage and screen need a video file.
   private var usesScript: Bool { mode == "faceless" }
   private var needsVideo: Bool { !usesScript }
@@ -169,8 +170,26 @@ struct EditsLandingView: View {
                 .monospacedDigit().foregroundStyle(.secondary)
             }.insetPanel()
           }.buttonStyle(VCMPressableButtonStyle())
+            .contextMenu {
+              Button("Delete…", systemImage: "trash", role: .destructive) { pendingDelete = row }
+            }
         }
       }
+    }.confirmationDialog(
+      "Delete this video?",
+      isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
+      titleVisibility: .visible
+    ) {
+      Button("Move to Trash", role: .destructive) {
+        guard let row = pendingDelete else { return }
+        pendingDelete = nil
+        session.run(.refresh) {
+          try await desk.deleteEdit(row.rowID)
+          session.data["edits"] = .array(session.data["edits"].array.filter { $0.rowID != row.rowID })
+        }
+      }
+    } message: {
+      Text("\"\(pendingDelete?.text("title") ?? "")\" and its project folder move to the Trash. You can restore them from Finder.")
     }.moduleLoad(session) {
       async let edits = desk.api.get("/api/edits")
       async let library = desk.api.get("/api/studio/styles")
