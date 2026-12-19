@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Vour Adaptive CLI: one Node entry point.
 //   node va.mjs new   <video dir> --mode talk|screen --format v|h --take <file> [--screen <file>] [--face-x 0.5] [--force]
+//   node va.mjs reframe <video dir>    re-frame the kept take (work/source/take.*) for plan.format and plan.faceX, then build
 //   node va.mjs build <video dir>      validate + normalise the plan, write index.html size, PLAN.md, work/cues.json, run checkPlan
 //   node va.mjs check <video dir>      build without writing, plus checkRender on out/final.mp4 when it exists
 //   node va.mjs matte <video dir>      speaker cut-out (Lightbox matte.py) for lightbox beats with subject 'cutout'; VA_DRY=1 prints only
@@ -14,8 +15,8 @@
 // `new` and `matte` (beat.fg only) are the only commands that rewrite plan.js; `build` and `check` never touch it. The page itself imports
 // comp/assets/plan.resolved.js, the normalised plan derived by `build` (and copied by `new` so a fresh project renders).
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, cpSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
-import { join, resolve, dirname, basename } from 'node:path';
+import { existsSync, mkdirSync, mkdtempSync, cpSync, copyFileSync, readFileSync, readdirSync, writeFileSync, rmSync, constants as fsConstants } from 'node:fs';
+import { join, resolve, dirname, basename, extname } from 'node:path';
 import { tmpdir, homedir } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { validatePlan, normalizeForFormat, planToMarkdown, cuesFromPlan, isMediaPath } from '../lib/plan.mjs';
@@ -73,7 +74,38 @@ function writeResolved(dir, plan, header) {
   writeFileSync(resolvedFile(dir), `// ${header}\nexport const PLAN = ${JSON.stringify(plan, null, 2)};\n`);
 }
 
-// ------------------------------------------------------------------ new
+// ------------------------------------------------------------------ new / reframe
+const sourceDir = (dir) => join(dir, 'work', 'source');
+const frameFile = (dir) => join(sourceDir(dir), 'frame.json');
+/** The original take `new` kept in work/source/ (take.<ext>), or null for a project made before reframe existed. */
+function sourceTake(dir) {
+  const d = sourceDir(dir);
+  const f = existsSync(d) ? readdirSync(d).find((n) => /^take\.[^.]+$/.test(n)) : null;
+  return f ? join(d, f) : null;
+}
+
+/**
+ * Frame the take for the format: work/aroll.mp4 (9:16 cropped on faceX, never squeezed; 16:9 letterboxed), its picture
+ * as comp/assets/media/talk.mp4, and work/voice.wav. Records the framing in work/source/frame.json for `evaluate`.
+ */
+function frameTake(dir, take, format, faceX) {
+  const work = join(dir, 'work');
+  const media = join(dir, 'comp', 'assets', 'media');
+  mkdirSync(media, { recursive: true });
+  mkdirSync(sourceDir(dir), { recursive: true });
+  const [w, h] = SIZES[format];
+  const vf = format === 'v'
+    ? `scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h}:'min(max(iw*${faceX}-${w / 2},0),iw-${w})':0`
+    : `scale=${w}:${h}:force_original_aspect_ratio=decrease,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2:black`;
+  const aroll = join(work, 'aroll.mp4');
+  run(FFMPEG, ['-y', '-v', 'error', '-i', take, '-vf', vf + ',setsar=1', '-r', '30', '-c:v', 'libx264', '-preset', 'veryfast',
+    '-crf', '18', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', aroll]);
+  run(FFMPEG, ['-y', '-v', 'error', '-i', aroll, '-an', '-c:v', 'copy', join(media, 'talk.mp4')]);
+  run(FFMPEG, ['-y', '-v', 'error', '-i', take, '-vn', '-ar', '48000', '-ac', '1', '-c:a', 'pcm_s16le', join(work, 'voice.wav')]);
+  writeFileSync(frameFile(dir), JSON.stringify({ format, faceX }) + '\n');
+  return aroll;
+}
+
 async function cmdNew(dir) {
   const mode = opt('mode', 'talk');
   const format = opt('format', 'v');
@@ -95,15 +127,14 @@ async function cmdNew(dir) {
   mkdirSync(work, { recursive: true });
   mkdirSync(join(dir, 'out'), { recursive: true });
 
-  const [w, h] = SIZES[format];
-  const vf = format === 'v'
-    ? `scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h}:'min(max(iw*${faceX}-${w / 2},0),iw-${w})':0`
-    : `scale=${w}:${h}:force_original_aspect_ratio=decrease,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2:black`;
-  const aroll = join(work, 'aroll.mp4');
-  run(FFMPEG, ['-y', '-v', 'error', '-i', take, '-vf', vf + ',setsar=1', '-r', '30', '-c:v', 'libx264', '-preset', 'veryfast',
-    '-crf', '18', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', aroll]);
-  run(FFMPEG, ['-y', '-v', 'error', '-i', aroll, '-an', '-c:v', 'copy', join(media, 'talk.mp4')]);
-  run(FFMPEG, ['-y', '-v', 'error', '-i', take, '-vn', '-ar', '48000', '-ac', '1', '-c:a', 'pcm_s16le', join(work, 'voice.wav')]);
+  // keep the original take for `va reframe` (a clone on APFS, so no extra space); one take.<ext> at a time
+  const kept = join(sourceDir(dir), 'take' + (extname(take) || '.mp4'));
+  if (resolve(take) !== kept) {
+    rmSync(sourceDir(dir), { recursive: true, force: true });
+    mkdirSync(sourceDir(dir), { recursive: true });
+    copyFileSync(take, kept, fsConstants.COPYFILE_FICLONE);
+  }
+  const aroll = frameTake(dir, kept, format, faceX);
   run(FFMPEG, ['-y', '-v', 'error', '-f', 'lavfi', '-i', 'color=c=0xcccccc:s=1080x1350', '-frames:v', '1', join(media, 'proof.png')]);
   if (screen) cpSync(screen, join(media, 'screen.mp4'));
 
@@ -121,6 +152,35 @@ async function cmdNew(dir) {
   if (Math.abs(end - dur) > 0.01) console.log(`note: plan beats need rewriting for dur ${dur} (example beats end at ${end})`);
 }
 
+/** Re-frame the kept take for the plan's current format and faceX (plan.js untouched), then build. */
+async function cmdReframe(dir) {
+  const plan = await loadPlan(dir);
+  if (!SIZES[plan.format]) die('reframe: plan.format must be "v" or "h"');
+  if (!Number.isFinite(plan.faceX) || plan.faceX < 0 || plan.faceX > 1) die('reframe: plan.faceX must be between 0 and 1');
+  const take = sourceTake(dir);
+  if (!take) die(`reframe: no original take in ${sourceDir(dir)} (the project was made before \`va reframe\` existed): copy the original take there as take.<ext> and run reframe again`);
+  frameTake(dir, take, plan.format, plan.faceX);
+  console.log(`reframe: ${dir} (${plan.format}${plan.format === 'v' ? `, faceX ${plan.faceX}` : ''}) from ${take}`);
+  if (plan.beats?.some((b) => b.fg)) console.log('note: the speaker cut-outs (beat.fg) were cut from the old framing: run `va matte` again');
+  await cmdBuild(dir, { write: true });
+}
+
+/** talk.mp4 must be the frame size of plan.format, and (9:16) cropped on plan.faceX: `va reframe` fixes both. */
+function framingCheck(dir, plan, errors, warnings) {
+  const talk = join(dir, 'comp', 'assets', 'media', 'talk.mp4');
+  if (!SIZES[plan.format] || !existsSync(talk)) return;
+  const [w, h] = SIZES[plan.format];
+  const got = videoSize(talk);
+  if (got !== `${w}x${h}`) {
+    errors.push(`talk.mp4 is ${got} but the plan format is "${plan.format}" (${w}×${h}): run \`va reframe ${dir}\``);
+    return;
+  }
+  const framed = existsSync(frameFile(dir)) ? JSON.parse(readFileSync(frameFile(dir), 'utf8')) : null;
+  if (plan.format === 'v' && framed && framed.format === 'v' && isFinite(plan.faceX) && framed.faceX !== plan.faceX) {
+    warnings.push(`talk.mp4 was cropped at faceX ${framed.faceX} but the plan says ${plan.faceX}: run \`va reframe ${dir}\``);
+  }
+}
+
 // ------------------------------------------------------------------ build / check
 const unique = (xs) => [...new Set(xs)];
 const fmtSec = (n) => String(Math.round(n * 1000) / 1000);
@@ -133,6 +193,7 @@ async function evaluate(dir, { strict = false } = {}) {
   // 16:9 layout errors on swappable registers are what normalizeForFormat fixes; everything else stands.
   const errors = validation.errors.filter((e) => !/has no 16:9 layout; run normalizeForFormat/.test(e));
   const warnings = [...validation.warnings];
+  framingCheck(dir, raw, errors, warnings);
   if (errors.length) return { raw, plan: null, swaps: [], errors, warnings, stats: null };
   const { plan, swaps } = normalizeForFormat(raw);
   const after = validatePlan(plan);
@@ -500,10 +561,11 @@ async function cmdSelftest(dir) {
 
 // ------------------------------------------------------------------ main
 const dir = positional[0] ? resolve(positional[0]) : null;
-const usage = 'usage: node va.mjs <new|build|check|matte|words|snap|render|finish> <video dir> [options] | node va.mjs selftest [project dir]';
+const usage = 'usage: node va.mjs <new|reframe|build|check|matte|words|snap|render|finish> <video dir> [options] | node va.mjs selftest [project dir]';
 if (cmd === 'selftest') await cmdSelftest(dir);
 else if (!cmd || !dir) die(usage);
 else if (cmd === 'new') await cmdNew(dir);
+else if (cmd === 'reframe') await cmdReframe(dir);
 else if (cmd === 'build') await cmdBuild(dir, { write: true });
 else if (cmd === 'check') await cmdBuild(dir, { write: false });
 else if (cmd === 'matte') await cmdMatte(dir);

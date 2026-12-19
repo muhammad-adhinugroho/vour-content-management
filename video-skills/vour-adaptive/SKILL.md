@@ -27,6 +27,7 @@ Everything runs through one CLI: `node ~/.claude/skills/vour-adaptive/scripts/va
 ```bash
 VA="node $HOME/.claude/skills/vour-adaptive/scripts/va.mjs"
 $VA new    <video dir> --mode talk --format v --take <take.mp4> [--screen <screen.mp4>] [--face-x 0.5] [--force]
+$VA reframe <video dir>                       # after changing plan.format or plan.faceX: re-frame the take, then build
 $VA words  <video dir> [--language id]        # work/tx/words.json (word timings), default language id
 # read work/tx/words.json, write the beats into <video dir>/comp/assets/plan.js (see Planning)
 $VA matte  <video dir>                        # speaker cut-out, only needed for lightbox beats with a cut-out
@@ -42,7 +43,9 @@ $VA selftest [project dir]                    # synthetic take through new, buil
    `plan.js` from the template's 20 s example, with the real `dur`, `format`, `mode`, `faceX` and media paths
    (the example beats stay until you replace them). It refuses to
    overwrite an existing `comp/` without `--force`. A 16:9 take used for `--format v` is cropped centred on
-   `--face-x` (0 to 1), never squeezed. In `screen` mode the take is also the screen source.
+   `--face-x` (0 to 1), never squeezed. In `screen` mode the take is also the screen source. The original take is
+   kept in `work/source/` for `reframe`. Right after `new`, `snap` a face moment and check the face sits in the
+   frame; if not, set `plan.faceX` (0 left, 1 right) and run `reframe`.
 2. `words` transcribes `work/voice.wav` with VourEditor's `transcribe.py` (`EDIT_LANG` or `--language`, default `id`).
    ASR mishears product names: fix `work/tx/words.json` by hand, keeping the timings.
 3. Plan: replace the example beats and caps (below). The example plan ends at 20 s; yours must end at `dur`.
@@ -61,7 +64,8 @@ $VA selftest [project dir]                    # synthetic take through new, buil
 ## The plan file is the source of truth
 
 `<video dir>/comp/assets/plan.js` is data only (`export const PLAN = {...}`, JSON-compatible): `format`, `mode`,
-`target`, `accent`, `dur`, `faceX`, `media`, `beats[]`, `caps[]`, `cta`. Edit that file, then `build`.
+`target`, `accent`, `dur`, `faceX`, `media`, `beats[]`, `caps[]`, `cta`. Edit that file, then `build` (after
+changing `format` or `faceX`, `reframe`, which builds too).
 
 - Derived, never edit: `comp/assets/plan.resolved.js` (normalised plan the page renders), `PLAN.md` (readable
   table), `work/cues.json` (SFX cue sheet), `comp/index.html` size and clip tags. `build` regenerates all of them.
@@ -143,9 +147,12 @@ without `media.screen`, a graphite or lightbox beat without `obj`, a canvas beat
 
 ## Format and 16:9
 
-Format is chosen per project (`new --format v|h`, default `v`; one format per render). Switching `plan.format` to
-`h` and running `build` swaps the registers that have no 16:9 layout and prints each swap
-(`swap beat 3: lightbox → canvas`); the plan file keeps the original register.
+Format is chosen per project (`new --format v|h`, default `v`; one format per render). The take is framed for the
+format when it is cut, so to switch: set `plan.format` to `h` and run `reframe` (it re-cuts `work/aroll.mp4` and
+`comp/assets/media/talk.mp4` from the kept take, then builds). `build`, `render` and `finish` fail while `talk.mp4`
+does not match `plan.format`; a changed `plan.faceX` without `reframe` is a warning. The build swaps the registers
+that have no 16:9 layout and prints each swap (`swap beat 3: lightbox → canvas`); the plan file keeps the original
+register.
 
 | In 9:16 | In 16:9 becomes |
 |---|---|
@@ -157,7 +164,7 @@ Format is chosen per project (`new --format v|h`, default `v`; one format per re
 
 Phase 1 registers with a 16:9 layout: `face`, `screen`, `graphite`, `canvas`. A lightbox beat swapped to canvas
 without its own `asset` gets the grey placeholder `assets/media/proof.png`: give it a real proof image, or change
-the register on purpose. A 16:9 take in a `v` project is cropped on `faceX`; a 4:3 or 9:16 take in an `h` project is
+the register on purpose. A 16:9 take in a `v` project is cropped on `faceX` (`reframe` after changing it); a 4:3 or 9:16 take in an `h` project is
 letterboxed black.
 
 ## Inputs and assets

@@ -24,7 +24,8 @@ A not-yet register in a plan fails `build` ("register "eclipse" arrives in phase
 ## `face`
 
 - **Use when** the speaker carries the line alone: the hook on frame 0, an opinion, a handoff, the CTA beat.
-- **Look**: the take full frame, `object-fit: cover`, centred on `plan.faceX`, black ground. The keyword headline sits in
+- **Look**: the take full frame (cut for the format on `plan.faceX` by `va new`; after changing `faceX` or
+  `format`, run `va reframe`), `object-fit: cover`, black ground. The keyword headline sits in
   the upper third (white, soft shadow; `lead` and `keyword` both shown).
 - **Fields**: `lead?`, `keyword`, `sfx?`.
 - **Example**: `{"on": 0, "off": 1.3, "register": "face", "keyword": [["Berhenti", 0.1], ["scroll", 0.5]]}`
@@ -35,7 +36,7 @@ A not-yet register in a plan fails `build` ("register "eclipse" arrives in phase
 
 - **Use when** the line is about the real thing on the real screen, with hands visible (screen mode), or a supplied
   screen recording (talk mode).
-- **Look**: in `screen` mode the camera file (desk, monitor, hands) full frame, `cover`, centred on `faceX`. In `talk`
+- **Look**: in `screen` mode the camera file (desk, monitor, hands) full frame, `cover` (framed on `faceX` like `face`). In `talk`
   mode `media.screen` full frame with `contain`, so every UI pixel stays readable. Dark ground. Only the `keyword`
   shows as headline (the `lead` is dropped), in the top third.
 - **Fields**: `keyword`, `sfx?`.

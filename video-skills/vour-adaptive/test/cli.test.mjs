@@ -27,6 +27,7 @@ before(() => {
 after(() => { rmSync(root, { recursive: true, force: true }); });
 
 const run = (...args) => spawnSync('node', [va, ...args], { encoding: 'utf8' });
+const va2 = (args, env = {}) => spawnSync('node', [va, ...args], { encoding: 'utf8', env: { ...process.env, ...env } });
 const ok = (...args) => execFileSync('node', [va, ...args], { encoding: 'utf8' });
 const fresh = (name) => { const d = join(root, name); dirs.push(d); return d; };
 const probe = (file) => JSON.parse(execFileSync(FFPROBE, ['-v', 'error', '-select_streams', 'v:0',
@@ -140,6 +141,86 @@ test('build adds the screen recording element only in talk mode with media.scree
   ok('new', g, '--mode', 'screen', '--format', 'v', '--take', take);
   assert.equal(run('build', g).status, 0);
   assert.doesNotMatch(readFileSync(join(g, 'comp', 'index.html'), 'utf8'), /id="screen"/);
+});
+
+// ------------------------------------------------------------------ reframe and the talk.mp4 size guard
+const setPlanText = (d, from, to) => {
+  const f = join(d, 'comp', 'assets', 'plan.js');
+  const src = readFileSync(f, 'utf8');
+  assert.ok(src.includes(from), `plan.js has ${from}`);
+  writeFileSync(f, src.replace(from, to));
+  return readFileSync(f, 'utf8');
+};
+/** One gray frame of a clip at 1 s, scaled down, as raw bytes. */
+const frameAt1 = (file) => execFileSync(FFMPEG, ['-v', 'error', '-ss', '1', '-i', file, '-frames:v', '1',
+  '-vf', 'scale=108:192,format=gray', '-f', 'rawvideo', '-pix_fmt', 'gray', '-'], { maxBuffer: 16 * 1024 * 1024 });
+
+test('new keeps the original take in work/source/ for reframe', () => {
+  const d = fresh('src');
+  ok('new', d, '--mode', 'talk', '--format', 'v', '--take', take);
+  assert.deepEqual(readFileSync(join(d, 'work', 'source', 'take.mp4')), readFileSync(take));
+});
+
+test('build fails when talk.mp4 does not match plan.format, and names va reframe', () => {
+  const d = fresh('guard');
+  ok('new', d, '--mode', 'talk', '--format', 'v', '--take', take);
+  setPlanText(d, '"format": "v"', '"format": "h"');
+  for (const c of ['build', 'check']) {
+    const r = run(c, d);
+    assert.equal(r.status, 1, `${c}: ${r.stdout}`);
+    assert.ok(r.stderr.includes(`talk.mp4 is 1080x1920 but the plan format is "h" (1920×1080): run \`va reframe ${d}\``), r.stderr);
+  }
+  const dry = va2(['render', d], { VA_DRY: '1' });
+  assert.equal(dry.status, 1, 'render refuses the stale take too');
+  assert.match(dry.stderr, /run `va reframe/);
+});
+
+test('reframe v → h rebuilds aroll.mp4 and talk.mp4 at 1920x1080 and leaves plan.js byte-identical', () => {
+  const d = fresh('reframe-h');
+  ok('new', d, '--mode', 'talk', '--format', 'v', '--take', take);
+  const plan = setPlanText(d, '"format": "v"', '"format": "h"');
+  const r = run('reframe', d);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  for (const f of [join(d, 'work', 'aroll.mp4'), join(d, 'comp', 'assets', 'media', 'talk.mp4')]) {
+    const s = probe(f);
+    assert.deepEqual([s.width, s.height], [1920, 1080], f);
+  }
+  assert.ok(existsSync(join(d, 'work', 'voice.wav')));
+  assert.equal(readFileSync(join(d, 'comp', 'assets', 'plan.js'), 'utf8'), plan);
+  const resolved = readFileSync(join(d, 'comp', 'assets', 'plan.resolved.js'), 'utf8');
+  assert.match(resolved, /derived by `va build`/);
+  assert.match(resolved, /"format": "h"/);
+  assert.equal(run('build', d).status, 0);
+});
+
+test('reframe after a faceX change moves the 9:16 crop', () => {
+  const d = fresh('reframe-x');
+  ok('new', d, '--mode', 'talk', '--format', 'v', '--take', take);
+  const talk = join(d, 'comp', 'assets', 'media', 'talk.mp4');
+  const centre = frameAt1(talk);
+  const plan = setPlanText(d, '"faceX": 0.5', '"faceX": 0.1');
+  const warn = run('build', d);
+  assert.match(warn.stdout, /warning: talk\.mp4 was cropped at faceX 0\.5 but the plan says 0\.1: run `va reframe/);
+  const r = run('reframe', d);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  assert.doesNotMatch(r.stdout, /cropped at faceX/);
+  const s = probe(talk);
+  assert.deepEqual([s.width, s.height], [1080, 1920]);
+  const left = frameAt1(talk);
+  let diff = 0;
+  for (let i = 0; i < left.length; i++) diff += Math.abs(left[i] - centre[i]);
+  assert.ok(diff / left.length > 10, `crop did not move (mean diff ${(diff / left.length).toFixed(2)})`);
+  assert.equal(readFileSync(join(d, 'comp', 'assets', 'plan.js'), 'utf8'), plan);
+});
+
+test('reframe on a project without work/source/ explains what to do', () => {
+  const d = fresh('reframe-old');
+  ok('new', d, '--mode', 'talk', '--format', 'v', '--take', take);
+  rmSync(join(d, 'work', 'source'), { recursive: true, force: true });
+  const r = run('reframe', d);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /no original take in .*work\/source/);
+  assert.match(r.stderr, /take\.<ext>/);
 });
 
 // ------------------------------------------------------------------ matte
@@ -270,7 +351,6 @@ const TRANSCRIBE = join(HERE, '..', '..', 'VourEditor', 'skill', 'vour-editor', 
 const MIX = join(HERE, '..', '..', 'faceless-reel', 'scripts', 'mix_dual.py');
 const PACK = join(HERE, '..', '..', 'VourEditor', 'skill', 'vour-editor', 'sfx', '71 SFX PACK');
 const shq = (a) => (/^[\w@%+=:,./-]+$/.test(a) ? a : `'${a.replace(/'/g, `'\\''`)}'`);
-const va2 = (args, env = {}) => spawnSync('node', [va, ...args], { encoding: 'utf8', env: { ...process.env, ...env } });
 
 test('SFX_DEFAULTS names a short pack file for every phase 1 register, and build cues them from the pack', async () => {
   const { SFX_DEFAULTS, SFX_DIR } = await import('../lib/sfx.mjs');

@@ -72,10 +72,15 @@ function gray(png, crop) {
 const mean = (b) => b.reduce((s, v) => s + v, 0) / b.length;
 const meanAbsDiff = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += Math.abs(a[i] - b[i]); return s / a.length; };
 
+/** Set plan.faceX and build. The 16:9 stand-in talk.mp4 fails build's size guard, so build runs on the framed clip
+ *  `new` made and the stand-in goes back in afterwards (face.js alone must crop it). */
 function setFaceX(proj, x) {
   const f = join(proj, 'comp', 'assets', 'plan.js');
+  const talk = join(proj, 'comp', 'assets', 'media', 'talk.mp4');
   writeFileSync(f, readFileSync(f, 'utf8').replace(/"faceX": [0-9.]+/, `"faceX": ${x}`));
+  copyFileSync(join(proj, 'work', 'talk-framed.mp4'), talk);
   ok('build', proj);
+  copyFileSync(join(proj, 'work', 'talk-wide.mp4'), talk);
 }
 
 let root, proj, projFg, fgSnap, projFace;
@@ -92,7 +97,8 @@ before(() => {
     '-pix_fmt', 'yuv420p', '-c:a', 'aac', take]);
   ok('new', proj, '--mode', 'talk', '--format', 'v', '--take', take);
   // a take that is NOT frame-sized: 16:9 pixels in the 9:16 page, so only face.js's cover + position can crop it
-  execFileSync(FFMPEG, ['-y', '-v', 'error', '-i', take, '-an', '-c:v', 'copy', join(proj, 'comp', 'assets', 'media', 'talk.mp4')]);
+  copyFileSync(join(proj, 'comp', 'assets', 'media', 'talk.mp4'), join(proj, 'work', 'talk-framed.mp4'));
+  execFileSync(FFMPEG, ['-y', '-v', 'error', '-i', take, '-an', '-c:v', 'copy', join(proj, 'work', 'talk-wide.mp4')]);
   for (const x of [0.2, 0.8]) {
     setFaceX(proj, x);
     ok('snap', proj, '7');
