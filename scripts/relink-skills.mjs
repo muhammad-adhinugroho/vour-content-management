@@ -28,6 +28,7 @@ for (const s of BASE_STYLES) {
 
 // Standalone editors shipped in video-skills/
 targets.set("vour-editor", path.join(VCM_ROOT, "video-skills", "VourEditor", "skill", "vour-editor"));
+targets.set("vour-adaptive", path.join(VCM_ROOT, "video-skills", "vour-adaptive"));
 targets.set("faceless-reel", path.join(VCM_ROOT, "video-skills", "faceless-reel"));
 
 // Check custom reverse-engineered styles inside library if any exist

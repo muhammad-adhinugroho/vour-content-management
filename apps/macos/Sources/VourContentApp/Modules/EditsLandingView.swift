@@ -9,7 +9,7 @@ struct EditsLandingView: View {
   @State private var mode = "footage"
   @State private var modelID = ""
   @State private var agent = "claude"
-  @State private var style = "graphite"
+  @State private var style = EditsLandingView.defaultStyle(for: "footage")
   @State private var script = ""
   @State private var title = ""
   @State private var preview: URL?
@@ -17,13 +17,72 @@ struct EditsLandingView: View {
   @State private var targeted = false
   @State private var startAI = true
   @State private var styles = [JSON]()
-  private var faceless: Bool { mode == "faceless" }
+  /// Faceless builds from a script and may carry a voiceover; footage and screen need a video file.
+  private var usesScript: Bool { mode == "faceless" }
+  private var needsVideo: Bool { !usesScript }
+  private var acceptedTypes: [UTType] { Self.acceptedTypes(for: mode, style: style) }
+
+  /// Screen recordings are video only; footage may also arrive as audio, except for Vour Adaptive,
+  /// which stages the take's picture and so needs a video.
+  static func acceptedTypes(for mode: String, style: String = "") -> [UTType] {
+    let videoOnly = mode == "screen" || (mode == "footage" && style == "vour-adaptive")
+    return videoOnly ? [.movie] : [.movie, .audio]
+  }
+
+  static func accepts(_ url: URL, mode: String, style: String = "") -> Bool {
+    guard let type = UTType(filenameExtension: url.pathExtension) else { return false }
+    return acceptedTypes(for: mode, style: style).contains(where: { type.conforms(to: $0) })
+  }
+
+  /// The style to select after the mode changes. Another mode's default never carries over
+  /// (faceless-reel into footage, vour-adaptive into faceless); a user pick that is still
+  /// offered survives (footage and screen share a default). Empty list means not loaded yet.
+  static func styleAfterModeChange(current: String, to mode: String, styles: [JSON]) -> String {
+    let fallback = defaultStyle(for: mode)
+    if styles.isEmpty { return fallback }
+    let offered = visibleStyles(styles, mode: mode).map { $0.text("slug") }
+    let otherDefaults = Set(["footage", "faceless"].map(defaultStyle(for:))).subtracting([fallback])
+    if offered.contains(current) && !otherDefaults.contains(current) { return current }
+    if offered.contains(fallback) { return fallback }
+    return offered.first ?? fallback
+  }
+
+  static func defaultStyle(for mode: String) -> String {
+    mode == "faceless" ? "faceless-reel" : "vour-adaptive"
+  }
+
+  /// Chip order follows the engine list (Vour Adaptive first); the current pick stays visible.
+  static func chipOrder(_ styles: [JSON], selected: String) -> [String] {
+    var order = [String]()
+    for slug in styles.map({ $0.text("slug") }) where !order.contains(slug) { order.append(slug) }
+    if !order.contains(selected) { order.append(selected) }
+    return order
+  }
+
+  /// Styles offered for a mode: a style with a `modes` list shows only for those modes, one
+  /// without shows everywhere. Storyboard stays hidden for faceless.
+  static func visibleStyles(_ styles: [JSON], mode: String) -> [JSON] {
+    styles.filter { item in
+      if mode == "faceless" && item.text("slug") == "storyboard" { return false }
+      let modes = item["modes"].array
+      return modes.isEmpty || modes.contains { $0.string == mode }
+    }
+  }
 
   var body: some View {
     DeskPage(title: "Video edits", session: session) {
       HStack {
-        Chips(["footage", "faceless"], selection: $mode, labels: ["footage": "From my footage"])
-          .onChange(of: mode) { _, _ in style = faceless ? "faceless-reel" : "graphite" }
+        Chips(
+          ["footage", "screen", "faceless"], selection: $mode,
+          labels: ["footage": "From my footage", "screen": "Screen + hands"]
+        )
+        .onChange(of: mode) { _, next in
+          style = Self.styleAfterModeChange(current: style, to: next, styles: styles)
+          if let file, !Self.accepts(file, mode: next, style: style) { self.file = nil }
+        }
+        .onChange(of: style) { _, next in
+          if let file, !Self.accepts(file, mode: mode, style: next) { self.file = nil }
+        }
         Spacer()
         Button("Try it on a sample") {
           session.run(.sample) {
@@ -35,17 +94,17 @@ struct EditsLandingView: View {
       VStack(alignment: .leading, spacing: DeskUI.gap) {
         TextField("Project title (optional)", text: $title)
         dropZone
-        if faceless {
+        if usesScript {
           TextField("Paste your script or describe the video", text: $script, axis: .vertical)
             .lineLimit(3...8)
         }
         AISelector(provider: $agent, modelID: $modelID, agentOnly: true)
         Text("Editing style").font(.headline)
+        let offered = Self.visibleStyles(styles, mode: mode)
         let names = Dictionary(
-          styles.filter { !faceless || $0.text("slug") != "storyboard" }.map { item in
-            (item.text("slug"), item.text("title"))
-          },
+          offered.map { item in (item.text("slug"), item.text("title")) },
           uniquingKeysWith: { first, _ in first })
+        let order = Self.chipOrder(offered, selected: style)
         if session.loading {
           LoadingPlaceholder(label: "Loading editing styles") {
             VStack(alignment: .leading, spacing: DeskUI.gap) {
@@ -64,7 +123,7 @@ struct EditsLandingView: View {
             }
           }
         } else {
-          Chips(Array(Set(names.keys).union([style])).sorted(), selection: $style, labels: names)
+          Chips(order, selection: $style, labels: names)
         }
         if let selected = styles.first(where: { $0.text("slug") == style }) {
           HStack(spacing: DeskUI.gap) {
@@ -83,7 +142,7 @@ struct EditsLandingView: View {
             .working(session.busy == .importing, "Importing media").disabled(session.blocked)
             .disabled(
               file == nil
-                && (!faceless || script.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
+                && (needsVideo || script.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
         }
       }.insetPanel().disabled(session.busy != nil)
       Text("Your edits").font(.title2.weight(.semibold))
@@ -124,12 +183,17 @@ struct EditsLandingView: View {
   private var dropZone: some View {
     HStack {
       Button {
-        if let url = pickFile([.movie, .audio]) { file = url }
+        if let url = pickFile(acceptedTypes) { file = url }
       } label: {
         Label(
           file?.lastPathComponent
-            ?? (faceless
-              ? "Drop a voiceover or browse (optional)" : "Drop video or audio here, or browse"),
+            ?? (usesScript
+              ? "Drop a voiceover or browse (optional)"
+              : mode == "screen"
+                ? "Drop your screen recording here, or browse"
+                : acceptedTypes == [.movie]
+                  ? "Drop your video here, or browse"
+                  : "Drop video or audio here, or browse"),
           systemImage: "square.and.arrow.down"
         )
         .frame(maxWidth: .infinity, minHeight: 80).contentShape(Rectangle())
@@ -143,8 +207,7 @@ struct EditsLandingView: View {
     )
     .dropDestination(for: URL.self) { urls, _ in
       guard let url = urls.first, url.isFileURL,
-        let type = UTType(filenameExtension: url.pathExtension),
-        type.conforms(to: .movie) || type.conforms(to: .audio)
+        Self.accepts(url, mode: mode, style: style)
       else { return false }
       file = url
       return true
@@ -157,7 +220,7 @@ struct EditsLandingView: View {
     session.run(.importing) {
       let fields = [
         "agent": agent, "modelId": modelID, "title": title, "styleSlug": style, "mode": mode,
-        "scriptText": faceless ? script : "", "startAi": String(startAI),
+        "scriptText": usesScript ? script : "", "startAi": String(startAI),
       ]
       let edit = try await desk.api.upload(
         "/api/edits", fields: fields, files: file.map { url in ["file": url] } ?? [:])

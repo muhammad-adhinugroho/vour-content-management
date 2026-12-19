@@ -90,6 +90,6 @@ python3 ~/.claude/skills/faceless-reel/scripts/mix_dual.py \
   --out-dir out
 ```
 Verify both deliverables:
-1. Both `out/final.mp4` (`1080×1920`) and `out/final-wa.mp4` (`720×1280`, H.264 Main L4.0, AAC `44.1kHz`, `<=3.5 Mbps`) report `faststart_moov_first=True` and `-14 LUFS` audio.
+1. Both `out/final.mp4` (`1080×1920`) and `out/final-wa.mp4` (`720×1280` for portrait masters, `1280×720` for landscape; H.264 Main L4.0, AAC `44.1kHz`, `<=3.5 Mbps`) report `faststart_moov_first=True` and `-14 LUFS` audio.
 2. Re-transcribe `out/final.mp4` via Parakeet (`no dropped spans found`) and visually inspect `out/final-sheet.jpg` + `out/final-wa-sheet.jpg`.
 3. Preserve CC-BY credits per `Assets/Models/ATTRIBUTION.md`. Never auto-upload/publish.

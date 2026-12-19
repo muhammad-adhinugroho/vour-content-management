@@ -1,0 +1,24 @@
+/* Vour Adaptive tokens: the only source of accent and type for every register.
+   --accent, --accent-ink and --accent-key-light are overwritten at runtime from plan.accent.
+   --accent-key-light is the keyword colour on light stages (accentOn(accent, #dcdcdc, 3.0)). */
+@font-face { font-family: 'PJS'; src: url('fonts/PlusJakartaSans.woff2') format('woff2'); font-weight: 200 800; font-display: block; }
+@font-face { font-family: 'Kaushan'; src: url('fonts/KaushanScript.woff2') format('woff2'); font-weight: 400; font-display: block; }
+@font-face { font-family: 'Playfair'; src: url('fonts/PlayfairDisplay-Italic-Var-latin.woff2') format('woff2'); font-weight: 400 900; font-style: italic; font-display: block; }
+
+:root {
+  --accent: #ff5145;
+  --accent-ink: #ffffff;
+  --accent-key-light: #de483e;
+  --font: 'PJS';
+  --sig-graphite: 'Kaushan';
+  --sig-canvas: 'Playfair';
+  --lead-size: 60px;
+  --key-size: calc(var(--lead-size) * 3.5);
+  --cap-size: 58px;
+  --cap-y-v: 0.80;
+  --cap-y-h: 0.86;
+}
+.h {
+  --lead-size: 52px;
+  --cap-size: 50px;
+}

@@ -1,3 +1,7 @@
+> Catatan: panduan Graphite, Lightbox, dan Canvas di bawah sekarang menjadi referensi register untuk gaya `vour-adaptive`,
+> yang memilih register per beat berdasarkan makna kalimat. Daftar field beat, batas, dan SFX per register ada di
+> `video-skills/vour-adaptive/reference/registers.md`.
+
 # Referensi produksi Vour
 
 Gunakan kata yang sedang diucapkan untuk menentukan kapan visual berubah. Angka frame di bawah dimulai dari nol pada 30 fps. Waktu contoh menunjukkan titik observasi, bukan durasi yang harus disalin.

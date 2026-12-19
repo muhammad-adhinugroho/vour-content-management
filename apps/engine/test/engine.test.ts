@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -51,13 +51,22 @@ describe("@vcm/engine API & integration", () => {
     }
   });
 
-  it("discovers a local Canvas kit with a playable example", async () => {
+  it("resolves Canvas from the editing library", async () => {
+    const { CANVAS_DIR } = await import("../src/paths");
+    expect(CANVAS_DIR.split(path.sep).join("/")).toMatch(/video-skills\/Skills-editing-type\/library\/canvas$/);
+    // VCM_ROOT points at a temp dir in this suite, so check the real repo checkout.
+    const repoRoot = path.resolve(import.meta.dirname, "../../..");
+    expect(existsSync(path.join(repoRoot, "video-skills/Skills-editing-type/library/canvas/SKILL.md"))).toBe(true);
+  });
+
+  it("keeps a local Canvas kit out of the style picker", async () => {
     const dir = path.join(tempDir, "workspace/references/Canvas");
-    mkdirSync(path.join(dir, "skill/canvas"), {recursive:true});
-    writeFileSync(path.join(dir, "skill/canvas/SKILL.md"), "Canvas");
+    mkdirSync(path.join(tempDir, "video-skills/Skills-editing-type/library/canvas"), {recursive:true});
+    mkdirSync(dir, {recursive:true});
+    writeFileSync(path.join(tempDir, "video-skills/Skills-editing-type/library/canvas/SKILL.md"), "Canvas");
     writeFileSync(path.join(dir, "Example - short format 9x16.mp4"), "");
     const data = await (await app.request("/api/studio/styles")).json();
-    expect(data.styles).toContainEqual(expect.objectContaining({slug:"canvas", previews:[path.join(dir, "Example - short format 9x16.mp4")]}));
+    expect(data.styles.map((s: {slug: string}) => s.slug)).not.toContain("canvas");
   });
 
   it("keeps the video agent and model when opening an imported project", async () => {
@@ -73,7 +82,19 @@ describe("@vcm/engine API & integration", () => {
     expect(detail.edit).toMatchObject({styleSlug: "canvas", agent: "codex", modelId: "custom-model"});
   });
 
-  it("lists Storyboard and creates a seekable composition using the uploaded take", async () => {
+  it("offers Vour Adaptive first and hides the retired styles", async () => {
+    const {cpSync} = await import("node:fs");
+    const repoRoot = path.resolve(import.meta.dirname, "../../..");
+    cpSync(path.join(repoRoot, "video-skills/vour-adaptive"), path.join(tempDir, "video-skills/vour-adaptive"), {recursive:true});
+    const data = await (await app.request("/api/studio/styles")).json();
+    expect(data.styles[0]).toMatchObject({slug:"vour-adaptive", group:"Featured", modes:["footage","screen"]});
+    const slugs = data.styles.map((s: {slug: string}) => s.slug);
+    for (const gone of ["graphite", "lightbox", "canvas", "storyboard", "eclipse", "cortex", "amethyst"]) {
+      expect(slugs).not.toContain(gone);
+    }
+  });
+
+  it("still scaffolds a Storyboard project when the slug is posted directly", async () => {
     const {cpSync, readFileSync} = await import("node:fs");
     const {execFileSync} = await import("node:child_process");
     const {resolveFfmpegBin} = await import("../src/paths");
@@ -81,8 +102,6 @@ describe("@vcm/engine API & integration", () => {
     for (const file of ["storyboard", "graphite/template/comp/assets/vendor/gsap.min.js"]) {
       cpSync(path.resolve(import.meta.dirname, "../../..", library, file), path.join(tempDir, library, file), {recursive:true});
     }
-    const styles = await (await app.request("/api/studio/styles")).json();
-    expect(styles.styles).toContainEqual(expect.objectContaining({slug:"storyboard", group:"Featured"}));
     const form = new FormData();
     form.set("styleSlug","storyboard");
     form.set("startAi","false");
@@ -97,6 +116,79 @@ describe("@vcm/engine API & integration", () => {
     expect(html).toContain('data-duration="1"');
     expect(html).toContain('data-composition-id="storyboard"');
     expect(readFileSync(path.join(projectDir,"comp/assets/media/source/take.mp4"))).toEqual(readFileSync(take));
+  });
+
+  describe("Vour Adaptive scaffold", () => {
+    const post = async (fields: Record<string, string>, file?: File) => {
+      const form = new FormData();
+      form.set("startAi", "false");
+      for (const [k, v] of Object.entries(fields)) form.set(k, v);
+      if (file) form.set("file", file);
+      return app.request("/api/edits", {method: "POST", body: form});
+    };
+    const lavfiTake = async () => {
+      const {readFileSync} = await import("node:fs");
+      const {execFileSync} = await import("node:child_process");
+      const {resolveFfmpegBin} = await import("../src/paths");
+      const take = path.join(tempDir, "adaptive-take.mp4");
+      execFileSync(resolveFfmpegBin(), ["-v","error","-y","-f","lavfi","-i","color=s=160x90:r=30:d=1","-f","lavfi","-i","sine=frequency=220:duration=1","-shortest",take]);
+      return new File([readFileSync(take)], "take.mp4", {type: "video/mp4"});
+    };
+
+    it("defaults screen mode to vour-adaptive and plans a screen edit", async () => {
+      const {readFileSync} = await import("node:fs");
+      const response = await post({mode: "screen"}, await lavfiTake());
+      expect(response.status).toBe(201);
+      const {id, projectDir} = await response.json();
+      const detail = await (await app.request(`/api/edits/${id}`)).json();
+      expect(detail.edit).toMatchObject({styleSlug: "vour-adaptive", mode: "screen"});
+      const plan = readFileSync(path.join(projectDir, "comp/assets/plan.js"), "utf8");
+      expect(plan).toContain('"mode": "screen"');
+      expect(existsSync(path.join(projectDir, "raw/take.mp4"))).toBe(true);
+    });
+
+    it("plans footage mode as a talking head", async () => {
+      const {readFileSync} = await import("node:fs");
+      const response = await post({mode: "footage"}, await lavfiTake());
+      expect(response.status).toBe(201);
+      const {id, projectDir} = await response.json();
+      const detail = await (await app.request(`/api/edits/${id}`)).json();
+      expect(detail.edit.styleSlug).toBe("vour-adaptive");
+      expect(readFileSync(path.join(projectDir, "comp/assets/plan.js"), "utf8")).toContain('"mode": "talk"');
+    });
+
+    const projectDirs = async () => {
+      const {readdirSync} = await import("node:fs");
+      const {EDITS_DIR} = await import("../src/paths");
+      return existsSync(EDITS_DIR) ? readdirSync(EDITS_DIR).filter((n) => n !== "_uploads").sort() : [];
+    };
+
+    it("returns the va new error as 422 when the take is not a video, and removes the half-built project", async () => {
+      const before = await projectDirs();
+      const response = await post({mode: "screen"}, new File(["not a video"], "take.mp4", {type: "video/mp4"}));
+      expect(response.status).toBe(422);
+      expect(JSON.stringify(await response.json())).toMatch(/Invalid data/i);
+      expect(await projectDirs()).toEqual(before);
+    });
+
+    it("rejects an audio-only upload with the default style as 400 and removes the project dir", async () => {
+      const {readFileSync} = await import("node:fs");
+      const {execFileSync} = await import("node:child_process");
+      const {resolveFfmpegBin} = await import("../src/paths");
+      const audio = path.join(tempDir, "voice-only.m4a");
+      execFileSync(resolveFfmpegBin(), ["-v","error","-y","-f","lavfi","-i","sine=frequency=220:duration=1","-c:a","aac",audio]);
+      const before = await projectDirs();
+      const response = await post({mode: "footage"}, new File([readFileSync(audio)], "voice.m4a", {type: "audio/mp4"}));
+      expect(response.status).toBe(400);
+      expect((await response.json()).error).toMatch(/^Vour Adaptive needs a video take \(no video stream found in raw\/take\.m4a\)$/);
+      expect(await projectDirs()).toEqual(before);
+    });
+
+    it("requires a video in screen mode", async () => {
+      const response = await post({mode: "screen"});
+      expect(response.status).toBe(400);
+      expect((await response.json()).error).toMatch(/video/i);
+    });
   });
 
   it("blocks paid and implicit OpenCode selections before doing work", async () => {

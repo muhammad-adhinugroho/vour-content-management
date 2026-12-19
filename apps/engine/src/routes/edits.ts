@@ -1,6 +1,6 @@
 import { checkedSelection } from "../agents/models";
 import { mediaResponse } from "../video/stream";
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, writeFileSync, statSync } from "node:fs";
 import path from "node:path";
@@ -17,7 +17,7 @@ import {
   scanEditDirectory,
   type FrameNote,
 } from "../video/project";
-import { scaffoldProjectFromUpload, scaffoldSampleEdit } from "../video/scaffold";
+import { ScaffoldError, scaffoldProjectFromUpload, scaffoldSampleEdit } from "../video/scaffold";
 import {
   getActiveRun,
   getAgentCatalog,
@@ -35,6 +35,20 @@ export const editsRoutes = new Hono();
 async function getEditRow(id: string) {
   const res = await getDb().execute({ sql: "SELECT * FROM edits WHERE id = ?", args: [id] });
   return res.rows[0] ?? null;
+}
+
+type EditMode = "footage" | "faceless" | "screen";
+const parseMode = (value: unknown, fallback: EditMode): EditMode =>
+  value === "footage" || value === "faceless" || value === "screen" ? value : fallback;
+const defaultStyle = (mode: EditMode) => (mode === "faceless" ? "faceless-reel" : "vour-adaptive");
+
+async function scaffoldOr4xx(c: Context, run: () => ReturnType<typeof scaffoldProjectFromUpload>) {
+  try {
+    return await run();
+  } catch (error) {
+    if (error instanceof ScaffoldError) return c.json({ error: error.message }, error.status);
+    throw error;
+  }
 }
 
 editsRoutes.get("/", async (c) => {
@@ -67,8 +81,8 @@ editsRoutes.post("/", async (c) => {
   const ct = c.req.header("content-type") || "";
   if (ct.includes("multipart/form-data")) {
     const body = await c.req.parseBody();
-    const mode = body.mode === "faceless" ? "faceless" : "footage";
-    const styleSlug = String(body.styleSlug || (mode === "faceless" ? "faceless-reel" : "graphite"));
+    const mode = parseMode(body.mode, "footage");
+    const styleSlug = String(body.styleSlug || defaultStyle(mode));
     if (styleSlug === "storyboard" && (mode !== "footage" || !(body.file instanceof File) || !/\.(mp4|mov|m4v|webm)$/i.test(body.file.name))) {
       return c.json({ error: "Choose a video for Storyboard (MP4, MOV, M4V or WebM)." }, 400);
     }
@@ -87,13 +101,14 @@ editsRoutes.post("/", async (c) => {
       writeFileSync(uploadedPath, buf);
     }
 
-    const scaffolded = await scaffoldProjectFromUpload({
+    const scaffolded = await scaffoldOr4xx(c, () => scaffoldProjectFromUpload({
       title,
       mode,
       styleSlug,
       uploadedFilePath: uploadedPath,
       scriptText,
-    });
+    }));
+    if (scaffolded instanceof Response) return scaffolded;
 
     const now = Date.now();
     await getDb().execute({
@@ -132,14 +147,15 @@ editsRoutes.post("/", async (c) => {
   }
 
   const title = String(json.title || "Untitled Edit");
-  const mode = json.mode === "footage" ? "footage" : "faceless";
-  const styleSlug = String(json.styleSlug || "faceless-reel");
-  const scaffolded = await scaffoldProjectFromUpload({
+  const mode = parseMode(json.mode, "faceless");
+  const styleSlug = String(json.styleSlug || defaultStyle(mode));
+  const scaffolded = await scaffoldOr4xx(c, () => scaffoldProjectFromUpload({
     title,
     mode,
     styleSlug,
     scriptText: typeof json.scriptText === "string" ? json.scriptText : undefined,
-  });
+  }));
+  if (scaffolded instanceof Response) return scaffolded;
   const now = Date.now();
   await getDb().execute({
     sql: `INSERT INTO edits (id, title, mode, style_slug, project_dir, status, duration_sec, active_version, topic_id, created_at, updated_at)

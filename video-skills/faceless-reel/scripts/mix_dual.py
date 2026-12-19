@@ -2,7 +2,7 @@
 """
 Mix voiceover + ducked background music + transient-aligned SFX and encode BOTH:
   - <out_dir>/final.mp4    (1080x1920 master, -movflags +faststart)
-  - <out_dir>/final-wa.mp4 (720x1280 H.264 Main L4.0 AAC 44.1kHz faststart for instant WhatsApp upload)
+  - <out_dir>/final-wa.mp4 (720x1280, or 1280x720 for a landscape master; H.264 Main L4.0 AAC 44.1kHz faststart for instant WhatsApp upload)
 
 Cues JSON format:
 {
@@ -91,6 +91,16 @@ def main():
         ).strip()
     )
 
+    vw, vh = (
+        int(x)
+        for x in subprocess.check_output(
+            ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0:s=x", args.video],
+            text=True,
+        ).strip().splitlines()[0].split("x")[:2]
+    )
+    # landscape masters get a 1280x720 WhatsApp copy; portrait (the faceless-reel default) keeps 720x1280
+    wa_scale = "scale=1280:720:flags=lanczos,setsar=1" if vw > vh else "scale=720:1280:flags=lanczos,setsar=1"
+
     os.makedirs(args.out_dir, exist_ok=True)
     os.makedirs(os.path.dirname(os.path.abspath(args.work_wav)), exist_ok=True)
 
@@ -150,7 +160,7 @@ def main():
 
     run([
         "ffmpeg", "-y", "-i", final_mp4,
-        "-vf", "scale=720:1280:flags=lanczos,setsar=1",
+        "-vf", wa_scale,
         "-c:v", "libx264", "-profile:v", "main", "-level", "4.0", "-pix_fmt", "yuv420p",
         "-preset", "medium", "-crf", "23", "-maxrate", "3500k", "-bufsize", "7000k",
         "-g", "60", "-keyint_min", "60", "-sc_threshold", "0",

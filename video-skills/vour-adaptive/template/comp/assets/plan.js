@@ -1,0 +1,33 @@
+// Worked example plan (20 s, talk, 9:16 reel). Data only, JSON-compatible: the CLI rewrites this file.
+export const PLAN = {
+  format: 'v',
+  mode: 'talk',
+  target: 'reel',
+  accent: '#ff5145',
+  dur: 20,
+  faceX: 0.5,
+  media: { take: 'assets/media/talk.mp4', screen: null },
+  beats: [
+    { on: 0, off: 1.3, register: 'face',
+      keyword: [['Berhenti', 0.1], ['scroll', 0.5]] },
+    { on: 1.3, off: 5, register: 'graphite', obj: 'clock', sfx: 'auto',
+      lead: [['Kamu', 1.4], ['buang', 1.7]], keyword: [['waktu', 2.1]] },
+    { on: 5, off: 9, register: 'face', sfx: 'auto',
+      lead: [['Cukup', 5.1]], keyword: [['satu', 5.5], ['prompt', 5.9]] },
+    { on: 9, off: 13, register: 'lightbox', obj: 'terminal', subject: 'none', sfx: 'auto',
+      lead: [['Agen', 9.1], ['jalan', 9.4]], keyword: [['sendiri', 9.9]] },
+    { on: 13, off: 17, register: 'canvas', asset: 'assets/media/proof.png', sfx: 'auto',
+      lead: [['Hasilnya', 13.1]], keyword: [['terbukti', 13.6]] },
+    { on: 17, off: 20, register: 'face', sfx: 'auto',
+      lead: [['Coba', 17.1], ['sekarang', 17.4]], keyword: [['gratis', 17.9]] },
+  ],
+  caps: [
+    { on: 0.1, off: 1.3, words: [['Berhenti', 0.1, 'k'], ['scroll', 0.5]] },
+    { on: 1.4, off: 4, words: [['Kamu', 1.4], ['buang', 1.7], ['waktu', 2.1, 'k'], ['tiap', 2.4], ['hari', 2.7]] },
+    { on: 5.1, off: 8, words: [['Cukup', 5.1], ['satu', 5.5, 'k'], ['prompt', 5.9]] },
+    { on: 9.1, off: 12, words: [['Agen', 9.1], ['jalan', 9.4], ['sendiri', 9.9, 'k']] },
+    { on: 13.1, off: 16, words: [['Hasilnya', 13.1], ['terbukti', 13.6, 'k']] },
+    { on: 17.1, off: 18.4, words: [['Coba', 17.1], ['sekarang', 17.4], ['gratis', 17.9, 'k']] },
+  ],
+  cta: { on: 18.5, off: 20, text: 'Komentar MCP, aku kirim workflow-nya' },
+};

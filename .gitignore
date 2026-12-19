@@ -41,3 +41,5 @@ __pycache__/
 **/.backup-before-style/
 /video-skills/Skills-editing-type/STATUS.md
 /video-skills/VourEditor/skill/vour-editor/assets/vendor/gsap.min.js
+.superpowers/
+/video-skills/Skills-editing-type/library/canvas/assets/vendor/gsap.min.js

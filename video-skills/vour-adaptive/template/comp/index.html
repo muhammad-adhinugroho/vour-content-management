@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1080, height=1920" />
+<title>Vour Adaptive</title>
+<link rel="stylesheet" href="assets/tokens.css" />
+<script src="assets/vendor/gsap.min.js"></script>
+<script type="importmap">
+{ "imports": { "three": "./assets/vendor/three.module.js", "three/addons/": "./assets/vendor/jsm/" } }
+</script>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { height: 100%; overflow: hidden; background: #000; }
+#root { position: relative; width: 100%; height: 100%; overflow: hidden; background: #000; font-family: 'PJS', sans-serif; }
+/* layers, bottom to top: stage, take / screen video, subject, 3D, headline, caption */
+#stage, #subject, #glwrap, #headline, #caps { position: absolute; inset: 0; pointer-events: none; }
+#stage { z-index: 0; background: #000; }
+/* fit and position are set by the register that shows the video (face, screen) */
+#talk, #screen { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; opacity: 0; }
+#subject { z-index: 2; }
+#glwrap { z-index: 3; display: none; }
+#gl { display: block; width: 100%; height: 100%; }
+#headline { z-index: 4; }
+#caps { z-index: 5; }
+
+/* headline: two tiers, keyword in the accent */
+.hl { position: absolute; left: 6%; right: 6%; transform: translateY(-50%); text-align: center; }
+/* 9:16: the band TikTok, Reels and Shorts all leave clear is x 120-888 px (y 288-1248); headlines stay in it */
+.v .hl { left: 120px; right: 192px; }
+.hl-lead, .hl-key { width: max-content; max-width: none; margin-inline: auto; white-space: nowrap; line-height: 1.04; }
+.hl-lead { font-family: var(--font); font-weight: 700; font-size: var(--lead-size); letter-spacing: -0.03em; }
+.hl-key { font-size: var(--key-size); color: var(--accent); letter-spacing: -0.02em; line-height: 1.0; }
+.hw { display: inline-block; margin: 0 0.12em; }
+.hl-shadow .hl-lead, .hl-shadow .hl-key { text-shadow: 0 2px 6px rgba(0,0,0,0.45), 0 8px 30px rgba(0,0,0,0.5); }
+
+/* split headline (graphite): each line centred on its own y */
+.hl-split { top: 0; bottom: 0; transform: none; }
+.hl-split > .hl-lead, .hl-split > .hl-key { position: absolute; left: 0; right: 0; transform: translateY(-50%); }
+
+/* graphite register: pale grey graph-paper card (Graphite's paper, light streaks, swoosh and grid) */
+.g-card { position: absolute; inset: 0; overflow: hidden; background: #dcdcdc; }
+.g-cin { position: absolute; inset: 0; transform-origin: 50% 50%; }
+.g-bg { position: absolute; inset: 0; background: radial-gradient(ellipse 80% 65% at 50% 46%, #e8e8e8 0%, #dedede 55%, #cdcdcd 100%); }
+.g-streak { position: absolute; left: -30%; top: -30%; width: 160%; height: 160%; filter: blur(16px); opacity: 0.9;
+  background: repeating-linear-gradient(118deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.55) 5%, rgba(255,255,255,0) 10%,
+    rgba(0,0,0,0.05) 15%, rgba(255,255,255,0) 21%, rgba(255,255,255,0.35) 25%, rgba(255,255,255,0) 31%); }
+.g-sw, .g-grid { position: absolute; left: 0; top: 0; }
+
+/* lightbox register: Lightbox's ground 'spot' lifted to a white soft light, the diagonal band shadow, dark glass list cards */
+.lb-box, .lb-cam, .lb-layer { position: absolute; inset: 0; }
+.lb-box { overflow: hidden; background: #ffffff; }
+.lb-cam { transform-origin: 50% 50%; }
+.lb-layer { left: 0; top: 0; }
+.lb-base { background: radial-gradient(ellipse 80% 55% at 50% 48%, #ffffff 0%, #fefefe 45%, #f7f7f7 75%, #eeeeee 100%); }
+.lb-vig { background: radial-gradient(ellipse 90% 70% at 50% 46%, rgba(0,0,0,0) 50%, rgba(60,60,60,.1) 100%); }
+.lb-cloud { background-size: 100% 100%; mix-blend-mode: multiply; opacity: 0.4; }
+.lb-dots { background-image: radial-gradient(rgba(0,0,0,.5) 1.5px, transparent 1.8px); background-size: 11px 11px; opacity: 0.12;
+  -webkit-mask-image: radial-gradient(ellipse 75% 55% at 12% 96%, #000 0%, transparent 70%); mask-image: radial-gradient(ellipse 75% 55% at 12% 96%, #000 0%, transparent 70%); }
+.lb-grain { mix-blend-mode: overlay; opacity: 0.16; }
+.lb-list { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+.lb-card { position: absolute; display: flex; align-items: center; gap: 24px; padding: 0 42px; border-radius: 26px; overflow: hidden;
+  background: linear-gradient(140deg, rgba(8,9,10,.93) 0%, rgba(17,19,20,.9) 45%, rgba(58,64,66,.84) 100%);
+  box-shadow: 0 34px 70px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.12); backdrop-filter: blur(18px); }
+.lb-edge { position: absolute; inset: 0; border-radius: 30px; padding: 2.5px; --a: 0deg;
+  background: conic-gradient(from var(--a), rgba(255,255,255,.12) 0deg, rgba(255,255,255,.1) 250deg, rgba(255,255,255,.95) 318deg, rgba(255,255,255,.1) 345deg, rgba(255,255,255,.12) 360deg);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+.lb-num { flex: none; width: 54px; font-family: var(--font); font-weight: 500; font-size: 36px; color: #8f8f8f; font-variant-numeric: tabular-nums; }
+.lb-tx { flex: none; white-space: nowrap; font-family: var(--font); font-weight: 700; font-size: 40px; letter-spacing: -0.025em; color: #ffffff; }
+/* canvas register: Canvas paper, the proof in a rounded window with a contact shadow, the guide line in the accent */
+.cv-box, .cv-scene, .cv-paper, .cv-line { position: absolute; left: 0; top: 0; }
+.cv-box { inset: 0; overflow: hidden; background: #eeecf0; }
+.cv-scene { inset: 0; }
+.cv-paper { display: block; width: 100%; height: 100%; }
+.cv-proof { position: absolute; overflow: hidden; background: #fbfaf7; transform-origin: 50% 50%;
+  box-shadow: 0 1px 2px rgba(0,0,0,.22), 0 6px 12px rgba(0,0,0,.14), 0 30px 70px rgba(0,0,0,.22); }
+.cv-proof img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0%; }
+.cv-line { overflow: visible; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--accent) 35%, transparent)); }
+.cv-line path { stroke: var(--accent); }
+/* speaker cut-out (va matte): over the 3D layer (same z, later in the DOM), under the headline */
+.fg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 3; opacity: 0; }
+
+/* caption: same font, size and line for every register; dark pill keeps it legible on light and dark stages */
+.cap, .cta { position: absolute; left: 50%; transform: translate(-50%, -50%); width: max-content; white-space: nowrap;
+  font-family: var(--font); font-weight: 800; font-size: var(--cap-size); line-height: 1.1; letter-spacing: -0.02em; display: none; }
+.cap { padding: 0.22em 0.5em; border-radius: 0.4em; background: rgba(12,12,12,0.86); color: #ffffff; }
+.cap .cw { display: inline-block; margin: 0 0.1em; }
+.cap .cw.k { color: var(--accent); }
+.cta { padding: 0.3em 0.7em; border-radius: 0.5em; background: var(--accent); color: var(--accent-ink); }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="20" data-width="1080" data-height="1920">
+  <div id="stage"></div>
+  <video id="talk" class="clip" src="assets/media/talk.mp4" data-start="0" data-duration="20" data-track-index="1" muted playsinline></video>
+  <div id="subject"></div>
+  <div id="glwrap"><canvas id="gl"></canvas></div>
+  <div id="headline"></div>
+  <div id="caps"></div>
+</div>
+<script type="module" src="assets/runtime.js"></script>
+</body>
+</html>

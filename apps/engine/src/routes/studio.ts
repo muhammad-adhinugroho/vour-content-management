@@ -9,8 +9,9 @@ import { promisify } from "node:util";
 import { getDb } from "../db/schema";
 import {
   ASSETS_DIR,
-  REFS_DIR, EDITS_DIR,
+  REFS_DIR, EDITS_DIR, CANVAS_DIR,
   SFX_PACK_DIR,
+  VOUR_ADAPTIVE_ROOT,
   buildToolEnv,
   EDITING_LIBRARY_ROOT,
   resolveFfmpegBin,
@@ -26,7 +27,7 @@ export const studioRoutes = new Hono();
 studioRoutes.get("/providers", async c => c.json({providers: await providerCatalog(c.req.query("refresh") === "1")}));
 
 studioRoutes.get("/styles", async (c) => {
-  const styles: Array<{ slug: string; title: string; group: string; desc: string; skillDir: string; palette?: string[] }> = [];
+  const styles: Array<{ slug: string; title: string; group: string; desc: string; skillDir: string; palette?: string[]; modes?: string[]; previews?: string[]; guide?: string }> = [];
 
   const stylesTxt = path.join(EDITING_LIBRARY_ROOT, "profiles", "styles.txt");
   if (existsSync(stylesTxt)) {
@@ -51,7 +52,7 @@ studioRoutes.get("/styles", async (c) => {
     });
   }
 
-  const canvas = path.join(REFS_DIR, "Canvas", "skill", "canvas");
+  const canvas = CANVAS_DIR;
   if (existsSync(path.join(canvas, "SKILL.md")) && !styles.some(s => s.slug === "canvas")) {
     styles.push({slug: "canvas", title: "Canvas", group: "Featured", skillDir: canvas,
       desc: "Paper, blue ink and editorial typography. Narrated essays, photo sequences and annotated screens in 9:16 or 16:9."});
@@ -65,21 +66,6 @@ studioRoutes.get("/styles", async (c) => {
   ]) {
     const dir = path.join(os.homedir(), ".claude", "skills", slug);
     if (existsSync(dir)) styles.push({ slug, title, group: "Standalone", desc, skillDir: dir });
-  }
-
-  // Add 6 tech skills
-  const techJson = path.join(EDITING_LIBRARY_ROOT, "tech", "profiles.json");
-  if (existsSync(techJson)) {
-    const parsed = JSON.parse(readFileSync(techJson, "utf8"));
-    for (const [slug, info] of Object.entries<any>(parsed)) {
-      styles.push({
-        slug,
-        title: info.label || slug,
-        group: "Tech Content",
-        desc: info.description || "",
-        skillDir: path.join(EDITING_LIBRARY_ROOT, "tech", "skills", slug),
-      });
-    }
   }
 
   // Add Reverse-Engineered "My styles" from SQLite & custom-styles.json
@@ -97,14 +83,23 @@ studioRoutes.get("/styles", async (c) => {
   }
 
   const names: Record<string, string> = { storyboard: "Storyboard", graphite: "Graphite", lightbox: "Lightbox", canvas: "Canvas" };
-  const featured = styles.map(style => {
+  const retired = new Set(["graphite", "lightbox", "canvas", "storyboard", "eclipse", "cortex", "amethyst"]);
+  const guide = path.join(VCM_ROOT, "docs", "visual-styles.md");
+  const adaptive = existsSync(path.join(VOUR_ADAPTIVE_ROOT, "SKILL.md"))
+    ? [{
+        slug: "vour-adaptive", title: "Vour Adaptive", group: "Featured",
+        desc: "Talking head or screen + hands; the stage changes with what each line means.",
+        modes: ["footage", "screen"], skillDir: VOUR_ADAPTIVE_ROOT, previews: [], guide,
+      }]
+    : [];
+  const featured = [...adaptive, ...styles.filter(style => !retired.has(style.slug))].map(style => {
     if (style.group !== "Featured" || !Object.hasOwn(names, style.slug)) return style;
     const title = names[style.slug];
     const previews = style.slug === "canvas"
       ? ["short format 9x16", "long format 16x9"].map(format => path.join(REFS_DIR, "Canvas", `Example - ${format}.mp4`))
       : [path.join(EDITS_DIR, "Comparisons", "Awareness-Duo", "exports", title + (style.slug === "storyboard" ? "-V1.mp4" : "-V2.mp4"))];
     return { ...style, title, previews: previews.filter(file => existsSync(file)),
-      guide: path.join(VCM_ROOT, "docs", "visual-styles.md") };
+      guide };
   });
   const study = path.join(REFS_DIR, "VisualStudy", "index.html");
   return c.json({ styles: featured, study: existsSync(study) ? study : null });
