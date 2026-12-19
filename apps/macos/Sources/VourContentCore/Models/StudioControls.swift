@@ -12,31 +12,20 @@ public enum EditTitle {
     }
 }
 
-public struct AgentStepGroup: Equatable, Sendable {
-    public let phase: Int
-    public let label: String
-    public let steps: [JSON]
-}
-
 /// Shapes the agent's raw step list for the progress panel.
 public enum AgentSteps {
-    /// Groups steps under the engine's progress phases. Every known phase is listed even when empty,
-    /// a step without a phase joins the one before it, and a phase the list does not know is appended.
-    public static func groups(steps: [JSON], phases: [JSON]) -> [AgentStepGroup] {
-        var order = phases.map { $0["step"].int }.filter { $0 > 0 }
-        var labels = Dictionary(phases.map { ($0["step"].int, $0["label"].string) }, uniquingKeysWith: { first, _ in first })
-        var buckets = [Int: [JSON]]()
-        var previous = order.first ?? 1
-        for step in steps {
-            let own = step["phase"].int
-            let phase = own > 0 ? own : previous
-            previous = phase
-            buckets[phase, default: []].append(step)
-            if !order.contains(phase) { order.append(phase) }
-        }
-        order.sort()
-        return order.map { AgentStepGroup(phase: $0, label: labels[$0] ?? "Step \($0)", steps: buckets[$0] ?? []) }
+    public enum PhaseState: Equatable, Sendable { case done, current, stopped, pending }
+
+    /// State of one progress phase. While running, phases before the current one are done. When idle, a finished
+    /// edit has every phase done; otherwise phases before the furthest one the last run reached are done and that one stopped.
+    public static func phaseState(_ phase: Int, running: Bool, current: Int, finished: Bool, reached: Int) -> PhaseState {
+        if running { return phase < current ? .done : phase == current ? .current : .pending }
+        if finished { return .done }
+        return phase < reached ? .done : phase == reached ? .stopped : .pending
     }
+
+    /// Highest phase any step reached (0 when there are none).
+    public static func reached(_ steps: [JSON]) -> Int { steps.map { $0["phase"].int }.max() ?? 0 }
 
     /// SF Symbol for a step type from the engine (`describeStep`).
     public static func symbol(for type: String) -> String {
