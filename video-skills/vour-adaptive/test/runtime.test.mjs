@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { activeIndex, activeAt, reveal, inkFor } from '../template/comp/assets/time.js';
+import { activeIndex, activeAt, reveal, inkFor, formatError } from '../template/comp/assets/time.js';
 
 const beats = [{ on: 0, off: 1.3 }, { on: 1.3, off: 5 }, { on: 5, off: 9 }];
 
@@ -35,4 +35,13 @@ test('inkFor picks white on the default accent and black on a pale one', () => {
   assert.equal(inkFor('#ff5145'), '#ffffff');
   assert.equal(inkFor('#ffe14d'), '#111111');
   assert.equal(inkFor('nope'), '#ffffff');
+});
+
+test('formatError refuses a register without a layout for the plan format', () => {
+  const regs = { face: { formats: ['v', 'h'] }, lightbox: { formats: ['v'] }, legacy: {} };
+  const plan = (format, register) => ({ format, beats: [{ register: 'face' }, { register }] });
+  assert.equal(formatError(plan('v', 'lightbox'), regs), null);
+  assert.equal(formatError(plan('h', 'face'), regs), null);
+  assert.equal(formatError(plan('h', 'legacy'), regs), null);
+  assert.match(formatError(plan('h', 'lightbox'), regs), /beat 1: register "lightbox" has no 16:9 layout.*va build/);
 });

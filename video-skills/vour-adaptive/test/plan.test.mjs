@@ -4,6 +4,7 @@ import { PLAN } from '../template/comp/assets/plan.js';
 import { REGISTERS, AVAILABLE, H_LAYOUTS, SWAP_H, PHASE, DARK } from '../lib/registers.mjs';
 import { validatePlan, normalizeForFormat, planToMarkdown, cuesFromPlan } from '../lib/plan.mjs';
 import { GRAPHITE_OBJECTS } from '../lib/graphite-objects.mjs';
+import { LIGHTBOX_OBJECTS } from '../lib/lightbox-objects.mjs';
 
 const clone = (o) => JSON.parse(JSON.stringify(o));
 const mini = (beats, extra = {}) => ({
@@ -144,4 +145,61 @@ test('every known graphite object validates', () => {
     const p = clone(PLAN); p.beats[1].obj = obj;
     assert.deepEqual(validatePlan(p).errors, [], obj);
   }
+});
+
+// ------------------------------------------------------------------ lightbox beats (beat 3 of the example plan)
+test('the example plan lightbox beat is valid', () => {
+  assert.equal(PLAN.beats[3].register, 'lightbox');
+  assert.ok(LIGHTBOX_OBJECTS.includes(PLAN.beats[3].obj));
+  assert.equal(PLAN.beats[3].subject, 'cutout');
+});
+
+test('lightbox beat with an unknown object is an error', () => {
+  const p = clone(PLAN); p.beats[3].obj = 'clock';
+  assert.match(validatePlan(p).errors.join('\n'), /beat 3: unknown object "clock" \(lightbox objects:/);
+});
+
+test('lightbox beat without obj is an error', () => {
+  const p = clone(PLAN); delete p.beats[3].obj;
+  assert.match(validatePlan(p).errors.join('\n'), /beat 3: lightbox beat needs obj/);
+});
+
+test('every known lightbox object validates', () => {
+  for (const obj of LIGHTBOX_OBJECTS) {
+    const p = clone(PLAN); p.beats[3].obj = obj;
+    assert.deepEqual(validatePlan(p).errors, [], obj);
+  }
+});
+
+test('lightbox list: up to 3 strings', () => {
+  const p = clone(PLAN); p.beats[3].list = ['satu', 'dua', 'tiga'];
+  assert.deepEqual(validatePlan(p).errors, []);
+  p.beats[3].list = ['satu', 'dua', 'tiga', 'empat'];
+  assert.match(validatePlan(p).errors.join('\n'), /beat 3: list has more than 3 items/);
+  p.beats[3].list = 'satu';
+  assert.match(validatePlan(p).errors.join('\n'), /beat 3: list must be an array of strings/);
+  p.beats[3].list = ['satu', 2];
+  assert.match(validatePlan(p).errors.join('\n'), /beat 3: list must be an array of strings/);
+});
+
+test('lightbox subject is "cutout" or "none"', () => {
+  const p = clone(PLAN);
+  for (const s of ['cutout', 'none']) { p.beats[3].subject = s; assert.deepEqual(validatePlan(p).errors, [], s); }
+  delete p.beats[3].subject;
+  assert.deepEqual(validatePlan(p).errors, []);
+  p.beats[3].subject = 'face';
+  assert.match(validatePlan(p).errors.join('\n'), /beat 3: subject must be "cutout" or "none"/);
+});
+
+test('lightbox fg must be a path string', () => {
+  const p = clone(PLAN); p.beats[3].fg = 'assets/media/fg_0.webm';
+  assert.deepEqual(validatePlan(p).errors, []);
+  p.beats[3].fg = 3;
+  assert.match(validatePlan(p).errors.join('\n'), /beat 3: fg must be a path string/);
+});
+
+test('a lightbox beat in a 16:9 plan is rejected until normalised', () => {
+  const p = clone(PLAN); p.format = 'h';
+  assert.match(validatePlan(p).errors.join('\n'), /beat 3: lightbox has no 16:9 layout/);
+  assert.deepEqual(validatePlan(normalizeForFormat(p).plan).errors, []);
 });

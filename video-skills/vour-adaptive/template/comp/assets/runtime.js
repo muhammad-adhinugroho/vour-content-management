@@ -1,7 +1,7 @@
 // Vour Adaptive runtime: one plan, one paused GSAP timeline, register modules seeked as a pure function of t.
 // The page renders plan.resolved.js (derived by `va build` from plan.js), never plan.js directly.
 import { PLAN } from './plan.resolved.js';
-import { activeIndex, inkFor } from './time.js';
+import { activeIndex, inkFor, formatError } from './time.js';
 import { renderCaption, renderCta } from './caption.js';
 import face from './registers/face.js';
 import screen from './registers/screen.js';
@@ -47,6 +47,8 @@ export function createRuntime({ root, plan, registers }) {
   };
   const used = [...new Set(plan.beats.map((b) => b.register))];
   for (const name of used) if (!registers[name]) throw new Error(`vour-adaptive: no register module "${name}"`);
+  const badFormat = formatError(plan, registers);
+  if (badFormat) throw new Error(badFormat);
 
   let isReady = false;
   let current = -1;
@@ -78,6 +80,7 @@ export function createRuntime({ root, plan, registers }) {
     // Media visibility is decided on every seek: only the register that shows a video turns it on.
     ctx.talk.style.opacity = '0';
     if (ctx.screen) ctx.screen.style.opacity = '0';
+    for (const v of root.querySelectorAll('video.fg')) v.style.opacity = '0';
     if (i >= 0) registers[plan.beats[i].register].render(plan.beats[i], state, t, ctx);
     renderCaption(ctx.caps, plan.caps, t, ctx.tokens);
     renderCta(ctx.caps, plan.cta, t, ctx.tokens);

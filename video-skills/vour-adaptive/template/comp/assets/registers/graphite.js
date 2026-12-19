@@ -119,6 +119,7 @@ export default {
     camera.fov = 28; camera.aspect = 1; camera.near = 0.1; camera.far = 100;
     camera.position.set(0, 0, 12); camera.lookAt(0, 0, 0); camera.updateProjectionMatrix();
     scene.environment = three.graphite.environment;
+    if (three.lightbox) three.lightbox.root.visible = false;
     three.graphite.root.visible = true;
     for (const o of three.graphite.objects) o.visible = o === state.obj;
     state.obj.userData.anim(age, len);

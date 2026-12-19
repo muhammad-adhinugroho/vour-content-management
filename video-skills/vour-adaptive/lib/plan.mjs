@@ -3,6 +3,7 @@
 
 import { REGISTERS, AVAILABLE, H_LAYOUTS, SWAP_H, PHASE } from './registers.mjs';
 import { GRAPHITE_OBJECTS } from './graphite-objects.mjs';
+import { LIGHTBOX_OBJECTS } from './lightbox-objects.mjs';
 
 /**
  * @typedef {[string, number]} Word        word text and its start time in seconds
@@ -15,7 +16,9 @@ import { GRAPHITE_OBJECTS } from './graphite-objects.mjs';
  * @property {Word[]} [keyword]            signature keyword words
  * @property {string} [obj]                3D object id (graphite / lightbox)
  * @property {string} [asset]              media path (canvas)
- * @property {string} [subject]            e.g. 'cutout' (lightbox)
+ * @property {'cutout'|'none'} [subject]   lightbox: cut the speaker out in front of the stage (default 'cutout' in talk mode)
+ * @property {string[]} [list]            lightbox: up to 3 glass list cards
+ * @property {string} [fg]                lightbox: speaker cut-out video, written by `va matte`
  * @property {string} [sfx]                SFX filename, or 'auto' to use the register default
  * @typedef {Object} Cap
  * @property {number} on
@@ -40,7 +43,7 @@ const fmt = (n) => String(Math.round(n * 1000) / 1000);
 const clock = (n) => n.toFixed(2);
 
 /** Per-beat checks. Each takes (beat, index, plan, errors, warnings). Add new checks (objects, assets) here. */
-const BEAT_CHECKS = [checkRegister, checkScreenMedia, checkHLayout, checkGraphiteObject];
+const BEAT_CHECKS = [checkRegister, checkScreenMedia, checkHLayout, checkGraphiteObject, checkLightbox];
 
 function checkRegister(beat, i, plan, errors) {
   const r = beat.register;
@@ -68,6 +71,18 @@ function checkGraphiteObject(beat, i, plan, errors) {
   if (beat.register !== 'graphite') return;
   if (beat.obj == null || beat.obj === '') errors.push(`beat ${i}: graphite beat needs obj (one of: ${GRAPHITE_OBJECTS.join(', ')})`);
   else if (!GRAPHITE_OBJECTS.includes(beat.obj)) errors.push(`beat ${i}: unknown object "${beat.obj}" (graphite objects: ${GRAPHITE_OBJECTS.join(', ')})`);
+}
+
+function checkLightbox(beat, i, plan, errors) {
+  if (beat.register !== 'lightbox') return;
+  if (beat.obj == null || beat.obj === '') errors.push(`beat ${i}: lightbox beat needs obj (one of: ${LIGHTBOX_OBJECTS.join(', ')})`);
+  else if (!LIGHTBOX_OBJECTS.includes(beat.obj)) errors.push(`beat ${i}: unknown object "${beat.obj}" (lightbox objects: ${LIGHTBOX_OBJECTS.join(', ')})`);
+  if (beat.list != null) {
+    if (!Array.isArray(beat.list) || beat.list.some((s) => typeof s !== 'string')) errors.push(`beat ${i}: list must be an array of strings`);
+    else if (beat.list.length > 3) errors.push(`beat ${i}: list has more than 3 items`);
+  }
+  if (beat.subject != null && beat.subject !== 'cutout' && beat.subject !== 'none') errors.push(`beat ${i}: subject must be "cutout" or "none"`);
+  if (beat.fg != null && typeof beat.fg !== 'string') errors.push(`beat ${i}: fg must be a path string`);
 }
 
 /** @param {Plan} plan @returns {{errors: string[], warnings: string[]}} */

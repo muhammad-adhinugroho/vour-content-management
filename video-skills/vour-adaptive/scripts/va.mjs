@@ -3,15 +3,16 @@
 //   node va.mjs new   <video dir> --mode talk|screen --format v|h --take <file> [--screen <file>] [--face-x 0.5] [--force]
 //   node va.mjs build <video dir>      validate + normalise the plan, write index.html size, PLAN.md, work/cues.json, run checkPlan
 //   node va.mjs check <video dir>      build without writing, plus checkRender on out/final.mp4 when it exists
+//   node va.mjs matte <video dir>      speaker cut-out (Lightbox matte.py) for lightbox beats with subject 'cutout'; VA_DRY=1 prints only
 //   node va.mjs snap  <video dir> <t1,t2,...>   HyperFrames stills at those seconds → work/snap/at-<t>s.png
 //   node va.mjs selftest [project dir]          lavfi take → new → build → snap every beat midpoint; fails on a uniform still
 // A video dir holds comp/ (the HyperFrames page; the plan is comp/assets/plan.js, the single source of truth), work/, out/.
-// `new` is the only command that rewrites plan.js; `build` and `check` never touch it. The page itself imports
+// `new` and `matte` (beat.fg only) are the only commands that rewrite plan.js; `build` and `check` never touch it. The page itself imports
 // comp/assets/plan.resolved.js, the normalised plan derived by `build` (and copied by `new` so a fresh project renders).
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, cpSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
-import { tmpdir } from 'node:os';
+import { tmpdir, homedir } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { validatePlan, normalizeForFormat, planToMarkdown, cuesFromPlan } from '../lib/plan.mjs';
 import { checkPlan, checkRender } from '../lib/retention.mjs';
@@ -59,7 +60,7 @@ async function loadPlan(dir) {
   return structuredClone((await import(pathToFileURL(f).href + '?t=' + Date.now())).PLAN);
 }
 function writePlan(dir, plan) {
-  writeFileSync(planFile(dir), `// Vour Adaptive plan: data only, JSON-compatible. The single source of truth; \`va.mjs new\` is the only command that rewrites it.\nexport const PLAN = ${JSON.stringify(plan, null, 2)};\n`);
+  writeFileSync(planFile(dir), `// Vour Adaptive plan: data only, JSON-compatible. The single source of truth; only \`va.mjs new\` (and \`va.mjs matte\`, for beat.fg) rewrite it.\nexport const PLAN = ${JSON.stringify(plan, null, 2)};\n`);
 }
 const resolvedFile = (dir) => join(dir, 'comp', 'assets', 'plan.resolved.js');
 function writeResolved(dir, plan, header) {
@@ -116,6 +117,7 @@ async function cmdNew(dir) {
 
 // ------------------------------------------------------------------ build / check
 const unique = (xs) => [...new Set(xs)];
+const fmtSec = (n) => String(Math.round(n * 1000) / 1000);
 
 /** Validate the raw plan first so swaps never hide phase errors, then normalise and run the retention check. */
 async function evaluate(dir) {
@@ -136,6 +138,10 @@ async function evaluate(dir) {
 }
 
 const SCREEN_VIDEO = /\n?[ \t]*<video id="screen"[^>]*><\/video>/;
+const FG_VIDEO = /\n?[ \t]*<video id="fg-\d+"[^>]*><\/video>/g;
+const sec = (n) => String(Math.round(n * 10000) / 10000);
+/** The cut-out clip of lightbox beat i (registers/lightbox.js creates the same element when a page lacks it). */
+const fgClip = (b, i) => `<video id="fg-${i}" class="clip fg" src="${b.fg}" data-start="${sec(b.on)}" data-duration="${sec(b.off - b.on)}" data-track-index="${10 + i}" muted playsinline></video>`;
 
 function patchIndex(html, plan) {
   const [w, h] = SIZES[plan.format];
@@ -145,6 +151,10 @@ function patchIndex(html, plan) {
   if (plan.mode === 'talk' && plan.media?.screen) {
     html = html.replace(/(<video id="talk"[^>]*><\/video>)/, `$1\n  <video id="screen" class="clip" src="${plan.media.screen}" data-start="0" data-duration="${dur}" data-track-index="2" muted playsinline></video>`);
   }
+  // the speaker cut-outs written by `va matte`: one clip per lightbox beat, stacked over the 3D layer (z-order in index.html)
+  html = html.replace(FG_VIDEO, '');
+  const fgs = plan.beats.map((b, i) => (b.register === 'lightbox' && b.fg ? fgClip(b, i) : null)).filter(Boolean);
+  if (fgs.length) html = html.replace(/(<div id="glwrap">[\s\S]*?<\/div>)/, `$1${fgs.map((v) => `\n  ${v}`).join('')}`);
   return html
     .replace(/(<div id="root"[^>]*?)data-duration="[^"]*"/, `$1data-duration="${dur}"`)
     .replace(/(<div id="root"[^>]*?)data-width="[^"]*"/, `$1data-width="${w}"`)
@@ -175,6 +185,101 @@ async function cmdBuild(dir, { write }) {
   for (const w of warnings) console.log(`warning: ${w}`);
   if (errors.length) process.exit(1);
   console.log(write ? `build ok: ${plan.format}, ${plan.dur} s, ${plan.beats.length} beats` : 'check ok');
+}
+
+// ------------------------------------------------------------------ matte
+const MATTE_PY = join(SKILL, '..', 'Skills-editing-type', 'library', 'lightbox', 'scripts', 'matte.py');
+function pythonBin() {
+  if (process.env.VOUR_EDITOR_PY) return process.env.VOUR_EDITOR_PY;
+  const venv = join(homedir(), '.cache', 'vour-editor', 'venv', 'bin', 'python');
+  return existsSync(venv) ? venv : 'python3';
+}
+const shq = (a) => (/^[\w@%+=:,./-]+$/.test(a) ? a : `'${a.replace(/'/g, `'\\''`)}'`);
+
+/** Index ranges [start, end) of the top-level object literals inside the `beats` array of a plan.js source, or null. */
+function beatSpans(src) {
+  const m = /\bbeats["']?\s*:\s*\[/.exec(src);
+  if (!m) return null;
+  const spans = [];
+  let depth = 0, start = -1;
+  for (let i = m.index + m[0].length; i < src.length; i++) {
+    const ch = src[i];
+    if (ch === '"' || ch === "'" || ch === '`') { for (i++; i < src.length && src[i] !== ch; i++) if (src[i] === '\\') i++; continue; }
+    if (ch === '/' && src[i + 1] === '/') { i = src.indexOf('\n', i); if (i < 0) return null; continue; }
+    if (ch === '/' && src[i + 1] === '*') { i = src.indexOf('*/', i) + 1; if (i <= 0) return null; continue; }
+    if ('{(['.includes(ch)) { if (depth === 0 && ch === '{') start = i; depth++; }
+    else if ('})]'.includes(ch)) {
+      if (depth === 0) return spans;           // the closing ] of beats
+      depth--;
+      if (depth === 0 && ch === '}') spans.push([start, i + 1]);
+    }
+  }
+  return null;
+}
+
+/** plan.js source with beat `index`'s string field `key` set to `value`, every other byte unchanged; null if not found. */
+function setBeatField(src, index, key, value) {
+  const span = beatSpans(src)?.[index];
+  if (!span) return null;
+  const obj = src.slice(span[0], span[1]);
+  const json = /"register"\s*:/.test(obj);
+  const q = json ? '"' : "'";
+  const lit = q + value + q;
+  const existing = new RegExp(`(["']?${key}["']?\\s*:\\s*)(["'])[^"']*\\2`).exec(obj);
+  let out;
+  if (existing) {
+    out = obj.slice(0, existing.index) + existing[1] + lit + obj.slice(existing.index + existing[0].length);
+  } else {
+    const body = obj.slice(0, -1).replace(/\s*$/, '');
+    const tail = obj.slice(body.length);           // whitespace and the closing brace
+    const comma = body.endsWith(',') || body.endsWith('{') ? '' : ',';
+    const prop = (json ? `"${key}"` : key) + ': ' + lit;
+    if (tail.includes('\n')) {
+      const indent = /\n([ \t]*)[^\n]*$/.exec(body)?.[1] ?? '  ';
+      out = body + comma + '\n' + indent + prop + tail;
+    } else {
+      out = body + comma + ' ' + prop + tail;
+    }
+  }
+  return src.slice(0, span[0]) + out + src.slice(span[1]);
+}
+
+async function cmdMatte(dir) {
+  const plan = await loadPlan(dir);
+  if (plan.format === 'h') { console.log('matte: skipped, 16:9 project (lightbox beats render as canvas)'); return; }
+  if (plan.mode === 'screen') { console.log('matte: skipped, screen mode (no speaker to cut out)'); return; }
+  const picks = plan.beats.map((b, i) => ({ b, i }))
+    .filter(({ b }) => b.register === 'lightbox' && (b.subject ?? 'cutout') === 'cutout');
+  if (!picks.length) { console.log('matte: no lightbox beat with subject "cutout"'); return; }
+  const aroll = join(dir, 'work', 'aroll.mp4');
+  const args = ['-X', 'utf8', MATTE_PY, dir, ...picks.map(({ b }) => `${fmtSec(b.on)}-${fmtSec(b.off)}`)];
+  const py = pythonBin();
+  if (process.env.VA_DRY === '1') { console.log([py, ...args].map(shq).join(' ')); return; }
+  if (!existsSync(aroll)) die(`matte: no ${aroll}; run: node va.mjs new <dir> ...`);
+  const r = spawnSync(py, args, { stdio: 'inherit' });
+  if (r.status !== 0) die(`matte: matte.py failed (${r.error?.message ?? 'exit ' + r.status})`);
+
+  const media = join(dir, 'comp', 'assets', 'media');
+  mkdirSync(media, { recursive: true });
+  let src = readFileSync(planFile(dir), 'utf8');
+  const want = structuredClone(plan);
+  picks.forEach(({ i }, k) => {
+    const file = join(dir, 'work', `fg_${k}.webm`);
+    if (!existsSync(file)) die(`matte: matte.py wrote no ${file}`);
+    cpSync(file, join(media, `fg_${k}.webm`));
+    const fg = `assets/media/fg_${k}.webm`;
+    want.beats[i].fg = fg;
+    src = src == null ? null : setBeatField(src, i, 'fg', fg);
+  });
+  // keep the author's file byte for byte apart from the fg fields; fall back to a full rewrite if the edit did not land
+  if (src != null) writeFileSync(planFile(dir), src);
+  const got = src != null ? await loadPlan(dir) : null;
+  if (!got || JSON.stringify(got) !== JSON.stringify(want)) {
+    writePlan(dir, want);
+    console.log('matte: plan.js rewritten in full (could not edit the fg field in place)');
+  }
+  for (const { i } of picks) console.log(`matte: beat ${i} fg = ${want.beats[i].fg}`);
+  await cmdBuild(dir, { write: true });
 }
 
 // ------------------------------------------------------------------ snap
@@ -265,11 +370,12 @@ async function cmdSelftest(dir) {
 
 // ------------------------------------------------------------------ main
 const dir = positional[0] ? resolve(positional[0]) : null;
-const usage = 'usage: node va.mjs <new|build|check|snap> <video dir> [options] | node va.mjs selftest [project dir]';
+const usage = 'usage: node va.mjs <new|build|check|matte|snap> <video dir> [options] | node va.mjs selftest [project dir]';
 if (cmd === 'selftest') await cmdSelftest(dir);
 else if (!cmd || !dir) die(usage);
 else if (cmd === 'new') await cmdNew(dir);
 else if (cmd === 'build') await cmdBuild(dir, { write: true });
 else if (cmd === 'check') await cmdBuild(dir, { write: false });
+else if (cmd === 'matte') await cmdMatte(dir);
 else if (cmd === 'snap') cmdSnap(dir);
 else die(usage);

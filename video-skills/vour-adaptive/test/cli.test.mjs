@@ -138,3 +138,94 @@ test('build adds the screen recording element only in talk mode with media.scree
   assert.equal(run('build', g).status, 0);
   assert.doesNotMatch(readFileSync(join(g, 'comp', 'index.html'), 'utf8'), /id="screen"/);
 });
+
+// ------------------------------------------------------------------ matte
+const MATTE_PY = join(HERE, '..', '..', 'Skills-editing-type', 'library', 'lightbox', 'scripts', 'matte.py');
+/** A stand-in for python: records its arguments and writes one fg_<k>.webm per range, as matte.py does. */
+function fakePython() {
+  const py = join(root, 'fakepy.sh');
+  writeFileSync(py, '#!/bin/sh\nshift 2\nscript=$1; dir=$2; shift 2\necho "$script $*" > "$dir/work/matte-args.txt"\n'
+    + 'k=0; for r in "$@"; do printf webm > "$dir/work/fg_$k.webm"; k=$((k+1)); done\n', { mode: 0o755 });
+  return py;
+}
+const matte = (d, env) => spawnSync('node', [va, 'matte', d], { encoding: 'utf8', env: { ...process.env, ...env } });
+
+test('matte with VA_DRY=1 prints one matte.py command with the lightbox beat range and touches nothing', () => {
+  const d = fresh('m1');
+  ok('new', d, '--mode', 'talk', '--format', 'v', '--take', take);
+  const plan = readFileSync(join(d, 'comp', 'assets', 'plan.js'), 'utf8');
+  const r = matte(d, { VA_DRY: '1', VOUR_EDITOR_PY: '/opt/py/bin/python' });
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const lines = r.stdout.trim().split('\n');
+  assert.equal(lines.length, 1, r.stdout);
+  assert.equal(lines[0], `/opt/py/bin/python -X utf8 ${MATTE_PY} ${d} 9-13`);
+  assert.equal(readFileSync(join(d, 'comp', 'assets', 'plan.js'), 'utf8'), plan);
+  assert.equal(existsSync(join(d, 'comp', 'assets', 'media', 'fg_0.webm')), false);
+});
+
+test('matte picks every cut-out lightbox beat (subject default in talk mode), skips subject none', () => {
+  const d = fresh('m2');
+  ok('new', d, '--mode', 'talk', '--format', 'v', '--take', take);
+  editPlan(d, (p) => {
+    p.beats[1] = { ...p.beats[1], register: 'lightbox', obj: 'lock' };          // no subject: cutout in talk mode
+    p.beats[4] = { ...p.beats[4], register: 'lightbox', obj: 'globe', subject: 'none' };
+  });
+  const r = matte(d, { VA_DRY: '1' });
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  assert.match(r.stdout.trim(), / 1\.3-5 9-13$/);
+});
+
+test('matte is skipped for a 16:9 project and in screen mode', () => {
+  const h = fresh('m3');
+  ok('new', h, '--mode', 'talk', '--format', 'h', '--take', take);
+  const rh = matte(h, { VA_DRY: '1' });
+  assert.equal(rh.status, 0, rh.stderr);
+  assert.doesNotMatch(rh.stdout, /matte\.py/);
+  assert.match(rh.stdout, /skipped.*16:9/);
+  const s = fresh('m4');
+  ok('new', s, '--mode', 'screen', '--format', 'v', '--take', take);
+  const rs = matte(s, { VA_DRY: '1' });
+  assert.equal(rs.status, 0, rs.stderr);
+  assert.doesNotMatch(rs.stdout, /matte\.py/);
+  assert.match(rs.stdout, /skipped.*screen mode/);
+});
+
+test('matte copies work/fg_<k>.webm, writes beat.fg into plan.js (only that field), rebuilds and adds the clip', () => {
+  const d = fresh('m5');
+  ok('new', d, '--mode', 'talk', '--format', 'v', '--take', take);
+  const py = fakePython();
+  const planFile = join(d, 'comp', 'assets', 'plan.js');
+  const before = readFileSync(planFile, 'utf8');
+  const r = matte(d, { VOUR_EDITOR_PY: py });
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  assert.equal(readFileSync(join(d, 'work', 'matte-args.txt'), 'utf8').trim(), `${MATTE_PY} 9-13`);
+  assert.equal(readFileSync(join(d, 'comp', 'assets', 'media', 'fg_0.webm'), 'utf8'), 'webm');
+  const after = readFileSync(planFile, 'utf8');
+  // the only change: one property appended to beat 3 (and the comma that separates it)
+  assert.equal(after.match(/"fg":/g).length, 1);
+  assert.equal(after.replace(',\n      "fg": "assets/media/fg_0.webm"', ''), before);
+  const resolved = readFileSync(join(d, 'comp', 'assets', 'plan.resolved.js'), 'utf8');
+  assert.match(resolved, /derived by `va build`/);
+  assert.match(resolved, /"fg": "assets\/media\/fg_0\.webm"/);
+  const html = readFileSync(join(d, 'comp', 'index.html'), 'utf8');
+  assert.match(html, /<video id="fg-3" class="clip fg" src="assets\/media\/fg_0\.webm" data-start="9" data-duration="4" data-track-index="13" muted playsinline><\/video>/);
+  // running again replaces the field and the clip instead of adding a second one
+  assert.equal(matte(d, { VOUR_EDITOR_PY: py }).status, 0);
+  assert.equal(readFileSync(planFile, 'utf8'), after);
+  assert.equal(readFileSync(join(d, 'comp', 'index.html'), 'utf8').match(/id="fg-3"/g).length, 1);
+});
+
+test('matte keeps a hand-written plan.js byte-stable apart from the fg field', () => {
+  const d = fresh('m6');
+  ok('new', d, '--mode', 'talk', '--format', 'v', '--take', take);
+  const planFile = join(d, 'comp', 'assets', 'plan.js');
+  // the template's own JS-literal style (single quotes, one beat per line), with the new project's media path
+  const tpl = readFileSync(join(HERE, '..', 'template', 'comp', 'assets', 'plan.js'), 'utf8')
+    .replace("take: 'media/take.mp4'", "take: 'assets/media/talk.mp4'");
+  writeFileSync(planFile, tpl);
+  const r = matte(d, { VOUR_EDITOR_PY: fakePython() });
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  assert.doesNotMatch(r.stdout, /rewritten in full/);
+  assert.equal(readFileSync(planFile, 'utf8'),
+    tpl.replace("keyword: [['sendiri', 9.9]] }", "keyword: [['sendiri', 9.9]], fg: 'assets/media/fg_0.webm' }"));
+});

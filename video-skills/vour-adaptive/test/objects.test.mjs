@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GRAPHITE_OBJECTS } from '../lib/graphite-objects.mjs';
+import { LIGHTBOX_OBJECTS } from '../lib/lightbox-objects.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ASSETS = join(HERE, '..', 'template', 'comp', 'assets');
@@ -42,4 +43,18 @@ test('GRAPHITE_OBJECTS lists the V2 library ids then the Graphite card objects',
   assert.ok(v2.includes('server') && cards.includes('clock'), `parse failed: ${v2} / ${cards}`);
   assert.deepEqual(GRAPHITE_OBJECTS, [...v2, ...cards]);
   assert.equal(new Set(GRAPHITE_OBJECTS).size, GRAPHITE_OBJECTS.length, 'duplicate ids');
+});
+
+const LB = join(HERE, '..', '..', 'Skills-editing-type', 'library', 'lightbox', 'template');
+
+test('LIGHTBOX_OBJECTS lists the ids Lightbox hero() renders: the V2 library of its v2-models.js', () => {
+  // objects.js hero() builds model3D(id) from ./v2-models.js; that file must be the one copied as objects3d.js
+  const objects = readFileSync(join(LB, 'objects.js'), 'utf8');
+  assert.match(objects, /import \{\s*model3D\s*\} from '\.\/v2-models\.js'/);
+  assert.match(objects, /export function hero\([^)]*\)\s*\{[\s\S]*?model3D\(id,/);
+  const lbModels = readFileSync(join(LB, 'v2-models.js'), 'utf8');
+  assert.ok(readFileSync(join(ASSETS, 'objects3d.js'), 'utf8').startsWith(lbModels), 'Lightbox v2-models.js differs from objects3d.js');
+  const ids = literalKeys(lbModels, 'const library=');
+  assert.ok(ids.includes('terminal') && ids.includes('lens'), `parse failed: ${ids}`);
+  assert.deepEqual(LIGHTBOX_OBJECTS, ids);
 });

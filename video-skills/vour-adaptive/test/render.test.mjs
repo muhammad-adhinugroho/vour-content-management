@@ -135,3 +135,27 @@ test('selftest writes the graphite comparison sheet', { skip }, () => {
   if (/no Graphite reference/.test(result.stdout)) return;
   assert.ok(existsSync(join(proj, 'work', 'compare_graphite.png')));
 });
+
+test('lightbox beat (9:16): white soft-light stage, the 3D object carries more detail than the stage corners', { skip }, async () => {
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  const plan = await resolved();
+  const beat = plan.beats.find((b) => b.register === 'lightbox');
+  assert.equal(beat.obj, 'terminal');
+  const png = snapAt(mid(beat));
+  assert.ok(existsSync(png), `missing lightbox snapshot at ${mid(beat)} s`);
+  const { mean } = stats(gray(png));
+  assert.ok(mean > 225, `lightbox frame mean luma ${mean.toFixed(1)} not above 225`);
+  // object square as in registers/lightbox.js lightboxLayout (no list, no cut-out): side 0.66 W centred (0.5 W, 0.49 H)
+  const [W, H] = [1080, 1920];
+  const S = Math.round(0.66 * W), cx = 0.5 * W, cy = 0.49 * H;
+  const object = edgeDensity(png, [Math.round(cx - S * 0.3), Math.round(cy - S * 0.3), Math.round(S * 0.6), Math.round(S * 0.6)]);
+  const c = Math.round(0.18 * W);
+  const corners = [[0, 0], [W - c, 0], [0, H - c], [W - c, H - c]].map(([x, y]) => edgeDensity(png, [x, y, c, c]));
+  assert.ok(object > 4 * Math.max(...corners) && object > 0.01,
+    `object edge density ${object.toFixed(4)} vs stage corners ${corners.map((v) => v.toFixed(4)).join(' ')}`);
+  // the stage is a light, soft gradient: every corner stays light
+  for (const [x, y] of [[0, 0], [W - c, 0], [0, H - c], [W - c, H - c]]) {
+    const s = stats(gray(png, `${c}:${c}:${x}:${y}`));
+    assert.ok(s.mean > 200, `stage corner at ${x},${y} mean ${s.mean.toFixed(1)}`);
+  }
+});

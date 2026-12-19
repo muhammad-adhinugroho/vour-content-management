@@ -16,7 +16,7 @@ const skip = process.env.VA_RENDER !== '1' && 'set VA_RENDER=1 to run the page t
 
 const ok = (...args) => execFileSync('node', [va, ...args], { encoding: 'utf8' });
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2',
-  '.mp4': 'video/mp4', '.png': 'image/png', '.json': 'application/json' };
+  '.mp4': 'video/mp4', '.webm': 'video/webm', '.png': 'image/png', '.json': 'application/json' };
 
 function serve(dir) {
   const server = createServer((req, res) => {
@@ -78,7 +78,7 @@ function setFaceX(proj, x) {
   ok('build', proj);
 }
 
-let root, proj;
+let root, proj, projFg, fgSnap;
 const snaps = {};
 before(() => {
   if (skip) return;
@@ -99,6 +99,23 @@ before(() => {
     copyFileSync(join(proj, 'work', 'snap', 'at-7s.png'), snaps[x]);
   }
   setFaceX(proj, 0.2);
+
+  // a second project whose lightbox beat has a speaker cut-out and a list: a stand-in matte (VP9 + alpha, opaque blue
+  // box at x 270-810, y 1100-1800, transparent elsewhere), wired in the way `va matte` does it (beat.fg + build)
+  projFg = join(root, 'fg');
+  ok('new', projFg, '--mode', 'talk', '--format', 'v', '--take', take);
+  execFileSync(FFMPEG, ['-y', '-v', 'error', '-f', 'lavfi', '-i', 'color=c=black@0.0:s=1080x1920:r=30:d=4,format=rgba',
+    '-f', 'lavfi', '-i', 'color=c=0x2050c0:s=540x700:r=30:d=4,format=rgba',
+    '-filter_complex', '[0][1]overlay=270:1100:format=auto,format=yuva420p', '-t', '4',
+    '-c:v', 'libvpx-vp9', '-pix_fmt', 'yuva420p', '-auto-alt-ref', '0', '-b:v', '0', '-crf', '40', '-deadline', 'realtime', '-cpu-used', '8',
+    join(projFg, 'comp', 'assets', 'media', 'fg_0.webm')]);
+  const pf = join(projFg, 'comp', 'assets', 'plan.js');
+  writeFileSync(pf, readFileSync(pf, 'utf8').replace('"subject": "cutout",',
+    '"subject": "cutout",\n      "fg": "assets/media/fg_0.webm",\n      "list": ["Baca repo", "Tulis tes", "Kirim PR"],'));
+  ok('build', projFg);
+  ok('snap', projFg, '11');
+  fgSnap = join(root, 'fg-11.png');
+  copyFileSync(join(projFg, 'work', 'snap', 'at-11s.png'), fgSnap);
 });
 after(() => { if (root && !process.env.VA_KEEP) rmSync(root, { recursive: true, force: true }); });
 
@@ -249,4 +266,109 @@ test('WebGL is created only when a register in the plan declares uses3D', { skip
     return { flat: await seen(false), threeD: await seen(true) };`);
   assert.equal(r.flat, 'none');
   assert.equal(r.threeD, 'object');
+});
+
+/** Serialised visible state plus a hash of the WebGL canvas, for seek-purity checks. */
+const SER = `
+    const sha = async (str) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str)))].map((x) => x.toString(16).padStart(2, '0')).join('');
+    const ser = async () => JSON.stringify({ stage: await sha(q('#stage').outerHTML), headline: q('#headline').outerHTML,
+      list: [...document.querySelectorAll('.lb-list')].map((n) => n.outerHTML),
+      fg: [...document.querySelectorAll('video.fg')].map((v) => [v.id, v.style.opacity]),
+      glwrap: q('#glwrap').getAttribute('style'), talk: [cs('#talk').opacity, q('#talk').style.maskImage], gl: await sha(q('#gl').toDataURL('image/png')) });
+    const run = async (a, b) => { renderAt(a); const x = await ser(); renderAt(b); const mid = await ser(); renderAt(a); return [x, mid, await ser()]; };`;
+
+test('lightbox beat: seeking a → b → a gives identical DOM and identical WebGL pixels', { skip }, async () => {
+  const r = await probe(proj, `
+    const { renderAt } = window.__va;
+    ${SER}
+    return { viaGraphite: await run(11, 2), viaFace: await run(11, 7), inBeat: await run(12.5, 9.2), wipe: await run(9.2, 12.5) };`);
+  for (const [name, [first, mid, again]] of Object.entries(r)) {
+    assert.notEqual(mid, first, `${name}: probe seek did not change the frame`);
+    assert.deepEqual(JSON.parse(again), JSON.parse(first), name);
+  }
+});
+
+test('lightbox beat: the 3D layer draws the hero, the take shows only during the circle wipe', { skip }, async () => {
+  const { LIGHTBOX_OBJECTS } = await import('../lib/lightbox-objects.mjs');
+  const r = await probe(proj, `
+    const { renderAt } = window.__va;
+    renderAt(11);
+    const gl = q('#gl'); const c = document.createElement('canvas'); c.width = gl.width; c.height = gl.height;
+    const g = c.getContext('2d'); g.drawImage(gl, 0, 0);
+    const px = g.getImageData(0, 0, c.width, c.height).data;
+    let filled = 0; for (let i = 3; i < px.length; i += 4) if (px[i] > 8) filled++;
+    const { lightboxObjects } = await import('./assets/lightbox3d.js');
+    const at11 = { glwrap: cs('#glwrap').display, talk: cs('#talk').opacity, mask: q('#talk').style.maskImage, clip: q('#headline').style.clipPath };
+    renderAt(9.2);
+    const wipe = { talk: cs('#talk').opacity, mask: q('#talk').style.maskImage, clip: q('#headline').style.clipPath };
+    renderAt(7);
+    const face = { talk: cs('#talk').opacity, mask: q('#talk').style.maskImage, clip: q('#headline').style.clipPath, glwrap: cs('#glwrap').display };
+    return { filled: filled / (px.length / 4), lightboxObjects, at11, wipe, face };`);
+  assert.ok(r.filled > 0.05, `3D canvas only ${(r.filled * 100).toFixed(1)} % drawn`);
+  assert.deepEqual(r.lightboxObjects, LIGHTBOX_OBJECTS);
+  assert.deepEqual(r.at11, { glwrap: 'block', talk: '0', mask: '', clip: '' });
+  assert.equal(r.wipe.talk, '1');
+  assert.match(r.wipe.mask, /radial-gradient\(/);
+  assert.match(r.wipe.clip, /circle\(/);
+  assert.deepEqual(r.face, { talk: '1', mask: '', clip: '', glwrap: 'none' });
+});
+
+test('lightbox with beat.fg and beat.list: the cut-out clip and glass cards show only on the beat, seeks stay pure', { skip }, async () => {
+  const r = await probe(projFg, `
+    const { renderAt } = window.__va;
+    const fg = () => q('#fg-3');
+    const look = () => ({ fg: fg() ? [fg().className, cs('#fg-3').opacity, fg().muted, fg().dataset.start, fg().dataset.duration] : null,
+      cards: [...document.querySelectorAll('.lb-list .lb-card')].map((c) => [c.querySelector('.lb-tx').textContent, getComputedStyle(c).visibility, Number(getComputedStyle(c).opacity)]),
+      // the cut-out sits over the 3D layer and under the headline
+      order: fg() ? [fg().previousElementSibling?.id, Number(cs('#fg-3').zIndex)] : null });
+    renderAt(11); const on = look();
+    renderAt(9.5); const early = look();
+    renderAt(7); const off = look();
+    ${SER}
+    const pure = [await run(11, 7), await run(11, 2), await run(10.2, 12.7)];
+    // a page without the declared clip (no build since matte): mount creates the same element
+    fg().remove(); renderAt(7); renderAt(11); const made = look();
+    return { on, early, off, pure, made };`);
+  assert.deepEqual(r.on.fg, ['clip fg', '1', true, '9', '4']);
+  assert.deepEqual(r.on.cards, [['Baca repo', 'visible', 1], ['Tulis tes', 'visible', 1], ['Kirim PR', 'visible', 1]]);
+  assert.deepEqual(r.on.order, ['glwrap', 3]);
+  assert.deepEqual(r.early.cards.map((c) => c[1]), ['visible', 'hidden', 'hidden']);
+  assert.equal(r.off.fg[1], '0');
+  assert.deepEqual(r.off.cards, []);
+  for (const [first, mid, again] of r.pure) {
+    assert.notEqual(mid, first, 'probe seek did not change the frame');
+    assert.equal(again, first);
+  }
+  assert.deepEqual(r.made.fg, ['clip fg', '1', true, '9', '4']);
+  assert.deepEqual(r.made.order, ['glwrap', 3]);
+});
+
+test('lightbox cut-out is composited in the HyperFrames snapshot: the matte over the stage, transparent elsewhere', { skip }, () => {
+  const rgb = (crop) => {
+    const b = execFileSync(FFMPEG, ['-v', 'error', '-i', fgSnap, '-vf', `crop=${crop},format=rgb24`, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'],
+      { maxBuffer: 64 * 1024 * 1024 });
+    const m = [0, 0, 0];
+    for (let i = 0; i < b.length; i += 3) for (let k = 0; k < 3; k++) m[k] += b[i + k];
+    return m.map((v) => v / (b.length / 3));
+  };
+  // below the list cards, inside the matte's opaque box: the matte colour (0x2050c0)
+  const [r, g, b] = rgb('400:150:340:1600');
+  assert.ok(b > 150 && r < 70 && g < 110, `cut-out region is rgb(${r.toFixed(0)}, ${g.toFixed(0)}, ${b.toFixed(0)}), not the matte`);
+  // outside the box the matte is transparent: the white stage shows
+  const side = rgb('160:150:890:1600');
+  assert.ok(Math.min(...side) > 190, `stage beside the cut-out is rgb(${side.map((v) => v.toFixed(0)).join(', ')})`);
+});
+
+test('a lightbox beat in a 16:9 plan is refused by the runtime with a clear error', { skip }, async () => {
+  const r = await probe(proj, `
+    const { createRuntime } = await import('./assets/runtime.js');
+    const regs = {};
+    for (const n of ['face', 'screen', 'graphite', 'lightbox', 'canvas']) regs[n] = (await import('./assets/registers/' + n + '.js')).default;
+    const { PLAN } = window.__va;
+    const host = document.createElement('div');
+    host.innerHTML = '<div id="stage"></div><video id="talk"></video><div id="subject"></div><div id="glwrap"><canvas id="gl"></canvas></div><div id="headline"></div><div id="caps"></div>';
+    document.body.appendChild(host);
+    try { createRuntime({ root: host, plan: { ...PLAN, format: 'h' }, registers: regs }); return { threw: null }; }
+    catch (e) { return { threw: String(e.message) }; }`);
+  assert.match(r.threw ?? '', /beat 3: register "lightbox" has no 16:9 layout; run va build/);
 });

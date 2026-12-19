@@ -27,3 +27,18 @@ export function inkFor(hex) {
   const L = 0.2126 * lin(n >> 16) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255);
   return L > 0.45 ? '#111111' : '#ffffff';
 }
+
+/**
+ * Error message when a beat's register module has no layout for the plan's format (module.formats), else null.
+ * `va build` swaps such registers (lightbox → canvas in 16:9); a plan that skipped it must not render a broken stage.
+ */
+export function formatError(plan, registers) {
+  const name = plan.format === 'h' ? '16:9' : '9:16';
+  for (const [i, b] of (plan.beats || []).entries()) {
+    const formats = registers[b.register]?.formats;
+    if (formats && !formats.includes(plan.format)) {
+      return `vour-adaptive: beat ${i}: register "${b.register}" has no ${name} layout; run va build so the plan is normalised for format "${plan.format}"`;
+    }
+  }
+  return null;
+}
