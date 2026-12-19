@@ -46,6 +46,8 @@ struct VideoStudioView: View {
   @Environment(EngineProcessManager.self) private var manager
   @Environment(\.colorScheme) private var scheme
   @State private var loadAttempt = 0
+  @State private var confirmDelete = false
+  @State private var expandedPhases = Set<Int>()
   @State private var studio: VideoStudioViewModel
   init(id: String) { _studio = State(initialValue: VideoStudioViewModel(id: id)) }
   private var colors: VCMTheme { scheme == .dark ? .dark : .light }
@@ -69,6 +71,18 @@ struct VideoStudioView: View {
       .onDisappear {
         manager.onSSEEvent = nil
         studio.close()
+      }
+      .confirmationDialog(
+        "Delete this video?", isPresented: $confirmDelete, titleVisibility: .visible
+      ) {
+        Button("Move to Trash", role: .destructive) {
+          let id = studio.id
+          studio.perform { try await desk.deleteEdit(id) }
+        }
+      } message: {
+        Text(
+          "\"\(studio.detail["edit"]["title"].string)\" and its project folder move to the Trash. You can restore them from Finder."
+        )
       }
       .onReceive(NotificationCenter.default.publisher(for: .studioCommand)) { event in
         if studio.saved != nil, let name = event.object as? String { studio.command(name) }
@@ -138,8 +152,12 @@ struct VideoStudioView: View {
         Label("Edits", systemImage: "chevron.left")
       }
       VourLogo(size: DeskUI.controlHeight)
-      Text(studio.detail["edit"]["title"].string).font(.headline).lineLimit(1)
-        .frame(maxWidth: .infinity, alignment: .leading).windowDragArea()
+      EditableTitle(title: studio.detail["edit"]["title"].string) { studio.rename(to: $0) }
+      Button {
+        confirmDelete = true
+      } label: {
+        Image(systemName: "trash")
+      }.help("Delete this video").accessibilityLabel("Delete video")
       HStack {
         Chips(
           AspectPreset.allCases.map(\.rawValue),
@@ -188,29 +206,56 @@ struct VideoStudioView: View {
         }
       }
       Text(studio.detail["edit"]["status"].string.capitalized).foregroundStyle(.secondary)
-      ForEach(studio.detail["progressSteps"].array, id: \.self) { step in
-        let current = studio.run["currentStepIndex"].int
-        HStack(alignment: .top) {
-          Image(
-            systemName: step["step"].int < current
-              ? "checkmark.circle.fill" : "\(step["step"].int).circle")
-          Text(step["label"].string).fixedSize(horizontal: false, vertical: true)
-        }.foregroundStyle(current == step["step"].int ? colors.fg : colors.muted)
-      }
-      Divider()
       ScrollView {
         VStack(alignment: .leading, spacing: 8) {
-          ForEach(studio.run["steps"].array.reversed(), id: \.self) { step in
-            Text(step["label"].string).font(.caption).lineLimit(4)
-          }
-        }
+          ForEach(stepGroups, id: \.phase) { group in phaseRow(group) }
+        }.frame(maxWidth: .infinity, alignment: .leading)
       }
       if studio.run != .null {
         Button("Stop agent") { studio.perform { _ = try await studio.api.stopRun(id: studio.id) } }
+      } else if studio.canContinue {
+        Button("Continue agent") { studio.continueAgent() }.working(studio.continuing, "Continuing")
       }
       Button("Show in Finder") { NSWorkspace.shared.open(studio.directory) }
     }
   }
+  private var stepGroups: [AgentStepGroup] {
+    AgentSteps.groups(steps: studio.shownSteps, phases: studio.detail["progressSteps"].array)
+  }
+
+  private func phaseRow(_ group: AgentStepGroup) -> some View {
+    let running = studio.run != .null
+    let current = studio.run["currentStepIndex"].int
+    let isCurrent = running && current == group.phase
+    let reached = stepGroups.filter { !$0.steps.isEmpty }.map(\.phase).max() ?? 0
+    let finished = ["ready", "approved"].contains(studio.detail["edit"]["status"].string)
+    let done = running ? group.phase < current : (finished || group.phase < reached)
+    return DisclosureGroup(
+      isExpanded: Binding(
+        get: { isCurrent || expandedPhases.contains(group.phase) },
+        set: { open in
+          if open { expandedPhases.insert(group.phase) } else { expandedPhases.remove(group.phase) }
+        })
+    ) {
+      VStack(alignment: .leading, spacing: 4) {
+        ForEach(group.steps, id: \.self) { step in
+          HStack(alignment: .top, spacing: 6) {
+            Image(systemName: AgentSteps.symbol(for: step["type"].string)).frame(width: 14)
+            Text(step["label"].string).lineLimit(3).fixedSize(horizontal: false, vertical: true)
+          }.font(.caption).help(step["detail"].string)
+        }
+      }.padding(.top, 4)
+    } label: {
+      HStack(alignment: .top, spacing: 6) {
+        Image(
+          systemName: done
+            ? "checkmark.circle.fill" : (isCurrent ? "\(group.phase).circle.fill" : "\(group.phase).circle"))
+        Text(group.label).fixedSize(horizontal: false, vertical: true)
+        if !group.steps.isEmpty { Text("\(group.steps.count)").font(.caption).foregroundStyle(colors.muted) }
+      }
+    }.foregroundStyle(isCurrent ? colors.fg : colors.muted)
+  }
+
   private var inspector: some View {
     VStack(alignment: .leading, spacing: DeskUI.gap) {
       Chips(["Chat", "Edit", "Script", "Checks"], selection: $studio.inspector)
@@ -280,14 +325,6 @@ struct VideoStudioView: View {
         }
       }
       Text(String(format: "At %.2fs", studio.time)).font(.caption).foregroundStyle(.secondary)
-      HStack {
-        Button("Change title") { studio.note = "Change the title here to " }
-        Button("Cut here") { studio.note = "Cut from here." }
-      }
-      Button("Ask AI to reflow composition") {
-        studio.note =
-          "Reflow the composition for \(studio.nle.aspectRatio.width) × \(studio.nle.aspectRatio.height). Keep all captions and subjects visible."
-      }
       AISelector(provider: $studio.agent, modelID: $studio.modelID, agentOnly: true)
       TextField("Describe the change at this frame", text: $studio.note, axis: .vertical)
         .studioTextField().onSubmit { studio.sendNote(stopAndSend: studio.run != .null) }

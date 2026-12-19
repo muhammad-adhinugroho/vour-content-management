@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { buildToolEnv } from "../paths";
 import { eventBus } from "../events/bus";
+import { describeStep } from "./steps";
 
 export type CliAgentId = "claude" | "codex" | "opencode" | "freebuff" | "antigravity";
 
@@ -24,6 +25,8 @@ export interface AgentStepEvent {
   type?: string;
   label: string;
   detail?: string;
+  /** Which of the six PROGRESS_STEPS this step belongs to (1..6). */
+  phase?: number;
   ok?: boolean;
   ts: number;
 }
@@ -185,37 +188,20 @@ export function stopActiveRun(editId: string): boolean {
 
 function inferStepIndex(label: string, detail = ""): number {
   const text = `${label} ${detail}`.toLowerCase();
+  const va = text.match(/va\.mjs\s+([a-z]+)/)?.[1];
+  if (va) {
+    if (va === "new") return 1;
+    if (va === "words") return 2;
+    if (va === "build" || va === "matte" || va === "reframe") return 4;
+    if (va === "render" || va === "finish") return 5;
+    if (va === "snap" || va === "check" || va === "selftest") return 6;
+  }
   if (/doctor|env\.sh|status\.py|which |check.*tool|hf --version/.test(text)) return 1;
   if (/plan|script|transcribe|words\.json|scenes\.js|plan\.js|todo/.test(text)) return 2;
   if (/assets|models|\.glb|cutout|sfx|copy|curl|yt-dlp|gather|matte/.test(text)) return 3;
   if (/render|hf render|mix_dual|ffmpeg.*final|delivery/.test(text)) return 5;
   if (/snapshot|check-captions|hf check|final-sheet|look\.jpg/.test(text)) return 6;
   return 4;
-}
-
-function describeToolCall(name: string, input: any = {}): { type: string; label: string; detail: string } {
-  const cmd = String(input?.command ?? "");
-  const fp = String(input?.file_path ?? input?.notebook_path ?? "");
-  const base = fp ? path.basename(fp) : "";
-  switch (name) {
-    case "Bash":
-      return {
-        type: /\bhf render|ffmpeg/.test(cmd) ? "render" : "run",
-        label: String(input?.description || cmd.split("\n")[0] || "Running command").slice(0, 96),
-        detail: cmd.slice(0, 300),
-      };
-    case "Write":
-      return { type: "write", label: `Writing ${base || "file"}`, detail: fp };
-    case "Edit":
-    case "MultiEdit":
-      return { type: "write", label: `Updating ${base || "file"}`, detail: fp };
-    case "Read":
-      return { type: "read", label: `Reading ${base || "file"}`, detail: fp };
-    case "Skill":
-      return { type: "skill", label: `Loading ${input?.skill || "editing"} skill`, detail: String(input?.args || "") };
-    default:
-      return { type: "run", label: String(name || "Working"), detail: "" };
-  }
 }
 
 export async function startAgentRun(opts: {
@@ -358,12 +344,11 @@ export async function startAgentRun(opts: {
           if (ev.type === "text" && typeof part.text === "string" && part.text.trim()) {
             finalText += (finalText ? "\n" : "") + part.text.trim();
           } else if (ev.type === "tool_use" || part.type === "tool") {
-            const label = String(part.tool || ev.tool || "Running tool").slice(0, 96);
-            const detail = JSON.stringify(part.state?.input || part.input || "").slice(0, 220);
-            const nextIdx = Math.max(runState.currentStepIndex, inferStepIndex(label, detail));
+            const desc = describeStep(String(part.tool || ev.tool || ""), part.state?.input ?? part.input);
+            const nextIdx = Math.max(runState.currentStepIndex, inferStepIndex(desc.label, desc.detail));
             runState.currentStepIndex = nextIdx;
-            runState.stepLabel = PROGRESS_STEPS[nextIdx - 1]?.label ?? label;
-            runState.steps.push({ id: String(part.id || `oc-${Date.now()}`), kind: "tool", label, detail, ts: Date.now() });
+            runState.stepLabel = PROGRESS_STEPS[nextIdx - 1]?.label ?? desc.label;
+            runState.steps.push({ id: String(part.id || `oc-${Date.now()}`), kind: "tool", type: desc.type, label: desc.label, detail: desc.detail, phase: nextIdx, ts: Date.now() });
             eventBus.emit("run", { editId: opts.editId, active: getActiveRun(opts.editId) }, { editId: opts.editId });
           } else if (ev.type === "step_finish" && part.reason && part.reason !== "stop" && part.reason !== "tool-calls") {
             ok = false;
@@ -380,12 +365,11 @@ export async function startAgentRun(opts: {
             if (su.conversation_id) runState.sessionId = String(su.conversation_id);
             const stype = String(su.step_type || "");
             if (stype && stype !== "user_input" && stype !== "agent_response") {
-              const label = stype.replace(/_/g, " ");
-              const detail = String(su.command || su.path || su.tool_name || "").slice(0, 200);
-              const nextIdx = Math.max(runState.currentStepIndex, inferStepIndex(label, detail));
+              const desc = describeStep(String(su.tool_name || stype), { command: su.command, path: su.path, file_path: su.path, pattern: su.query });
+              const nextIdx = Math.max(runState.currentStepIndex, inferStepIndex(desc.label, desc.detail));
               runState.currentStepIndex = nextIdx;
-              runState.stepLabel = PROGRESS_STEPS[nextIdx - 1]?.label ?? label;
-              runState.steps.push({ id: `agy-${su.step_index ?? Date.now()}`, kind: "tool", label, detail, ts: Date.now() });
+              runState.stepLabel = PROGRESS_STEPS[nextIdx - 1]?.label ?? desc.label;
+              runState.steps.push({ id: `agy-${su.step_index ?? Date.now()}`, kind: "tool", type: desc.type, label: desc.label, detail: desc.detail, phase: nextIdx, ts: Date.now() });
               eventBus.emit("run", { editId: opts.editId, active: getActiveRun(opts.editId) }, { editId: opts.editId });
             }
             if (typeof su.text_delta === "string") finalText += su.text_delta;
@@ -405,7 +389,7 @@ export async function startAgentRun(opts: {
         if (ev.type === "assistant" && Array.isArray(ev.message?.content)) {
           for (const block of ev.message.content) {
             if (block?.type === "tool_use") {
-              const desc = describeToolCall(block.name, block.input);
+              const desc = describeStep(block.name, block.input);
               const nextIdx = Math.max(runState.currentStepIndex, inferStepIndex(desc.label, desc.detail));
               runState.currentStepIndex = nextIdx;
               runState.stepLabel = PROGRESS_STEPS[nextIdx - 1]?.label ?? desc.label;
@@ -415,6 +399,7 @@ export async function startAgentRun(opts: {
                 type: desc.type,
                 label: desc.label,
                 detail: desc.detail,
+                phase: nextIdx,
                 ts: Date.now(),
               });
               eventBus.emit("run", { editId: opts.editId, active: getActiveRun(opts.editId) }, { editId: opts.editId });

@@ -56,6 +56,12 @@ enum Module: String, CaseIterable {
     videoID = nil
     deckID = nil
   }
+
+  /// Moves the edit to the Trash (engine side) and leaves the editor if it was open.
+  func deleteEdit(_ id: String) async throws {
+    _ = try await api.deleteEdit(id: id)
+    if videoID == id { back() }
+  }
 }
 
 struct AppShellView: View {

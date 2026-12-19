@@ -51,6 +51,9 @@ final class VideoStudioViewModel {
   var inspector = "Chat"
   var effects: [SFXItem] = []
   var run: JSON = .null
+  /// Steps of the most recent run, kept after it ends so the panel still explains what happened.
+  var lastSteps: JSON = []
+  var continuing = false
   var exporting = false
   var sending = false
   var recording = false
@@ -113,6 +116,7 @@ final class VideoStudioViewModel {
       agent = detail["edit"]["agent"].string
       modelID = detail["edit"]["modelId"].string
       run = detail["activeRun"]
+      if run != .null { lastSteps = run["steps"] }
       nle = try await api.fetchNLE(id: id)
       try Task.checkCancellation()
       saved = nle
@@ -125,7 +129,10 @@ final class VideoStudioViewModel {
         guard let self, let message = try? JSONDecoder().decode(JSON.self, from: data),
           message["editId"].string == self.id
         else { return }
-        if type == "run" { self.run = message["payload"]["active"] }
+        if type == "run" {
+          self.run = message["payload"]["active"]
+          if self.run != .null { self.lastSteps = self.run["steps"] }
+        }
         if type == "run" && self.run == .null {
           self.perform {
             let wasEmpty = self.entry.isEmpty
@@ -442,6 +449,30 @@ final class VideoStudioViewModel {
       _ = try await api.patch(route, ["status": "approved"])
       detail = try await api.get(route)
       status = "Approved"
+    }
+  }
+
+  /// Steps to list: the live run's, or the last finished run's.
+  var shownSteps: [JSON] { (run != .null ? run["steps"] : lastSteps).array }
+  var canContinue: Bool { run == .null && detail["canContinue"].bool }
+
+  func rename(to title: String) {
+    perform { [self] in
+      _ = try await api.renameEdit(id: id, title: title)
+      detail["edit"]["title"] = .string(title)
+      status = ""
+    }
+  }
+
+  func continueAgent() {
+    guard !continuing else { return }
+    continuing = true
+    perform { [self] in
+      defer { continuing = false }
+      _ = try await api.continueRun(id: id)
+      detail = try await api.get(route)
+      run = detail["activeRun"]
+      status = ""
     }
   }
 }
