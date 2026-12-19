@@ -1,7 +1,7 @@
 // Vour Adaptive runtime: one plan, one paused GSAP timeline, register modules seeked as a pure function of t.
 // The page renders plan.resolved.js (derived by `va build` from plan.js), never plan.js directly.
 import { PLAN } from './plan.resolved.js';
-import { activeIndex, inkFor, formatError } from './time.js';
+import { activeIndex, inkFor, formatError, accentOn } from './time.js';
 import { renderCaption, renderCta } from './caption.js';
 import face from './registers/face.js';
 import screen from './registers/screen.js';
@@ -37,6 +37,11 @@ export function createRuntime({ root, plan, registers }) {
   const accent = plan.accent || '#ff5145';
   root.style.setProperty('--accent', accent);
   root.style.setProperty('--accent-ink', inkFor(accent));
+  // the keyword on every light stage (graphite, lightbox, canvas): the accent where it reads at 3:1 on the darkest light
+  // ground (graphite #dcdcdc), else darkened toward ink just enough. Strokes, the caption pill, the CTA and dark stages
+  // keep the pure accent.
+  const accentKeyLight = accentOn(accent, '#dcdcdc', 3.0);
+  root.style.setProperty('--accent-key-light', accentKeyLight);
 
   const $ = (id) => root.querySelector('#' + id);
   const ctx = {
@@ -92,7 +97,7 @@ export function createRuntime({ root, plan, registers }) {
     const css = getComputedStyle(root);
     const v = (name) => css.getPropertyValue(name).trim();
     ctx.tokens = {
-      accent, accentInk: inkFor(accent), font: v('--font'), sigGraphite: v('--sig-graphite'), sigCanvas: v('--sig-canvas'),
+      accent, accentInk: inkFor(accent), accentKeyLight, font: v('--font'), sigGraphite: v('--sig-graphite'), sigCanvas: v('--sig-canvas'),
       capY: Number(v(vertical ? '--cap-y-v' : '--cap-y-h')), W, H,
     };
     // WebGL only when a register in this plan draws 3D (graphite, lightbox); other plans never load three

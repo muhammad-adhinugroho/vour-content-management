@@ -31,7 +31,7 @@ function line(cls, words) {
  * Split layout (graphite: title above a stage element, keyword below it): leadY / keyY place each line's centre
  * independently (0..1 of the frame height) instead of y; leadSize / keySize (px) override --lead-size / --key-size;
  * cx / maxW (px) centre the block horizontally with that width (the lines are fitted to maxW).
- * keyInk overrides the keyword colour (default var(--accent)); canvas passes the accent shade that reads on paper.
+ * keyInk overrides the keyword colour (default var(--accent)); light stages pass 'var(--accent-key-light)'.
  */
 export function renderHeadline(el, beat, t, opts = {}) {
   const lead = beat?.lead || [];

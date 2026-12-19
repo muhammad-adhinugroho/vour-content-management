@@ -52,7 +52,7 @@ A not-yet register in a plan fails `build` ("register "eclipse" arrives in phase
 - **Use when** the line is steps, structure, "ada 3 hal", relations.
 - **Look**: pale grey graph-paper card on a `#dcdcdc` ground, a grey swoosh, one greyscale 3D object with a contact
   shadow over the grid. `lead` is the title above the grid (small, dark grey), `keyword` the subtitle under it in the
-  signature face (Kaushan Script) and the accent. Slow push-in over the beat.
+  signature face (Kaushan Script) and `--accent-key-light`. Slow push-in over the beat.
 - **Fields**: `obj` (required), `lead?`, `keyword`, `sfx?`.
   `obj` is one of: `terminal`, `browser`, `chip`, `server`, `database`, `lock`, `chain`, `mic`, `habits`, `circle`,
   `globe`, `lens`, `tag`, `calendar`, `phone`, `folders`, `tiles`, `clock`, `card`, `eyes`, `free`.
@@ -67,7 +67,7 @@ A not-yet register in a plan fails `build` ("register "eclipse" arrives in phase
 - **Use when** the line is a product, a feature, a UI demo.
 - **Look**: white soft-light stage (plaster mottling, diagonal band shadow, dot grid), one 3D hero object that enters
   0.1 s after a 0.4 s circle wipe from the take, optional dark glass list cards, `lead` in dark ink and `keyword`
-  large in the accent (shared family).
+  large in `--accent-key-light` (shared family).
 - **Fields**: `obj` (required; `terminal`, `browser`, `chip`, `server`, `database`, `lock`, `chain`, `mic`, `habits`,
   `circle`, `globe`, `lens`), `list?` (at most 3 strings, shown as glass cards 01 to 03), `subject?` (`"cutout"` or
   `"none"`), `fg?` (path written by `va matte`), `lead?`, `keyword`, `sfx?`.
@@ -78,7 +78,7 @@ A not-yet register in a plan fails `build` ("register "eclipse" arrives in phase
 - **16:9**: not available; `build` swaps to `canvas` (the beat then needs an `asset`, otherwise it gets the grey
   placeholder proof). Run `matte` only in `v` projects.
 - **Limits**: the cut-out needs `va matte` (it writes `fg`, `assets/media/fg_<k>.webm`); without `fg` the stage shows no
-  speaker. `matte` is skipped in `screen` mode. The accent on white is large-text only, so keep the keyword short.
+  speaker. `matte` is skipped in `screen` mode. The keyword shade reads at large sizes only, so keep the keyword short.
   With a `list` the object shrinks and moves up to make room.
 
 ## `canvas`
@@ -86,8 +86,8 @@ A not-yet register in a plan fails `build` ("register "eclipse" arrives in phase
 - **Use when** the line is a story, proof, a quote, data, or a real photo or screenshot.
 - **Look**: cool off-white paper (`#eeecf0`, mottling, grain, faint dot grid), the proof image in a rounded window with
   a contact shadow that drops onto the paper, and a thick rounded guide line in the accent that runs in from the frame
-  edge and ends at the keyword within 0.6 s. `lead` in ink, `keyword` in Playfair Display Italic and the accent (darkened
-  just enough to read on paper). Slow push-in.
+  edge and ends at the keyword within 0.6 s. `lead` in ink, `keyword` in Playfair Display Italic and `--accent-key-light`
+  (the guide line keeps the pure accent). Slow push-in.
 - **Fields**: `asset` (required, a path under `assets/media/`, e.g. `assets/media/proof.png`), `face?` (`true`: the
   speaker holds the first half of the beat, the proof arrives at the midpoint), `lead?`, `keyword`, `sfx?`.
 - **Example**: `{"on": 13, "off": 17, "register": "canvas", "asset": "assets/media/proof.png", "face": true, "sfx": "auto", "lead": [["Hasilnya", 13.1]], "keyword": [["terbukti", 13.6]]}`

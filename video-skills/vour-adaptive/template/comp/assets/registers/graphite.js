@@ -1,6 +1,6 @@
 // `graphite`: a face-free graph-paper card (ported from library/graphite: gridSVG, swooshSVG, renderCard) with one
 // greyscale 3D object from beat.obj over the grid. Title = beat.lead (small, dark grey) above the grid; subtitle =
-// beat.keyword below it, in the signature face (--sig-graphite) and the accent. 9:16 uses Graphite's measured reel
+// beat.keyword below it, in the signature face (--sig-graphite) and --accent-key-light. 9:16 uses Graphite's measured reel
 // layout; 16:9 puts the grid at 60 % of the height with the title above and the subtitle below.
 // Everything drawn is a pure function of t: the DOM is rebuilt on mount and every style is set on every render.
 import { renderHeadline } from '../headline.js';
@@ -94,7 +94,7 @@ export default {
     state.streak.style.transform = `translate(${(age * W * 0.018).toFixed(2)}px, ${(age * -W * 0.006).toFixed(2)}px)`;
     state.path.setAttribute('stroke-dashoffset', (1 - eOut((age - 0.08) / 0.6)).toFixed(4));
     renderHeadline(ctx.headline, beat, t, {
-      signature: 'graphite', ink: '#4a4a4a', cx: L.cx, maxW: L.maxW,
+      signature: 'graphite', ink: '#4a4a4a', keyInk: 'var(--accent-key-light)', cx: L.cx, maxW: L.maxW,
       leadY: L.leadY, keyY: L.keyY, leadSize: L.leadSize, keySize: L.keySize,
     });
 

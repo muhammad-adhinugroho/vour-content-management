@@ -3,13 +3,11 @@
 // proof image from beat.asset in a rounded window with a contact shadow that drops onto the paper (Canvas `photo` /
 // `Shot` drop: 6 frames, -26 px, +2 deg, scale 1.03), and Canvas's thick rounded line, drawn in the project accent
 // instead of Canvas blue, that runs in from the frame edge and ends at the keyword over the first 0.6 s. Lead in ink
-// (#121212, shared family), keyword in --sig-canvas (Playfair italic) and the accent, darkened toward ink only as far as
-// large text needs to read on the paper (accentOn, 3.3:1; the default accent goes from #ff5145 to #e54a3f); the line
-// keeps the accent as is. The scene pushes +2.5 %/s, as Canvas object scenes do. beat.face: the first half of the beat
+// (#121212, shared family), keyword in --sig-canvas (Playfair italic) and --accent-key-light (the project-wide keyword
+// shade on light stages; the default accent goes from #ff5145 to #de483e); the line keeps the accent as is. The scene pushes +2.5 %/s, as Canvas object scenes do. beat.face: the first half of the beat
 // is the face register as is, the proof the second half.
 // No 3D. Everything drawn is a pure function of t: the DOM is built on mount and every animated style is set on render.
 import { renderHeadline } from '../headline.js';
-import { accentOn } from '../time.js';
 import face from './face.js';
 
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
@@ -225,7 +223,7 @@ export default {
     ctx.stage.style.background = PAPER;
     const age = t - state.start;
 
-    renderHeadline(ctx.headline, beat, t, { signature: 'canvas', ink: INK, keyInk: accentOn(ctx.tokens.accent, PAPER, 3.3), ...L.head });
+    renderHeadline(ctx.headline, beat, t, { signature: 'canvas', ink: INK, keyInk: 'var(--accent-key-light)', ...L.head });
 
     // the line ends at the keyword: measured once per (re)built headline, from layout boxes (no transforms involved)
     if (fresh) {

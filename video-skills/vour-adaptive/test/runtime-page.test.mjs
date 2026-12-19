@@ -198,6 +198,25 @@ test('caption position, font and size are identical on face and graphite', { ski
   assert.equal(face.centreY, Math.round(1920 * 0.8));
 });
 
+test('one keyword shade on every light stage (--accent-key-light), the pure accent on dark ones, the caption and the CTA', { skip }, async () => {
+  const r = await probe(proj, `
+    const { renderAt, PLAN } = window.__va;
+    const key = (t) => { renderAt(t); return getComputedStyle(q('#headline .hl-key')).color; };
+    const capK = (t) => { renderAt(t); const k = q('#caps .cap .cw.k'); return k && getComputedStyle(k).color; };
+    const token = getComputedStyle(q('#root')).getPropertyValue('--accent-key-light').trim();
+    const out = { token, face: key(7), graphite: key(3), lightbox: key(11), canvas: key(15),
+      capOnGraphite: capK(2.5), capOnCanvas: capK(14) };
+    renderAt((PLAN.cta.on + PLAN.cta.off) / 2);
+    out.cta = getComputedStyle(q('#caps .cta')).backgroundColor;
+    return out;`);
+  assert.equal(r.token, '#de483e', 'accentOn(#ff5145, #dcdcdc, 3.0)');
+  for (const reg of ['graphite', 'lightbox', 'canvas']) assert.equal(r[reg], 'rgb(222, 72, 62)', `${reg} keyword`);
+  assert.equal(r.face, 'rgb(255, 81, 69)', 'face (dark stage) keyword stays the pure accent');
+  assert.equal(r.capOnGraphite, 'rgb(255, 81, 69)', 'caption keyword on the dark pill stays the pure accent');
+  assert.equal(r.capOnCanvas, 'rgb(255, 81, 69)');
+  assert.equal(r.cta, 'rgb(255, 81, 69)');
+});
+
 test('at an exact beat boundary exactly one register is mounted and the previous one is unmounted', { skip }, async () => {
   const r = await probe(proj, `
     const { createRuntime } = await import('./assets/runtime.js');
@@ -454,7 +473,7 @@ test('canvas beat: the guide line draws over 0.6 s and ends at the keyword; the 
   assert.ok(x > kr && x < kr + 70, `line ends at x ${x.toFixed(0)}, keyword right edge ${kr.toFixed(0)}`);
   assert.ok(y > kt && y < kb, `line ends at y ${y.toFixed(0)}, keyword ${kt.toFixed(0)}-${kb.toFixed(0)}`);
   assert.equal(r.accent, '#ff5145');
-  assert.equal(r.keyColor, 'rgb(229, 74, 63)', 'keyword: the accent shade that reads on paper (accentOn 3.3:1)');
+  assert.equal(r.keyColor, 'rgb(222, 72, 62)', 'keyword: --accent-key-light, the one light-stage keyword shade');
   assert.match(r.keyFont, /Playfair/);
   assert.equal(r.keyStyle, 'italic');
   assert.equal(r.leadColor, 'rgb(18, 18, 18)');

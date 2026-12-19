@@ -1,8 +1,8 @@
 // `lightbox`: a white soft-light stage (ported from library/lightbox `ground('spot')` with the diagonal `band` shadow)
 // holding one 3D hero object from beat.obj (Lightbox `hero` motion and reveal), optional dark glass list cards from
 // beat.list (<= 3 strings, Lightbox `glass` + rows) and, when `va matte` wrote beat.fg, the speaker cut-out composited
-// in front of the object. Lead in dark ink, keyword in the accent and the shared family (large text only: the accent
-// on white is ~2.8:1). 9:16 only; the planner swaps lightbox to canvas in 16:9 and the runtime refuses it there.
+// in front of the object. Lead in dark ink, keyword in --accent-key-light (the light-stage keyword shade, >= 3:1) and
+// the shared family. 9:16 only; the planner swaps lightbox to canvas in 16:9 and the runtime refuses it there.
 // Everything drawn is a pure function of t: the DOM is built on mount and every animated style is set on every render.
 import { renderHeadline } from '../headline.js';
 
@@ -195,7 +195,7 @@ export default {
     state.cam.style.transform = `scale(${(1 + 0.028 * (1 - eOut(prog(age, 0, Math.max(1, len))))).toFixed(5)})`;
 
     renderHeadline(ctx.headline, beat, t, {
-      ink: '#161616', cx: L.cx, maxW: L.maxW, leadY: L.leadY, keyY: L.keyY, leadSize: L.leadSize, keySize: L.keySize,
+      ink: '#161616', keyInk: 'var(--accent-key-light)', cx: L.cx, maxW: L.maxW, leadY: L.leadY, keyY: L.keyY, leadSize: L.leadSize, keySize: L.keySize,
     });
 
     // glass list cards: house reveal (opacity + blur + slide up), the light running round the edge

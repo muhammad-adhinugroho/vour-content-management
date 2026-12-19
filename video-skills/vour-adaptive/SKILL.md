@@ -141,7 +141,9 @@ without `media.screen`, a graphite or lightbox beat without `obj`, a canvas beat
   white light, paper); never hard-code a second accent colour.
 - One font family for caption and headline (Plus Jakarta Sans, set in `comp/assets/tokens.css`). The only exception is
   the accented keyword: `graphite` uses Kaushan Script, `canvas` Playfair Display Italic. The keyword is always in the
-  accent (canvas darkens it just enough to read on paper).
+  accent: on light stages (`graphite`, `lightbox`, `canvas`) one project-wide shade, `--accent-key-light` (the accent
+  darkened toward ink just enough for 3:1 on `#dcdcdc`; unchanged if it already reads); strokes, the caption keyword on
+  its dark pill, the CTA and dark stages use the pure accent.
 - Headline is two-tier: `lead` small, `keyword` about 2 to 3.5 times larger (3.5 is the `tokens.css` default; each register sets its own sizes). The caption sits at the same place with the same
   size in every register, so keep headlines out of the bottom band.
 - Do not add fonts, colours or caption styling per register; change `tokens.css` or the plan, not a register.
