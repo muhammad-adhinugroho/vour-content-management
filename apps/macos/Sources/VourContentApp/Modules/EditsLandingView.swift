@@ -20,8 +20,30 @@ struct EditsLandingView: View {
   /// Faceless builds from a script and may carry a voiceover; footage and screen need a video file.
   private var usesScript: Bool { mode == "faceless" }
   private var needsVideo: Bool { !usesScript }
+  private var acceptedTypes: [UTType] { Self.acceptedTypes(for: mode) }
+
   /// Screen recordings are video only; footage may also arrive as audio.
-  private var acceptedTypes: [UTType] { mode == "screen" ? [.movie] : [.movie, .audio] }
+  static func acceptedTypes(for mode: String) -> [UTType] {
+    mode == "screen" ? [.movie] : [.movie, .audio]
+  }
+
+  static func accepts(_ url: URL, mode: String) -> Bool {
+    guard let type = UTType(filenameExtension: url.pathExtension) else { return false }
+    return acceptedTypes(for: mode).contains(where: { type.conforms(to: $0) })
+  }
+
+  /// The style to select after the mode changes. Another mode's default never carries over
+  /// (faceless-reel into footage, vour-adaptive into faceless); a user pick that is still
+  /// offered survives (footage and screen share a default). Empty list means not loaded yet.
+  static func styleAfterModeChange(current: String, to mode: String, styles: [JSON]) -> String {
+    let fallback = defaultStyle(for: mode)
+    if styles.isEmpty { return fallback }
+    let offered = visibleStyles(styles, mode: mode).map { $0.text("slug") }
+    let otherDefaults = Set(["footage", "faceless"].map(defaultStyle(for:))).subtracting([fallback])
+    if offered.contains(current) && !otherDefaults.contains(current) { return current }
+    if offered.contains(fallback) { return fallback }
+    return offered.first ?? fallback
+  }
 
   static func defaultStyle(for mode: String) -> String {
     mode == "faceless" ? "faceless-reel" : "vour-adaptive"
@@ -53,8 +75,8 @@ struct EditsLandingView: View {
           labels: ["footage": "From my footage", "screen": "Screen + hands"]
         )
         .onChange(of: mode) { _, next in
-          let offered = Self.visibleStyles(styles, mode: next).map { $0.text("slug") }
-          if styles.isEmpty || !offered.contains(style) { style = Self.defaultStyle(for: next) }
+          style = Self.styleAfterModeChange(current: style, to: next, styles: styles)
+          if let file, !Self.accepts(file, mode: next) { self.file = nil }
         }
         Spacer()
         Button("Try it on a sample") {
@@ -178,8 +200,7 @@ struct EditsLandingView: View {
     )
     .dropDestination(for: URL.self) { urls, _ in
       guard let url = urls.first, url.isFileURL,
-        let type = UTType(filenameExtension: url.pathExtension),
-        acceptedTypes.contains(where: { type.conforms(to: $0) })
+        Self.accepts(url, mode: mode)
       else { return false }
       file = url
       return true

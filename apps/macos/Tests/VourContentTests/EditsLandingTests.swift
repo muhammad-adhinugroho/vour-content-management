@@ -39,4 +39,39 @@ final class EditsLandingTests: XCTestCase {
     XCTAssertEqual(slugs("screen"), ["vour-adaptive", "skylight", "storyboard"])
     XCTAssertEqual(slugs("faceless"), ["skylight", "faceless-reel"])
   }
+
+  func testStyleAfterModeChange() throws {
+    let styles = try decodeStyles().filter { $0.text("slug") != "faceless-reel" } + [
+      JSON.object(["slug": "faceless-reel", "title": "Faceless Reel"])
+    ]
+    func next(_ current: String, _ mode: String, _ list: [JSON]? = nil) -> String {
+      EditsLandingView.styleAfterModeChange(current: current, to: mode, styles: list ?? styles)
+    }
+    XCTAssertEqual(next("faceless-reel", "footage"), "vour-adaptive")
+    XCTAssertEqual(next("faceless-reel", "screen"), "vour-adaptive")
+    XCTAssertEqual(next("vour-adaptive", "faceless"), "faceless-reel")
+    XCTAssertEqual(next("skylight", "screen"), "skylight")
+    XCTAssertEqual(next("skylight", "footage"), "skylight")
+    XCTAssertEqual(next("skylight", "faceless"), "skylight")
+    XCTAssertEqual(next("faceless-reel", "footage", []), "vour-adaptive")
+    XCTAssertEqual(next("skylight", "faceless", []), "faceless-reel")
+    XCTAssertEqual(next("storyboard", "faceless"), "faceless-reel")
+    XCTAssertEqual(next("gone", "footage"), "vour-adaptive")
+  }
+
+  func testStyleFallsBackToFirstVisibleWhenDefaultIsNotOffered() throws {
+    let styles = [JSON.object(["slug": "skylight", "title": "Skylight"])]
+    XCTAssertEqual(
+      EditsLandingView.styleAfterModeChange(current: "gone", to: "footage", styles: styles),
+      "skylight")
+  }
+
+  func testFileAcceptanceNarrowsForScreen() {
+    let video = URL(fileURLWithPath: "/tmp/take.mp4")
+    let audio = URL(fileURLWithPath: "/tmp/voice.mp3")
+    XCTAssertTrue(EditsLandingView.accepts(video, mode: "screen"))
+    XCTAssertFalse(EditsLandingView.accepts(audio, mode: "screen"))
+    XCTAssertTrue(EditsLandingView.accepts(audio, mode: "footage"))
+    XCTAssertTrue(EditsLandingView.accepts(audio, mode: "faceless"))
+  }
 }
