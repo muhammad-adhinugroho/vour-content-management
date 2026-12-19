@@ -304,3 +304,13 @@ test('media.take, media.screen and beat.fg must be paths under assets/media/ (th
   ok.media.screen = null;
   assert.deepEqual(validatePlan(ok).errors, []);
 });
+
+test('a plan without a CTA is valid; a malformed one is not', () => {
+  const p = mini([{ on: 0, off: 20, register: 'face' }]);
+  delete p.cta;
+  assert.deepEqual(validatePlan(p).errors.filter((e) => /cta/i.test(e)), []);
+  p.cta = null;
+  assert.deepEqual(validatePlan(p).errors.filter((e) => /cta/i.test(e)), []);
+  p.cta = { on: 1, text: 'x' };
+  assert.ok(validatePlan(p).errors.some((e) => /cta must be \{on, off, text\}/.test(e)));
+});

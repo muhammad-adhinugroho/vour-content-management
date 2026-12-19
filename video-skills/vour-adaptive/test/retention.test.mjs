@@ -55,16 +55,25 @@ test('register change without sfx is an error', () => {
   assert.ok(has(checkPlan(q).errors, /no SFX on register change at 5\.00 s/));
 });
 
-test('CTA must be specific and short', () => {
-  const p = clone(PLAN);
-  p.cta.text = 'Follow for more';
-  assert.ok(has(checkPlan(p).errors, /CTA must ask for a specific action/));
-  const q = clone(PLAN);
-  q.cta = { on: 18, off: 20, text: 'Komentar MCP' };
-  assert.ok(has(checkPlan(q).errors, /CTA 2\.00 s > 1\.5 s/));
-  const r = clone(PLAN);
-  delete r.cta;
-  assert.ok(has(checkPlan(r).errors, /CTA/));
+test('CTA is optional, short, and only the speaker\'s own words', () => {
+  const none = clone(PLAN);
+  delete none.cta;
+  assert.ok(!has(checkPlan(none).errors, /CTA/), 'no CTA is fine: the speaker did not ask for anything');
+  none.cta = null;
+  assert.ok(!has(checkPlan(none).errors, /CTA/));
+  const long = clone(PLAN);
+  long.cta = { on: 18, off: 20, text: 'Komentar MCP' };
+  assert.ok(has(checkPlan(long).errors, /CTA 2\.00 s > 1\.5 s/));
+  // a spoken "follow for more" is the speaker's own CTA, not an error
+  const spoken = clone(PLAN);
+  spoken.cta = { on: 18.5, off: 20, text: 'Follow for more' };
+  const said = [...'follow for more'.split(' ')].map((w) => ({ w }));
+  assert.ok(!has(checkPlan(spoken, { words: said }).errors, /CTA/));
+  // a CTA the speaker never said is invented: error when the transcript is known
+  const invented = clone(PLAN);
+  invented.cta = { on: 18.5, off: 20, text: 'Comment one habit you are aware of' };
+  const words = ['so', 'be', 'aware', 'of', 'your', 'habits'].map((w) => ({ w }));
+  assert.ok(has(checkPlan(invented, { words }).errors, /CTA "Comment one habit you are aware of" is not what the speaker said/));
 });
 
 test('reel length applies only to v reels', () => {

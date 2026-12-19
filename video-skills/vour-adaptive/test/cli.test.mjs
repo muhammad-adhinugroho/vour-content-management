@@ -519,6 +519,8 @@ test('build warns about on-screen words missing from work/tx/words.json, and ski
   const plain = ok('build', d);
   assert.doesNotMatch(plain, /not in the transcript/);
   va2(['words', d], { VOUR_EDITOR_PY: fakeTranscribe(), EDIT_LANG: '' });
+  // the example's Indonesian CTA was never said in the English transcript: it is an error, so drop it here
+  editPlan(d, (p) => { p.cta = null; });
   const out = ok('build', d);
   // the example plan is Indonesian, the fake transcript English: every example word is flagged
   assert.match(out, /warning: on-screen word "Berhenti" at beat 0 is not in the transcript — on-screen text must be the speaker's own words in their language/);
@@ -529,6 +531,16 @@ test('build warns about on-screen words missing from work/tx/words.json, and ski
   });
   const out2 = ok('build', d);
   assert.doesNotMatch(out2, /"I'M" at beat 1|"Constantly," at beat 1|"mental!" at beat 1/);
+});
+
+test('build fails on a CTA the speaker never said', () => {
+  const d = fresh('cta-check');
+  ok('new', '--example', d, '--mode', 'talk', '--format', 'v', '--take', take);
+  va2(['words', d], { VOUR_EDITOR_PY: fakeTranscribe(), EDIT_LANG: '' });
+  editPlan(d, (p) => { p.cta = { on: p.dur - 1.4, off: p.dur, text: 'Comment one habit you are aware of' }; });
+  const r = run('build', d);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /CTA "Comment one habit you are aware of" is not what the speaker said/);
 });
 
 test('objects ranks the catalog for words, prints the full table without words, and build resolves an alias', async () => {

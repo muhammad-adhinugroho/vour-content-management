@@ -244,7 +244,7 @@ export async function scaffoldProjectFromUpload(opts: {
     `Edit this project in "${projectDir}" using style "vour-adaptive".`,
     `Read "${adaptiveSkill}" first and follow its pipeline strictly.`,
     `The user's ${opts.mode === "screen" ? "screen + hands" : "talking-head"} take is at "${path.join(projectDir, "raw")}" (raw/take.*). Mode: ${opts.mode === "screen" ? "screen" : "talk"}. The plan file is "comp/assets/plan.js", already created by \`va new\`.`,
-    `Run \`words\` first, without --language (it detects the speaker's language and writes plan.lang), then write the beats in the plan from the transcript before building; write every caption, title, list card and the CTA in the detected language, verbatim from the transcript, never translated.`,
+    `Run \`words\` first, without --language (it detects the speaker's language and writes plan.lang), then write the beats in the plan from the transcript before building; write every caption, title and list card in the detected language, verbatim from the transcript, never translated. Add a CTA only if the speaker says one, in their own words; otherwise set cta to null. Pick each 3D object by what the speaker means (run \`va objects <word>\`); if no object fits, use a text or list card.`,
     `Keep the composition HyperFrames-live-preview ready using the local toolchain.`,
   ].join("\n\n");
   if (adaptive) return { id, projectDir, initialPrompt: adaptivePrompt };

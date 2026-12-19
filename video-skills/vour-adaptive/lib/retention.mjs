@@ -12,7 +12,6 @@ const clock = (n) => n.toFixed(2);
 
 const wordCount = (beat) => (beat.lead?.length ?? 0) + (beat.keyword?.length ?? 0);
 
-const VAGUE_CTA = /^\s*(follow( me)?( for more)?|like|subscribe|follow for more|more to come)\s*[.!]*\s*$|follow for more/i;
 
 const MIN_CAPTION_COVER = 0.6;
 
@@ -100,13 +99,14 @@ export function checkPlan(plan, { words = null } = {}) {
     }
   }
 
-  // CTA.
+  // CTA: optional. It exists only when the speaker asks for something, in their own words, and its pill is short.
   const cta = plan.cta;
-  if (!cta) {
-    errors.push('CTA missing');
-  } else {
+  if (cta) {
     const text = String(cta.text ?? '').trim();
-    if (!text || VAGUE_CTA.test(text)) errors.push('CTA must ask for a specific action');
+    if (!text) errors.push('CTA text is empty: remove plan.cta when the speaker does not ask for anything');
+    if (text && words?.length && transcriptWarnings({ caps: [{ words: text.split(/\s+/).map((w) => [w]) }] }, words).length) {
+      errors.push(`CTA "${text}" is not what the speaker said — a CTA is only shown when the speaker asks for it, in their own words; otherwise remove plan.cta`);
+    }
     const len = cta.off - cta.on;
     if (len > MAX_CTA + EPS) errors.push(`CTA ${clock(len)} s > ${MAX_CTA} s`);
   }

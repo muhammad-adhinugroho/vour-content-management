@@ -37,7 +37,7 @@ import { resolveObject, closestObjects } from './object-catalog.mjs';
  * @property {{take: string, screen: string|null}} media
  * @property {Beat[]} beats
  * @property {Cap[]} caps
- * @property {{on: number, off: number, text: string}} cta
+ * @property {{on: number, off: number, text: string}|null} [cta] only when the speaker says one, in their words
  */
 
 const EPS = 1e-6;
@@ -137,7 +137,8 @@ export function validatePlan(plan) {
     return { errors, warnings };
   }
   if (!Array.isArray(plan.caps)) errors.push('caps must be an array');
-  if (!plan.cta || !isNum(plan.cta.on) || !isNum(plan.cta.off) || typeof plan.cta.text !== 'string') {
+  // The CTA is optional: only when the speaker asks for something ("comment below"), in their own words.
+  if (plan.cta != null && (!isNum(plan.cta.on) || !isNum(plan.cta.off) || typeof plan.cta.text !== 'string')) {
     errors.push('cta must be {on, off, text}');
   }
 

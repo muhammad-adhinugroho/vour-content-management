@@ -81,7 +81,7 @@ changing `format` or `faceX`, `reframe`, which builds too).
   see `reference/registers.md`), then `build`. The user can ask in chat; the agent edits the file.
 - Beat shape: `{on, off, register, lead?: [[word,t]], keyword: [[word,t]], obj?, asset?, list?, subject?, fg?, face?, sfx?}`.
   `obj` is an id or an alias from the object table below (`people` becomes `circle`); `build` writes the real id.
-  `caps` is `[{on, off, words: [[word, t, 'k'?]]}]` (`'k'` marks the accent word); `cta` is `{on, off, text}`.
+  `caps` is `[{on, off, words: [[word, t, 'k'?]]}]` (`'k'` marks the accent word); `cta` is `{on, off, text}` or `null` (only the speaker's own call to action).
 
 ## Meaning to register
 
@@ -123,7 +123,7 @@ naming the phase and a replacement.
 - **`lead + keyword` at most 6 words** per beat, and at most 6 words in each caption chunk.
 - **`sfx: 'auto'` on every register change** (every beat whose register differs from the previous one). The file is
   the register default (`reference/registers.md`); a filename from the 71 SFX PACK overrides it.
-- **CTA** is `plan.cta`, a separate object that overlaps the end of the last beat (its accent pill at the bottom replaces the caption, on any register), a specific action in `cta.text` ("Komentar MCP, aku kirim workflow-nya"), at most 1.5 s.
+- **CTA only when the speaker asks.** `plan.cta` exists only if the speaker says a call to action ("comment below", "follow for more", "link in bio"), with their own words as `cta.text`, timed where they say it, its pill at most 1.5 s. Never write one yourself: no CTA in the speech means `cta: null`. `build` fails on a CTA whose words are not in the transcript.
   Never "Follow for more", "like", "subscribe".
 - **Light/dark flips** (3 or more) are a target the checker reports as a warning until `eclipse` lands in phase 2.
   Do not fake them.
@@ -142,7 +142,7 @@ Hard errors fail `build`, `render` and `finish`:
 - first cut over 1.5 s; frame 0 without a hero or face plus a hook keyword
 - more than 6 words on screen (a beat's `lead + keyword`, or one caption chunk)
 - a register change without `sfx` on the new beat
-- CTA missing, vague (`Follow for more`...) or longer than 1.5 s
+- a CTA the speaker never said (its words are not in the transcript), or a CTA pill longer than 1.5 s
 - `target: 'reel'` with `format: 'v'` and `dur` outside 18 to 21 s
 - measured on the render by `finish` and `check`: a run of more than 2 uniform frames (a black or flat gap at a wipe)
 

@@ -31,7 +31,7 @@ A not-yet register in a plan fails `build` ("register "eclipse" arrives in phase
 
 ## `face`
 
-- **Use when** the speaker carries the line alone: the hook on frame 0, an opinion, a handoff, the CTA beat.
+- **Use when** the speaker carries the line alone: the hook on frame 0, an opinion, a handoff, and the speaker's own CTA when they say one.
 - **Look**: the take full frame (cut for the format on `plan.faceX` by `va new`; after changing `faceX` or
   `format`, run `va reframe`), `object-fit: cover`, black ground. No headline: the caption carries the words, its `'k'`
   word in the red glowing script on the chest (as in Graphite's talking frames), so the face stays clear.
