@@ -79,7 +79,7 @@ test('normalizeForFormat swaps for h, reports swaps, leaves input unchanged', ()
   const before = clone(p);
   const { plan, swaps } = normalizeForFormat(p);
   assert.deepEqual(plan.beats.map((b) => b.register), ['canvas', 'graphite']);
-  assert.deepEqual(swaps, [{ index: 0, from: 'lightbox', to: 'canvas' }]);
+  assert.deepEqual(swaps, [{ index: 0, from: 'lightbox', to: 'canvas', placeholder: true }]);
   assert.deepEqual(p, before);
   assert.notEqual(plan.beats, p.beats);
 });
@@ -202,4 +202,62 @@ test('a lightbox beat in a 16:9 plan is rejected until normalised', () => {
   const p = clone(PLAN); p.format = 'h';
   assert.match(validatePlan(p).errors.join('\n'), /beat 3: lightbox has no 16:9 layout/);
   assert.deepEqual(validatePlan(normalizeForFormat(p).plan).errors, []);
+});
+
+// ------------------------------------------------------------------ canvas beats (beat 4 of the example plan)
+test('the example plan canvas beat is valid', () => {
+  assert.equal(PLAN.beats[4].register, 'canvas');
+  assert.equal(PLAN.beats[4].asset, 'assets/media/proof.png');
+  assert.deepEqual(validatePlan(PLAN).errors, []);
+});
+
+test('canvas beat without an asset is an error', () => {
+  const p = clone(PLAN); delete p.beats[4].asset;
+  assert.match(validatePlan(p).errors.join('\n'), /beat 4: canvas beat needs an asset/);
+  p.beats[4].asset = '';
+  assert.match(validatePlan(p).errors.join('\n'), /beat 4: canvas beat needs an asset/);
+});
+
+test('canvas asset must be a path under assets/media/', () => {
+  for (const bad of ['media/proof.png', '/tmp/proof.png', 'assets/proof.png', 'assets/media/', 'assets/media/../../x.png', 'https://x.com/a.png', 3, ['assets/media/a.png']]) {
+    const p = clone(PLAN); p.beats[4].asset = bad;
+    assert.match(validatePlan(p).errors.join('\n'), /beat 4: canvas asset must be under assets\/media\//, String(bad));
+  }
+  for (const good of ['assets/media/proof.png', 'assets/media/shots/app 1.jpg']) {
+    const p = clone(PLAN); p.beats[4].asset = good;
+    assert.deepEqual(validatePlan(p).errors, [], good);
+  }
+});
+
+test('a lightbox beat swapped to canvas gets the placeholder proof asset and still validates', () => {
+  const p = clone(PLAN); p.format = 'h';
+  assert.equal(p.beats[3].asset, undefined);
+  const { plan, swaps } = normalizeForFormat(p);
+  assert.equal(plan.beats[3].register, 'canvas');
+  assert.equal(plan.beats[3].asset, 'assets/media/proof.png');
+  assert.deepEqual(swaps, [{ index: 3, from: 'lightbox', to: 'canvas', placeholder: true }]);
+  assert.deepEqual(validatePlan(plan).errors, []);
+  assert.equal(p.beats[3].asset, undefined, 'input unchanged');
+});
+
+test('a swapped beat that already names an asset keeps it, no placeholder', () => {
+  const p = mini([{ on: 0, off: 2, register: 'lightbox', obj: 'lens', asset: 'assets/media/shot.jpg' }], { format: 'h' });
+  const { plan, swaps } = normalizeForFormat(p);
+  assert.equal(plan.beats[0].asset, 'assets/media/shot.jpg');
+  assert.deepEqual(swaps, [{ index: 0, from: 'lightbox', to: 'canvas' }]);
+  assert.deepEqual(validatePlan(plan).errors, []);
+});
+
+test('a swap to graphite never adds an asset', () => {
+  const p = mini([{ on: 0, off: 2, register: 'cortex' }], { format: 'h' });
+  const { plan, swaps } = normalizeForFormat(p);
+  assert.equal(plan.beats[0].asset, undefined);
+  assert.deepEqual(swaps, [{ index: 0, from: 'cortex', to: 'graphite' }]);
+});
+
+test('canvas face is true or false', () => {
+  const p = clone(PLAN);
+  for (const f of [true, false]) { p.beats[4].face = f; assert.deepEqual(validatePlan(p).errors, [], String(f)); }
+  p.beats[4].face = 'yes';
+  assert.match(validatePlan(p).errors.join('\n'), /beat 4: face must be true or false/);
 });

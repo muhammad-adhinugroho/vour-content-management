@@ -159,3 +159,68 @@ test('lightbox beat (9:16): white soft-light stage, the 3D object carries more d
     assert.ok(s.mean > 200, `stage corner at ${x},${y} mean ${s.mean.toFixed(1)}`);
   }
 });
+
+/** Mean RGB of a PNG region (ffmpeg crop expression). */
+function rgbMean(png, crop) {
+  const b = execFileSync(FFMPEG, ['-v', 'error', '-i', png, '-vf', `crop=${crop},format=rgb24`, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'],
+    { maxBuffer: 256 * 1024 * 1024 });
+  const m = [0, 0, 0];
+  for (let i = 0; i < b.length; i += 3) for (let k = 0; k < 3; k++) m[k] += b[i + k];
+  return m.map((v) => v / (b.length / 3));
+}
+/** Pixels of a region within `tol` per channel of a #rrggbb colour. */
+function countNear(png, crop, hex, tol = 40) {
+  const want = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const b = execFileSync(FFMPEG, ['-v', 'error', '-i', png, '-vf', `crop=${crop},format=rgb24`, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'],
+    { maxBuffer: 256 * 1024 * 1024 });
+  let n = 0;
+  for (let i = 0; i < b.length; i += 3) if (Math.abs(b[i] - want[0]) <= tol && Math.abs(b[i + 1] - want[1]) <= tol && Math.abs(b[i + 2] - want[2]) <= tol) n++;
+  return n;
+}
+const box = (x, y, w, h) => `${Math.round(w)}:${Math.round(h)}:${Math.round(x)}:${Math.round(y)}`;
+
+/**
+ * Canvas beat at the example plan's canvas midpoint (beat 4, 15 s, line fully drawn): paper at (5 %, 5 %), the proof
+ * (the grey stand-in proof.png) differs from the paper, the accent line in its lane beside the headline.
+ * Layout as in registers/canvas.js canvasLayout: v proof 0.52 W x 4:5 centred x 504 from y 0.15 H;
+ * h proof 0.4 W x 4:3 centred (0.27 W, 0.45 H), headline centred 0.74 W, the line coming down at x ~0.5 W.
+ */
+async function checkCanvas(p, [W, H]) {
+  const plan = await resolved(p);
+  const beat = plan.beats[4];
+  assert.equal(beat.register, 'canvas');
+  const png = snapAt(mid(beat), p);
+  assert.ok(existsSync(png), `missing canvas snapshot at ${mid(beat)} s`);
+  const paper = rgbMean(png, box(0.05 * W - 6, 0.05 * H - 6, 12, 12));
+  [0xee, 0xec, 0xf0].forEach((v, k) => assert.ok(Math.abs(paper[k] - v) <= 6, `paper at (5 %, 5 %) is rgb(${paper.map((c) => c.toFixed(0)).join(', ')}), not #eeecf0 ±6`));
+  const [pcx, pcy, pw, ph] = W < H ? [504, 0.15 * H + 0.52 * W * 0.625, 0.52 * W, 0.52 * W * 1.25] : [0.27 * W, 0.45 * H, 0.4 * W, 0.3 * W];
+  const proof = rgbMean(png, box(pcx - pw * 0.3, pcy - ph * 0.3, pw * 0.6, ph * 0.6));
+  const diff = Math.max(...proof.map((v, k) => Math.abs(v - paper[k])));
+  assert.ok(diff > 15, `proof region rgb(${proof.map((c) => c.toFixed(0)).join(', ')}) is not distinct from the paper (max channel diff ${diff.toFixed(1)})`);
+  // the accent line in its lane (v: the right margin beside the proof; h: between the proof and the headline)
+  const lane = W < H ? box(0.84 * W, 0.2 * H, 0.16 * W, 0.35 * H) : box(0.47 * W, 0, 0.1 * W, 0.4 * H);
+  const accentPx = countNear(png, lane, plan.accent);
+  assert.ok(accentPx > 1500, `only ${accentPx} accent pixels in the guide line lane`);
+  return { png, paper, proof, accentPx };
+}
+
+test('canvas beat (9:16): paper, a proof distinct from it, the accent guide line', { skip }, async () => {
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  await checkCanvas(proj, [1080, 1920]);
+});
+
+test('canvas beat (16:9): proof in the left half, headline in the right half, the line between', { skip }, async () => {
+  assert.equal(resultH.status, 0, resultH.stdout + resultH.stderr);
+  const { png, paper } = await checkCanvas(projH, [1920, 1080]);
+  const [W, H] = [1920, 1080];
+  // the right half below the headline is bare paper (no proof there), the left half's middle is the proof
+  const right = rgbMean(png, box(0.6 * W, 0.65 * H, 0.3 * W, 0.12 * H));
+  assert.ok(right.every((v, k) => Math.abs(v - paper[k]) <= 8), `right half below the headline is not paper: ${right.map((c) => c.toFixed(0))}`);
+  // the keyword (accent shade) sits in the right half, around the headline centre
+  const plan = await resolved(projH);
+  const keyPx = countNear(png, box(0.55 * W, 0.42 * H, 0.4 * W, 0.16 * H), plan.accent, 60);
+  assert.ok(keyPx > 3000, `keyword not found in the right half (${keyPx} accent-like pixels)`);
+  // the swapped lightbox beat (beat 3) renders as canvas with the placeholder proof
+  assert.equal(plan.beats[3].register, 'canvas');
+  assert.equal(plan.beats[3].asset, 'assets/media/proof.png');
+});

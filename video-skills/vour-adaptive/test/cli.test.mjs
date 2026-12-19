@@ -102,11 +102,14 @@ test('16:9 build reports the lightbox to canvas swap and exits 0', () => {
   ok('new', d, '--mode', 'talk', '--format', 'h', '--take', take);
   const r = run('build', d);
   assert.equal(r.status, 0, r.stderr + r.stdout);
-  assert.match(r.stdout, /swap beat 3: lightbox → canvas/);
+  assert.match(r.stdout, /swap beat 3: lightbox → canvas \(placeholder proof asset\)/);
+  assert.doesNotMatch(r.stdout, /not found in comp/);
   const resolved = readFileSync(join(d, 'comp', 'assets', 'plan.resolved.js'), 'utf8');
   assert.match(resolved, /derived by `va build`, do not edit/);
   const beats = JSON.parse(resolved.replace(/^[\s\S]*?export const PLAN =\s*/, '').replace(/;\s*$/, '')).beats;
   assert.equal(beats[3].register, 'canvas');
+  assert.equal(beats[3].asset, 'assets/media/proof.png');
+  assert.doesNotMatch(readFileSync(join(d, 'comp', 'assets', 'plan.js'), 'utf8'), /"asset": "assets\/media\/proof\.png"[\s\S]*"asset": "assets\/media\/proof\.png"/);
   assert.match(readFileSync(join(d, 'comp', 'assets', 'plan.js'), 'utf8'), /"register": "lightbox"/);
   const html = readFileSync(join(d, 'comp', 'index.html'), 'utf8');
   assert.match(html, /data-width="1920" data-height="1080"/);
@@ -228,4 +231,36 @@ test('matte keeps a hand-written plan.js byte-stable apart from the fg field', (
   assert.doesNotMatch(r.stdout, /rewritten in full/);
   assert.equal(readFileSync(planFile, 'utf8'),
     tpl.replace("keyword: [['sendiri', 9.9]] }", "keyword: [['sendiri', 9.9]], fg: 'assets/media/fg_0.webm' }"));
+});
+
+test('build warns (exit 0) when a canvas asset is missing from comp/', () => {
+  const d = fresh('canvas-missing');
+  ok('new', d, '--mode', 'talk', '--format', 'v', '--take', take);
+  editPlan(d, (p) => { p.beats[4].asset = 'assets/media/nope.png'; });
+  const r = run('build', d);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  assert.match(r.stdout, /warning: canvas asset assets\/media\/nope\.png not found in comp\//);
+  editPlan(d, (p) => { p.beats[4].asset = 'assets/media/proof.png'; });
+  const r2 = run('build', d);
+  assert.equal(r2.status, 0, r2.stderr + r2.stdout);
+  assert.doesNotMatch(r2.stdout, /not found in comp/);
+});
+
+test('build rejects a canvas asset outside assets/media/', () => {
+  const d = fresh('canvas-outside');
+  ok('new', d, '--mode', 'talk', '--format', 'v', '--take', take);
+  editPlan(d, (p) => { p.beats[4].asset = '../proof.png'; });
+  const r = run('build', d);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /beat 4: canvas asset must be under assets\/media\//);
+});
+
+test('16:9 build with the placeholder missing warns about the swapped beat too', () => {
+  const d = fresh('canvas-h-missing');
+  ok('new', d, '--mode', 'talk', '--format', 'h', '--take', take);
+  rmSync(join(d, 'comp', 'assets', 'media', 'proof.png'));
+  const r = run('build', d);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  assert.match(r.stdout, /swap beat 3: lightbox → canvas \(placeholder proof asset\)/);
+  assert.match(r.stdout, /warning: canvas asset assets\/media\/proof\.png not found in comp\//);
 });

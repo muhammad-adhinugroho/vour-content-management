@@ -15,7 +15,8 @@ import { LIGHTBOX_OBJECTS } from './lightbox-objects.mjs';
  * @property {Word[]} [lead]               small first-tier words
  * @property {Word[]} [keyword]            signature keyword words
  * @property {string} [obj]                3D object id (graphite / lightbox)
- * @property {string} [asset]              media path (canvas)
+ * @property {string} [asset]              canvas: proof image path under assets/media/ (existence checked by `va build`)
+ * @property {boolean} [face]              canvas: the speaker holds the first half of the beat, the proof the second
  * @property {'cutout'|'none'} [subject]   lightbox: cut the speaker out in front of the stage (default 'cutout' in talk mode)
  * @property {string[]} [list]            lightbox: up to 3 glass list cards
  * @property {string} [fg]                lightbox: speaker cut-out video, written by `va matte`
@@ -43,7 +44,7 @@ const fmt = (n) => String(Math.round(n * 1000) / 1000);
 const clock = (n) => n.toFixed(2);
 
 /** Per-beat checks. Each takes (beat, index, plan, errors, warnings). Add new checks (objects, assets) here. */
-const BEAT_CHECKS = [checkRegister, checkScreenMedia, checkHLayout, checkGraphiteObject, checkLightbox];
+const BEAT_CHECKS = [checkRegister, checkScreenMedia, checkHLayout, checkGraphiteObject, checkLightbox, checkCanvas];
 
 function checkRegister(beat, i, plan, errors) {
   const r = beat.register;
@@ -83,6 +84,22 @@ function checkLightbox(beat, i, plan, errors) {
   }
   if (beat.subject != null && beat.subject !== 'cutout' && beat.subject !== 'none') errors.push(`beat ${i}: subject must be "cutout" or "none"`);
   if (beat.fg != null && typeof beat.fg !== 'string') errors.push(`beat ${i}: fg must be a path string`);
+}
+
+/** The grey stand-in `va new` installs; a beat swapped to canvas without its own asset points here. */
+export const PLACEHOLDER_ASSET = 'assets/media/proof.png';
+const MEDIA_PATH = /^assets\/media\/[^/]/;
+
+/** Whether p is a relative path inside comp/assets/media/ (no `..` segment). Existence is checked by `va build`. */
+export function isMediaPath(p) {
+  return typeof p === 'string' && MEDIA_PATH.test(p) && !p.split('/').includes('..') && !p.endsWith('/');
+}
+
+function checkCanvas(beat, i, plan, errors) {
+  if (beat.register !== 'canvas') return;
+  if (beat.asset == null || beat.asset === '') errors.push(`beat ${i}: canvas beat needs an asset (an image under assets/media/, e.g. ${PLACEHOLDER_ASSET})`);
+  else if (!isMediaPath(beat.asset)) errors.push(`beat ${i}: canvas asset must be under assets/media/ (got ${JSON.stringify(beat.asset)})`);
+  if (beat.face != null && typeof beat.face !== 'boolean') errors.push(`beat ${i}: face must be true or false`);
 }
 
 /** @param {Plan} plan @returns {{errors: string[], warnings: string[]}} */
@@ -141,15 +158,23 @@ export function validatePlan(plan) {
   return { errors, warnings };
 }
 
-/** Returns a deep copy; for format 'h' replaces registers without a 16:9 layout per SWAP_H. */
+/**
+ * Returns a deep copy; for format 'h' replaces registers without a 16:9 layout per SWAP_H. A beat swapped to canvas
+ * with no asset of its own gets PLACEHOLDER_ASSET, and its swap carries `placeholder: true`.
+ */
 export function normalizeForFormat(plan) {
   const copy = JSON.parse(JSON.stringify(plan));
   const swaps = [];
   if (copy.format === 'h') {
     copy.beats.forEach((b, index) => {
       if (!H_LAYOUTS.has(b.register) && SWAP_H[b.register]) {
-        swaps.push({ index, from: b.register, to: SWAP_H[b.register] });
-        b.register = SWAP_H[b.register];
+        const swap = { index, from: b.register, to: SWAP_H[b.register] };
+        b.register = swap.to;
+        if (swap.to === 'canvas' && (b.asset == null || b.asset === '')) {
+          b.asset = PLACEHOLDER_ASSET;
+          swap.placeholder = true;
+        }
+        swaps.push(swap);
       }
     });
   }

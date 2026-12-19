@@ -31,13 +31,14 @@ function line(cls, words) {
  * Split layout (graphite: title above a stage element, keyword below it): leadY / keyY place each line's centre
  * independently (0..1 of the frame height) instead of y; leadSize / keySize (px) override --lead-size / --key-size;
  * cx / maxW (px) centre the block horizontally with that width (the lines are fitted to maxW).
+ * keyInk overrides the keyword colour (default var(--accent)); canvas passes the accent shade that reads on paper.
  */
 export function renderHeadline(el, beat, t, opts = {}) {
   const lead = beat?.lead || [];
   const keyword = beat?.keyword || [];
   if (!lead.length && !keyword.length) { el.innerHTML = ''; el.__beat = null; return; }
   const { signature = null, y = 0.5, ink = '#ffffff', shadow = false } = opts;
-  const { leadY = null, keyY = null, leadSize = null, keySize = null, cx = null, maxW = null } = opts;
+  const { leadY = null, keyY = null, leadSize = null, keySize = null, cx = null, maxW = null, keyInk = null } = opts;
   const split = leadY != null || keyY != null;
   let block = el.firstElementChild;
   if (el.__beat !== beat || !block) {
@@ -58,6 +59,7 @@ export function renderHeadline(el, beat, t, opts = {}) {
       key.style.fontFamily = signature ? `var(--sig-${signature})` : 'var(--font)';
       key.style.fontStyle = ITALIC.has(signature) ? 'italic' : 'normal';
       key.style.fontWeight = signature ? (ITALIC.has(signature) ? '700' : '400') : '800';
+      if (keyInk) key.style.color = keyInk;
       if (split) key.style.top = ((keyY ?? 0.5) * 100).toFixed(2) + '%';
       block.appendChild(key);
     }

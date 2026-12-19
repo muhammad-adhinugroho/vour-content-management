@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { activeIndex, activeAt, reveal, inkFor, formatError } from '../template/comp/assets/time.js';
+import { activeIndex, activeAt, reveal, inkFor, formatError, contrast, accentOn } from '../template/comp/assets/time.js';
 
 const beats = [{ on: 0, off: 1.3 }, { on: 1.3, off: 5 }, { on: 5, off: 9 }];
 
@@ -44,4 +44,20 @@ test('formatError refuses a register without a layout for the plan format', () =
   assert.equal(formatError(plan('h', 'face'), regs), null);
   assert.equal(formatError(plan('h', 'legacy'), regs), null);
   assert.match(formatError(plan('h', 'lightbox'), regs), /beat 1: register "lightbox" has no 16:9 layout.*va build/);
+});
+
+test('contrast is the WCAG ratio', () => {
+  assert.equal(contrast('#000000', '#ffffff').toFixed(2), '21.00');
+  assert.equal(contrast('#777777', '#777777').toFixed(2), '1.00');
+});
+
+test('accentOn keeps an accent that already reads on the ground, else darkens it toward ink just enough', () => {
+  assert.equal(accentOn('#2148e0', '#eeecf0'), '#2148e0');
+  const k = accentOn('#ff5145', '#eeecf0');
+  assert.notEqual(k, '#ff5145');
+  assert.ok(contrast(k, '#eeecf0') >= 3, k);
+  // a near-identical shade: every channel within 8 % of the accent
+  const ch = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  ch(k).forEach((v, i) => assert.ok(Math.abs(v - ch('#ff5145')[i]) <= 20, k));
+  assert.ok(contrast(accentOn('#ffe066', '#eeecf0', 4.5), '#eeecf0') >= 4.5);
 });

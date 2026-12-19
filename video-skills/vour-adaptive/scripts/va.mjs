@@ -14,7 +14,7 @@ import { existsSync, mkdirSync, mkdtempSync, cpSync, readFileSync, writeFileSync
 import { join, resolve, dirname } from 'node:path';
 import { tmpdir, homedir } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { validatePlan, normalizeForFormat, planToMarkdown, cuesFromPlan } from '../lib/plan.mjs';
+import { validatePlan, normalizeForFormat, planToMarkdown, cuesFromPlan, isMediaPath } from '../lib/plan.mjs';
 import { checkPlan, checkRender } from '../lib/retention.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -133,6 +133,10 @@ async function evaluate(dir) {
   warnings.push(...after.warnings);
   const retention = checkPlan(plan);
   errors.push(...retention.errors);
+  // canvas images are build-time files: a missing one is a warning now (the page shows an empty frame there)
+  for (const b of plan.beats) {
+    if (b.register === 'canvas' && isMediaPath(b.asset) && !existsSync(join(dir, 'comp', b.asset))) warnings.push(`canvas asset ${b.asset} not found in comp/`);
+  }
   warnings.push(...retention.warnings);
   return { raw, plan, swaps, errors: unique(errors), warnings: unique(warnings) };
 }
@@ -165,7 +169,7 @@ function patchIndex(html, plan) {
 
 async function cmdBuild(dir, { write }) {
   const { plan, swaps, errors, warnings } = await evaluate(dir);
-  if (plan) for (const s of swaps) console.log(`swap beat ${s.index}: ${s.from} → ${s.to}`);
+  if (plan) for (const s of swaps) console.log(`swap beat ${s.index}: ${s.from} → ${s.to}${s.placeholder ? ' (placeholder proof asset)' : ''}`);
   if (plan && write) {
     const indexFile = join(dir, 'comp', 'index.html');
     writeFileSync(indexFile, patchIndex(readFileSync(indexFile, 'utf8'), plan));

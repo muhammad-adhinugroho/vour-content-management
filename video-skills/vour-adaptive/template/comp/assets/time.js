@@ -18,6 +18,32 @@ export function reveal(t, at, len = 0.12) {
   return 1 - (1 - p) ** 3;
 }
 
+const rgbOf = (hex) => { const n = parseInt(String(hex).replace('#', ''), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
+const luminance = (rgb) => {
+  const lin = (c) => { const s = c / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; };
+  return 0.2126 * lin(rgb[0]) + 0.7152 * lin(rgb[1]) + 0.0722 * lin(rgb[2]);
+};
+const hexOf = (rgb) => '#' + rgb.map((c) => Math.round(c).toString(16).padStart(2, '0')).join('');
+
+/** WCAG contrast ratio of two #rrggbb colours. */
+export function contrast(a, b) {
+  const [x, y] = [luminance(rgbOf(a)), luminance(rgbOf(b))].sort((p, q) => q - p);
+  return (x + 0.05) / (y + 0.05);
+}
+
+/**
+ * The accent as set on a light ground: unchanged when it reads (contrast >= min, large text 3:1), else mixed toward
+ * ink (#121212) in 1 % steps until it does (#ff5145 on Canvas paper #eeecf0: #f14d42 at 3:1, #e54a3f at 3.3:1).
+ */
+export function accentOn(accent, ground, min = 3) {
+  const a = rgbOf(accent), ink = [0x12, 0x12, 0x12];
+  for (let k = 0; k <= 100; k++) {
+    const c = hexOf(a.map((v, i) => v + (ink[i] - v) * (k / 100)));
+    if (contrast(c, ground) >= min) return k === 0 ? accent : c;
+  }
+  return '#121212';
+}
+
 /** Ink colour for text set on the accent: near-black on light accents, white on dark ones. */
 export function inkFor(hex) {
   const m = /^#?([0-9a-f]{6})$/i.exec(String(hex));

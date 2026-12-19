@@ -78,8 +78,9 @@ function setFaceX(proj, x) {
   ok('build', proj);
 }
 
-let root, proj, projFg, fgSnap;
+let root, proj, projFg, fgSnap, projFace;
 const snaps = {};
+const cvSnaps = {};
 before(() => {
   if (skip) return;
   chrome = execFileSync('npx', ['hyperframes', 'browser', 'path'], { encoding: 'utf8' }).trim().split('\n').at(-1);
@@ -116,6 +117,19 @@ before(() => {
   ok('snap', projFg, '11');
   fgSnap = join(root, 'fg-11.png');
   copyFileSync(join(projFg, 'work', 'snap', 'at-11s.png'), fgSnap);
+
+  // canvas: the end of the line draw-in (beat 4 starts at 13, the line takes 0.6 s)
+  ok('snap', proj, '13.65');
+  cvSnaps.drawn = join(root, 'cv-13.65.png');
+  copyFileSync(join(proj, 'work', 'snap', 'at-13.65s.png'), cvSnaps.drawn);
+  // a third project whose canvas beat (13-17) has face: true: the speaker until 15, the proof after
+  projFace = join(root, 'cvface');
+  ok('new', projFace, '--mode', 'talk', '--format', 'v', '--take', take);
+  const pc = join(projFace, 'comp', 'assets', 'plan.js');
+  writeFileSync(pc, readFileSync(pc, 'utf8').replace('"asset": "assets/media/proof.png",', '"asset": "assets/media/proof.png",\n      "face": true,'));
+  ok('build', projFace);
+  ok('snap', projFace, '14,16');
+  for (const t of [14, 16]) { cvSnaps['face' + t] = join(root, `cvface-${t}.png`); copyFileSync(join(projFace, 'work', 'snap', `at-${t}s.png`), cvSnaps['face' + t]); }
 });
 after(() => { if (root && !process.env.VA_KEEP) rmSync(root, { recursive: true, force: true }); });
 
@@ -371,4 +385,129 @@ test('a lightbox beat in a 16:9 plan is refused by the runtime with a clear erro
     try { createRuntime({ root: host, plan: { ...PLAN, format: 'h' }, registers: regs }); return { threw: null }; }
     catch (e) { return { threw: String(e.message) }; }`);
   assert.match(r.threw ?? '', /beat 3: register "lightbox" has no 16:9 layout; run va build/);
+});
+
+// ------------------------------------------------------------------ canvas (beat 4 of the example plan, 13-17 s)
+/** Visible canvas state: stage DOM hash, headline, talk, plus pixel hashes of the paper canvas and the rasterised line. */
+const CV_SER = `
+    const sha = async (str) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str)))].map((x) => x.toString(16).padStart(2, '0')).join('');
+    const linePixels = async () => {
+      const svg = q('.cv-line'); if (!svg) return null;
+      const path = svg.querySelector('path'); const pc = getComputedStyle(path);
+      const c = svg.cloneNode(true); const cp = c.querySelector('path');
+      cp.setAttribute('stroke', pc.stroke); cp.setAttribute('stroke-dashoffset', pc.strokeDashoffset); cp.removeAttribute('style');
+      c.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+      const img = new Image(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(c));
+      await img.decode();
+      const cv = document.createElement('canvas'); cv.width = 540; cv.height = 960;
+      const g = cv.getContext('2d'); g.drawImage(img, 0, 0, 540, 960);
+      return [cs('.cv-line').visibility, await sha(cv.toDataURL('image/png'))];
+    };
+    const ser = async () => JSON.stringify({ stage: await sha(q('#stage').outerHTML), stageStyle: q('#stage').getAttribute('style'),
+      headline: q('#headline').outerHTML, talk: [cs('#talk').opacity, cs('#talk').objectFit, cs('#talk').objectPosition],
+      paper: q('.cv-paper') ? await sha(q('.cv-paper').toDataURL('image/png')) : null, line: await linePixels(),
+      proof: q('.cv-proof') ? [q('.cv-proof').getAttribute('style'), q('.cv-proof img')?.complete, q('.cv-proof img')?.naturalWidth] : null });
+    const run = async (a, b) => { renderAt(a); const x = await ser(); renderAt(b); const mid = await ser(); renderAt(a); return [x, mid, await ser()]; };`;
+
+test('canvas beat: seeking a → b → a (mid-draw included) gives identical DOM, paper and line pixels', { skip }, async () => {
+  const r = await probe(proj, `
+    const { renderAt } = window.__va;
+    ${CV_SER}
+    return { viaFace: await run(15, 7), midDrawViaGraphite: await run(13.3, 2), midDrawInBeat: await run(13.3, 16.5),
+      viaLightbox: await run(13.45, 11), endViaFirst: await run(16.9, 0.5) };`);
+  for (const [name, [first, mid, again]] of Object.entries(r)) {
+    assert.notEqual(mid, first, `${name}: probe seek did not change the frame`);
+    assert.deepEqual(JSON.parse(again), JSON.parse(first), name);
+  }
+  const s = JSON.parse(r.midDrawInBeat[0]);
+  assert.equal(s.line[0], 'visible');
+  assert.equal(s.proof[1], true, 'proof image not decoded on mount');
+  assert.equal(s.proof[2], 1080, 'proof image is the 1080 px wide proof.png');
+});
+
+test('canvas beat: the guide line draws over 0.6 s and ends at the keyword; the take is hidden', { skip }, async () => {
+  const r = await probe(proj, `
+    const { renderAt } = window.__va;
+    const at = (t) => { renderAt(t); const p = q('.cv-line path'); const L = p.getTotalLength();
+      return { vis: cs('.cv-line').visibility, off: parseFloat(getComputedStyle(p).strokeDashoffset), L, talk: cs('#talk').opacity,
+        stroke: getComputedStyle(p).stroke, bg: cs('#stage').backgroundColor }; };
+    const s0 = at(13), s1 = at(13.3), s2 = at(13.6), s3 = at(16);
+    renderAt(16);
+    const p = q('.cv-line path'); const end = p.getPointAtLength(p.getTotalLength());
+    const key = q('.hl-key').getBoundingClientRect(); const lead = q('.hl-lead');
+    return { s0, s1, s2, s3, end: [end.x, end.y], key: [key.left, key.right, key.top, key.bottom],
+      keyColor: getComputedStyle(q('.hl-key')).color, keyFont: getComputedStyle(q('.hl-key')).fontFamily, keyStyle: getComputedStyle(q('.hl-key')).fontStyle,
+      leadColor: getComputedStyle(lead).color, accent: getComputedStyle(q('#root')).getPropertyValue('--accent').trim() };`);
+  assert.equal(r.s0.vis, 'hidden');
+  assert.ok(Math.abs(r.s1.off / r.s1.L - 0.5) < 0.02, `mid-draw dashoffset ${r.s1.off} of ${r.s1.L}`);
+  assert.ok(r.s2.off < 0.5 && r.s3.off < 0.5, 'line not fully drawn at 0.6 s');
+  for (const s of [r.s1, r.s2, r.s3]) { assert.equal(s.talk, '0'); assert.equal(s.vis, 'visible'); assert.equal(s.bg, 'rgb(238, 236, 240)'); }
+  assert.equal(r.s3.stroke, 'rgb(255, 81, 69)', 'the line is in the project accent');
+  // the end point sits just right of the keyword (9:16), vertically inside it
+  const [x, y] = r.end; const [kl, kr, kt, kb] = r.key;
+  assert.ok(x > kr && x < kr + 70, `line ends at x ${x.toFixed(0)}, keyword right edge ${kr.toFixed(0)}`);
+  assert.ok(y > kt && y < kb, `line ends at y ${y.toFixed(0)}, keyword ${kt.toFixed(0)}-${kb.toFixed(0)}`);
+  assert.equal(r.accent, '#ff5145');
+  assert.equal(r.keyColor, 'rgb(229, 74, 63)', 'keyword: the accent shade that reads on paper (accentOn 3.3:1)');
+  assert.match(r.keyFont, /Playfair/);
+  assert.equal(r.keyStyle, 'italic');
+  assert.equal(r.leadColor, 'rgb(18, 18, 18)');
+});
+
+const near = (png, crop, hex, tol) => {
+  const want = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const b = execFileSync(FFMPEG, ['-v', 'error', '-i', png, '-vf', `crop=${crop},format=rgb24`, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], { maxBuffer: 64 * 1024 * 1024 });
+  let n = 0;
+  for (let i = 0; i < b.length; i += 3) if (Math.abs(b[i] - want[0]) <= tol && Math.abs(b[i + 1] - want[1]) <= tol && Math.abs(b[i + 2] - want[2]) <= tol) n++;
+  return n;
+};
+const rgbAt = (png, crop) => {
+  const b = execFileSync(FFMPEG, ['-v', 'error', '-i', png, '-vf', `crop=${crop},format=rgb24`, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], { maxBuffer: 64 * 1024 * 1024 });
+  const m = [0, 0, 0];
+  for (let i = 0; i < b.length; i += 3) for (let k = 0; k < 3; k++) m[k] += b[i + k];
+  return m.map((v) => v / (b.length / 3));
+};
+
+test('canvas snapshot at the end of the draw-in: the exact accent is in the frame (the line), the paper at (5 %, 5 %)', { skip }, () => {
+  // whole frame, exact accent ±12: only the line is in the pure accent (the keyword is the darker accent shade)
+  const n = near(cvSnaps.drawn, 'iw:ih:0:0', '#ff5145', 12);
+  assert.ok(n > 4000, `only ${n} accent pixels in the frame at 13.65 s`);
+  const kw = near(cvSnaps.drawn, '744:180:120:1060', '#ff5145', 12);
+  assert.ok(kw < n / 4, `the pure accent should be the line, not the keyword (${kw} of ${n} in the keyword box)`);
+  const paper = rgbAt(cvSnaps.drawn, '12:12:48:90');
+  [0xee, 0xec, 0xf0].forEach((v, k) => assert.ok(Math.abs(paper[k] - v) <= 6, `paper rgb(${paper.map((c) => c.toFixed(0))})`));
+});
+
+test('canvas face: true: the take full frame in the first half, the proof in the second, seeks stay pure', { skip }, async () => {
+  const r = await probe(projFace, `
+    const { renderAt } = window.__va;
+    const look = (t) => { renderAt(t); return { talk: [cs('#talk').opacity, cs('#talk').objectFit, cs('#talk').objectPosition],
+      box: cs('.cv-box').display, bg: cs('#stage').backgroundColor, split: !!q('.hl-split'), shadow: !!q('.hl-shadow'),
+      line: cs('.cv-line').visibility, proof: cs('.cv-proof').opacity }; };
+    const first = look(14), second = look(16), lineStart = look(15.05);
+    ${CV_SER}
+    return { first, second, lineStart, purity: { inBeat: await run(14, 16), back: await run(16, 14), viaFace: await run(14.2, 7), midDraw: await run(15.3, 2) } };`);
+  assert.deepEqual(r.first.talk, ['1', 'cover', '50% 50%']);
+  assert.equal(r.first.box, 'none');
+  assert.equal(r.first.bg, 'rgb(0, 0, 0)');
+  assert.equal(r.first.shadow, true, 'first half headline is the face register headline');
+  assert.equal(r.first.split, false);
+  assert.equal(r.second.talk[0], '0');
+  assert.equal(r.second.box, 'block');
+  assert.equal(r.second.proof, '1');
+  assert.equal(r.second.line, 'visible');
+  assert.equal(r.second.split, true);
+  assert.equal(r.second.shadow, false);
+  assert.equal(r.second.bg, 'rgb(238, 236, 240)');
+  assert.equal(r.lineStart.line, 'visible');
+  for (const [name, [a, mid, again]] of Object.entries(r.purity)) {
+    assert.notEqual(mid, a, `${name}: probe seek did not change the frame`);
+    assert.deepEqual(JSON.parse(again), JSON.parse(a), name);
+  }
+  // HyperFrames snapshots: 14 s is the testsrc take (saturated colour bars, no paper), 16 s the paper scene
+  const corner14 = rgbAt(cvSnaps.face14, '12:12:48:90');
+  assert.ok([0xee, 0xec, 0xf0].some((v, k) => Math.abs(corner14[k] - v) > 20), `14 s corner looks like paper: ${corner14.map((c) => c.toFixed(0))}`);
+  const corner16 = rgbAt(cvSnaps.face16, '12:12:48:90');
+  [0xee, 0xec, 0xf0].forEach((v, k) => assert.ok(Math.abs(corner16[k] - v) <= 6, `16 s corner rgb(${corner16.map((c) => c.toFixed(0))})`));
+  assert.ok(near(cvSnaps.face16, 'iw:ih:0:0', '#ff5145', 12) > 4000, 'no accent line at 16 s');
 });
