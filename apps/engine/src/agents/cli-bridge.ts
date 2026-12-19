@@ -6,6 +6,7 @@ import path from "node:path";
 import { buildToolEnv } from "../paths";
 import { eventBus } from "../events/bus";
 import { describeStep } from "./steps";
+import { appendChat } from "./chat-log";
 
 export type CliAgentId = "claude" | "codex" | "opencode" | "freebuff" | "antigravity";
 
@@ -40,6 +41,8 @@ export interface ActiveRun {
   steps: AgentStepEvent[];
   process: ChildProcess;
   sessionId?: string;
+  /** Project folder, for the chat log. */
+  cwd?: string;
 }
 
 const activeRuns = new Map<string, ActiveRun>();
@@ -181,6 +184,7 @@ export function stopActiveRun(editId: string): boolean {
   try {
     run.process.kill("SIGTERM");
   } catch {}
+  if (run.cwd) appendChat(run.cwd, editId, { kind: "stopped", ts: Date.now() });
   activeRuns.delete(editId);
   eventBus.emit("run", { editId, active: null }, { editId });
   return true;
@@ -304,8 +308,15 @@ export async function startAgentRun(opts: {
     ],
     process: child,
     sessionId: opts.resumeId,
+    cwd: opts.cwd,
   };
   activeRuns.set(opts.editId, runState);
+  appendChat(opts.cwd, opts.editId, { kind: "run", agent: opts.agent, ts: Date.now() });
+  // Every step goes to the live run (progress) and to the project's chat log (history).
+  const addStep = (step: AgentStepEvent) => {
+    runState.steps.push(step);
+    appendChat(opts.cwd, opts.editId, { kind: "step", type: step.type, label: step.label, detail: step.detail, ts: step.ts });
+  };
   eventBus.emit("run", { editId: opts.editId, active: getActiveRun(opts.editId) }, { editId: opts.editId });
 
   return new Promise((resolve) => {
@@ -320,7 +331,7 @@ export async function startAgentRun(opts: {
         finalText += chunk;
         const line = chunk.trim().split("\n").pop();
         if (line) {
-          runState.steps.push({ id: `s-${Date.now()}`, kind: "text", label: line.slice(0, 110), ts: Date.now() });
+          addStep({ id: `s-${Date.now()}`, kind: "text", label: line.slice(0, 110), ts: Date.now() });
           eventBus.emit("run", { editId: opts.editId, active: getActiveRun(opts.editId) }, { editId: opts.editId });
         }
         return;
@@ -348,7 +359,7 @@ export async function startAgentRun(opts: {
             const nextIdx = Math.max(runState.currentStepIndex, inferStepIndex(desc.label, desc.detail));
             runState.currentStepIndex = nextIdx;
             runState.stepLabel = PROGRESS_STEPS[nextIdx - 1]?.label ?? desc.label;
-            runState.steps.push({ id: String(part.id || `oc-${Date.now()}`), kind: "tool", type: desc.type, label: desc.label, detail: desc.detail, phase: nextIdx, ts: Date.now() });
+            addStep({ id: String(part.id || `oc-${Date.now()}`), kind: "tool", type: desc.type, label: desc.label, detail: desc.detail, phase: nextIdx, ts: Date.now() });
             eventBus.emit("run", { editId: opts.editId, active: getActiveRun(opts.editId) }, { editId: opts.editId });
           } else if (ev.type === "step_finish" && part.reason && part.reason !== "stop" && part.reason !== "tool-calls") {
             ok = false;
@@ -369,7 +380,7 @@ export async function startAgentRun(opts: {
               const nextIdx = Math.max(runState.currentStepIndex, inferStepIndex(desc.label, desc.detail));
               runState.currentStepIndex = nextIdx;
               runState.stepLabel = PROGRESS_STEPS[nextIdx - 1]?.label ?? desc.label;
-              runState.steps.push({ id: `agy-${su.step_index ?? Date.now()}`, kind: "tool", type: desc.type, label: desc.label, detail: desc.detail, phase: nextIdx, ts: Date.now() });
+              addStep({ id: `agy-${su.step_index ?? Date.now()}`, kind: "tool", type: desc.type, label: desc.label, detail: desc.detail, phase: nextIdx, ts: Date.now() });
               eventBus.emit("run", { editId: opts.editId, active: getActiveRun(opts.editId) }, { editId: opts.editId });
             }
             if (typeof su.text_delta === "string") finalText += su.text_delta;
@@ -393,7 +404,7 @@ export async function startAgentRun(opts: {
               const nextIdx = Math.max(runState.currentStepIndex, inferStepIndex(desc.label, desc.detail));
               runState.currentStepIndex = nextIdx;
               runState.stepLabel = PROGRESS_STEPS[nextIdx - 1]?.label ?? desc.label;
-              runState.steps.push({
+              addStep({
                 id: block.id || `tool-${Date.now()}`,
                 kind: "tool",
                 type: desc.type,
@@ -420,8 +431,12 @@ export async function startAgentRun(opts: {
     child.stderr?.on("data", (d: string) => (stderr = (stderr + d).slice(-4000)));
 
     child.on("close", (code) => {
-      activeRuns.delete(opts.editId);
+      // A stopped run was already removed (and a newer run may own the slot): only clear our own entry.
+      const stopped = activeRuns.get(opts.editId) !== runState;
+      if (!stopped) activeRuns.delete(opts.editId);
       const succeeded = ok && code === 0;
+      const reply = finalText.trim() || (succeeded || stopped ? "" : (stderr.trim().split("\n").pop() || `Exited with code ${code}`));
+      if (reply) appendChat(opts.cwd, opts.editId, { kind: "reply", text: reply.slice(0, 4000), ok: succeeded, ts: Date.now() });
       eventBus.emit(
         "run",
         {

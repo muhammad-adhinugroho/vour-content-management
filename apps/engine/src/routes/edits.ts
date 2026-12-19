@@ -30,6 +30,7 @@ import {
 import { importAudio, saveNLEState, transcribe } from "../video/nle";
 import { EDITS_DIR } from "../paths";
 import { isInside, moveToTrash } from "../video/trash";
+import { appendChat, loadChat } from "../agents/chat-log";
 
 export const editsRoutes = new Hono();
 
@@ -209,6 +210,7 @@ editsRoutes.get("/:id", async (c) => {
     timeline,
     activeRun,
     lastSessionId: String(row.last_session_id ?? ""),
+    chat: existsSync(projectDir) ? loadChat(projectDir) : [],
     // Idle and not finished: either the agent was stopped, it failed, or it never started.
     canContinue: !activeRun && String(row.status) !== "ready" && existsSync(projectDir),
     progressSteps: PROGRESS_STEPS,
@@ -298,6 +300,7 @@ editsRoutes.post("/:id/note", async (c) => {
   const notes = loadNotes(projectDir);
   notes.push(note);
   saveNotes(projectDir, notes);
+  appendChat(projectDir, id, { kind: "note", text, time, noteId, ts: note.createdAt });
 
   if (body.stopAndSend) {
     stopActiveRun(id);

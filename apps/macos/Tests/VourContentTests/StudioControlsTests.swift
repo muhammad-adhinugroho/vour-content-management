@@ -69,3 +69,27 @@ final class PhaseStateTests: XCTestCase {
     XCTAssertEqual(AgentSteps.reached([]), 0)
   }
 }
+
+final class ChatTimelineTests: XCTestCase {
+  func testGroupsConsecutiveStepsIntoOneAgentBlockBetweenMessages() throws {
+    let entries = try JSONDecoder().decode(JSON.self, from: Data(
+      #"""
+      [{"kind":"note","text":"bigger title","ts":1},
+       {"kind":"run","agent":"claude","ts":2},
+       {"kind":"step","label":"Reading plan.js","type":"read","ts":3},
+       {"kind":"step","label":"Editing index.html","type":"write","ts":4},
+       {"kind":"reply","text":"Done.","ok":true,"ts":5},
+       {"kind":"run","agent":"claude","ts":6},
+       {"kind":"step","label":"Building","type":"run","ts":7},
+       {"kind":"stopped","ts":8}]
+      """#.utf8)).array
+    let items = ChatTimeline.items(entries)
+    XCTAssertEqual(items.map(\.kind), [.note, .steps, .reply, .steps, .stopped])
+    XCTAssertEqual(items[1].steps.map { $0["label"].string }, ["Reading plan.js", "Editing index.html"])
+    XCTAssertEqual(items[1].agent, "claude")
+    XCTAssertEqual(items[2].text, "Done.")
+    XCTAssertEqual(items[3].steps.count, 1)
+    XCTAssertEqual(Set(items.map(\.id)).count, items.count, "stable unique ids for scrolling")
+    XCTAssertTrue(ChatTimeline.items([]).isEmpty)
+  }
+}

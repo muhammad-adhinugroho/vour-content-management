@@ -296,17 +296,14 @@ struct VideoStudioView: View {
   private func check(_ text: String, _ ok: Bool) -> some View {
     Label(text, systemImage: ok ? "checkmark.circle" : "circle")
   }
-  /// What the agent did, as chat lines: commands, file edits, searches. Newest last; the raw command on hover.
-  private var agentSteps: some View {
+  /// One agent run's steps as compact chat lines: commands, file edits, searches. The raw command on hover.
+  private func stepBlock(_ item: ChatItem) -> some View {
     VStack(alignment: .leading, spacing: 6) {
-      HStack(spacing: 6) {
-        Text(studio.detail["edit"]["agent"].string.capitalized).font(.caption.weight(.semibold))
-        if studio.run != .null { ProgressView().controlSize(.mini) }
-      }.foregroundStyle(.secondary)
-      ForEach(Array(studio.shownSteps.enumerated()), id: \.offset) { _, step in
+      Text(item.agent.isEmpty ? "Agent" : item.agent.capitalized).font(.caption.weight(.semibold))
+        .foregroundStyle(.secondary)
+      ForEach(Array(item.steps.enumerated()), id: \.offset) { _, step in
         HStack(alignment: .top, spacing: 8) {
-          Image(systemName: step["kind"].string == "prompt" ? "text.bubble" : AgentSteps.symbol(for: step["type"].string))
-            .frame(width: 14).foregroundStyle(.secondary)
+          Image(systemName: AgentSteps.symbol(for: step["type"].string)).frame(width: 14).foregroundStyle(.secondary)
           VStack(alignment: .leading, spacing: 2) {
             Text(step["label"].string).lineLimit(3).fixedSize(horizontal: false, vertical: true)
             if ["run", "render", "check"].contains(step["type"].string), !step["detail"].string.isEmpty {
@@ -319,29 +316,55 @@ struct VideoStudioView: View {
       .background(colors.card, in: DeskUI.control)
   }
 
+  @ViewBuilder private func chatRow(_ item: ChatItem) -> some View {
+    switch item.kind {
+    case .note:
+      let saved = studio.timeline["notes"].array.first { $0["id"].string == item.noteId }
+      VStack(alignment: .leading, spacing: 5) {
+        if let time = item.time {
+          Button(String(format: "%.2fs%@", time, saved.map { " · " + $0["status"].string } ?? "")) {
+            studio.seek(time)
+            studio.marks = (try? saved?["marks"].decode([[[Double]]].self)) ?? []
+          }.font(.caption)
+        }
+        Text(item.text).textSelection(.enabled)
+      }.padding(DeskUI.gap).frame(maxWidth: .infinity, alignment: .leading)
+        .background(colors.panel, in: DeskUI.control)
+        .overlay(DeskUI.control.stroke(colors.border))
+    case .steps:
+      stepBlock(item)
+    case .reply, .failed:
+      VStack(alignment: .leading, spacing: 4) {
+        Label(item.kind == .failed ? "Agent stopped with an error" : (item.agent.isEmpty ? "Agent" : item.agent.capitalized),
+              systemImage: item.kind == .failed ? "exclamationmark.triangle" : "sparkles")
+          .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+        Text(item.text).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+      }.padding(DeskUI.gap).frame(maxWidth: .infinity, alignment: .leading)
+        .background(colors.card, in: DeskUI.control)
+    case .stopped:
+      Label("Agent stopped", systemImage: "stop.circle").font(.caption).foregroundStyle(.secondary)
+    }
+  }
+
   private var chat: some View {
     VStack(alignment: .leading, spacing: DeskUI.gap) {
       ScrollViewReader { proxy in
       ScrollView {
         LazyVStack(alignment: .leading, spacing: DeskUI.gap) {
-          ForEach(studio.timeline["notes"].array, id: \.self) { item in
-            VStack(alignment: .leading, spacing: 5) {
-              Button(String(format: "%.2fs · %@", item["time"].double, item["status"].string)) {
-                studio.seek(item["time"].double)
-                studio.marks = (try? item["marks"].decode([[[Double]]].self)) ?? []
-              }.font(.caption)
-              Text(item["text"].string).textSelection(.enabled)
-            }.padding(DeskUI.gap).frame(maxWidth: .infinity, alignment: .leading)
-              .background(colors.card, in: DeskUI.control)
-          }
-          if !studio.shownSteps.isEmpty {
-            agentSteps
+          ForEach(studio.chatItems) { item in chatRow(item) }
+          if studio.run != .null {
+            HStack(spacing: 6) {
+              ProgressView().controlSize(.mini)
+              Text("Agent is working").font(.caption).foregroundStyle(.secondary)
+            }
           }
           Color.clear.frame(height: 1).id("chat-end")
         }
       }
-      // follow the agent: keep the newest step in view while it works
-      .onChange(of: studio.shownSteps.count) { proxy.scrollTo("chat-end", anchor: .bottom) }
+      // follow the conversation: every new note, step or reply scrolls to the newest line
+      .onChange(of: studio.detail["chat"].array.count) { withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo("chat-end", anchor: .bottom) } }
+      .onChange(of: studio.run != .null) { proxy.scrollTo("chat-end", anchor: .bottom) }
+      .onAppear { proxy.scrollTo("chat-end", anchor: .bottom) }
       }
       Text(String(format: "At %.2fs", studio.time)).font(.caption).foregroundStyle(.secondary)
       AISelector(provider: $studio.agent, modelID: $studio.modelID, agentOnly: true)

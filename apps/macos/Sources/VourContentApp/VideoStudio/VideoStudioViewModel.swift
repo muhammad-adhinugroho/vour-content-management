@@ -129,6 +129,10 @@ final class VideoStudioViewModel {
         guard let self, let message = try? JSONDecoder().decode(JSON.self, from: data),
           message["editId"].string == self.id
         else { return }
+        if type == "chat" {
+          // the chat log lives in detail["chat"]; append live entries until the next full reload replaces it
+          self.detail["chat"] = .array(self.detail["chat"].array + [message["payload"]["entry"]])
+        }
         if type == "run" {
           self.run = message["payload"]["active"]
           if self.run != .null { self.lastSteps = self.run["steps"] }
@@ -455,6 +459,8 @@ final class VideoStudioViewModel {
   /// Steps to list: the live run's, or the last finished run's.
   var shownSteps: [JSON] { (run != .null ? run["steps"] : lastSteps).array }
   var canContinue: Bool { run == .null && detail["canContinue"].bool }
+  /// The saved chat: notes, agent step blocks and replies, oldest first.
+  var chatItems: [ChatItem] { ChatTimeline.items(detail["chat"].array) }
 
   func rename(to title: String) {
     perform { [self] in

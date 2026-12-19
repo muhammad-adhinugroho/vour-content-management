@@ -35,7 +35,7 @@ Measured frame by frame on 11 faceless references against our own 25.4 s reel. E
 ```bash
 bash ~/.claude/skills/faceless-reel/scripts/new-reel.sh "<project_dir>" <duration_sec> <mode_or_bg> "<composition-id>" "<@handle>"
 ```
-This stages starter templates, `presets.css`, `motion-kit.js`, `three-kit.js`, offline `three@0.181.2` (`GLTFLoader` + `RoomEnvironment`), `gsap.min.js`, `Obviously` + `Playfair Display` italic fonts, and **one** selected background plate/mode. Copy selected `.glb` files from `/Users/zero/Projects/Vour-Content-Management/assets/Models/` into `<project_dir>/assets/models/`.
+This stages **empty** starter templates (background plate and voiceover only, no demo scenes, so a fresh project never looks already edited; write every beat yourself — a worked example lives in `templates/example/`), `presets.css`, `motion-kit.js`, `three-kit.js`, offline `three@0.181.2` (`GLTFLoader` + `RoomEnvironment`), `gsap.min.js`, `Obviously` + `Playfair Display` italic fonts, and **one** selected background plate/mode. Copy selected `.glb` files from `/Users/zero/Projects/Vour-Content-Management/assets/Models/` into `<project_dir>/assets/models/`.
 
 For `eclipse`, `cortex`, `popout`, `cobalt`, or statue cutout beats, run the 9:16 matte/key helper (`matte916.py`) locally at `$0`:
 ```bash
