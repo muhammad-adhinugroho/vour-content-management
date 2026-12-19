@@ -3,8 +3,8 @@ import {homedir} from 'node:os';
 import path from 'node:path';
 
 const groups = {
-  Favorit: ['graphite','lightbox'],
-  Lainnya: ['amethyst','cortex','eclipse','eyeshine','gym-edits','papercut','skylight','vlog-edits']
+  Favorit: ['vour-adaptive'],
+  Lainnya: ['eyeshine','gym-edits','papercut','skylight','vlog-edits']
 };
 export function installedStyles(home=homedir()){
   return Object.entries(groups).flatMap(([group,ids])=>ids.flatMap(id=>{
