@@ -3,7 +3,7 @@ import { probeVideoMeta } from "./project";
 import { constants, readFileSync, copyFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
-import { VCM_ROOT, buildToolEnv, EDITS_DIR, EDITING_LIBRARY_ROOT, CANVAS_DIR, REFS_DIR, resolveFfmpegBin } from "../paths";
+import { VCM_ROOT, buildToolEnv, EDITS_DIR, EDITING_LIBRARY_ROOT, CANVAS_DIR, REFS_DIR, VOUR_ADAPTIVE_ROOT, resolveFfmpegBin } from "../paths";
 
 const execFileAsync = promisify(execFile);
 
@@ -149,9 +149,30 @@ async function prepareStoryboard(projectDir: string, filename: string, title: st
   writeFileSync(path.join(comp, "plan.js"), "window.boardPlan = " + JSON.stringify(plan, null, 2) + ";\n");
 }
 
+/** A scaffold step failed in a way the caller should see (the message is safe to return to the client). */
+export class ScaffoldError extends Error {
+  constructor(message: string, readonly status: 400 | 422 = 422) { super(message); }
+}
+
+function describeFailure(error: unknown): string {
+  const stderr = String((error as {stderr?: unknown})?.stderr ?? "").trim();
+  if (stderr) return stderr.split("\n").slice(-12).join("\n");
+  return error instanceof Error ? error.message : String(error);
+}
+
+async function prepareVourAdaptive(projectDir: string, takeFile: string, mode: "footage" | "screen", env: NodeJS.ProcessEnv) {
+  const script = path.join(VOUR_ADAPTIVE_ROOT, "scripts", "va.mjs");
+  if (!existsSync(script)) throw new ScaffoldError("Vour Adaptive is not installed (video-skills/vour-adaptive is missing).");
+  const args = [script, "new", projectDir, "--mode", mode === "screen" ? "screen" : "talk", "--format", "v", "--take", path.join("raw", takeFile)];
+  // Not swallowed like the legacy CLIs: a project without comp/assets/plan.js is unusable.
+  await execFileAsync("node", args, {env, cwd: projectDir}).catch((error) => {
+    throw new ScaffoldError(`Vour Adaptive setup failed: ${describeFailure(error)}`);
+  });
+}
+
 export async function scaffoldProjectFromUpload(opts: {
   title: string;
-  mode: "footage" | "faceless";
+  mode: "footage" | "faceless" | "screen";
   styleSlug: string;
   uploadedFilePath?: string;
   scriptText?: string;
@@ -168,17 +189,23 @@ export async function scaffoldProjectFromUpload(opts: {
     ? opts.styleSlug
     : null;
 
-  if (opts.mode === "footage" && opts.uploadedFilePath && existsSync(opts.uploadedFilePath)) {
+  const adaptive = opts.styleSlug === "vour-adaptive" && (opts.mode === "footage" || opts.mode === "screen");
+  if (adaptive && !(opts.uploadedFilePath && existsSync(opts.uploadedFilePath))) {
+    throw new ScaffoldError("Choose a video for Vour Adaptive.", 400);
+  }
+  if ((opts.mode === "footage" || opts.mode === "screen") && opts.uploadedFilePath && existsSync(opts.uploadedFilePath)) {
     const ext = path.extname(opts.uploadedFilePath) || ".mp4";
     if (opts.styleSlug === "storyboard" && !/^\.(mp4|mov|m4v|webm)$/i.test(ext)) {
       throw new Error("Choose a video for Storyboard.");
     }
     copyFileSync(opts.uploadedFilePath, path.join(projectDir, "raw", `take${ext}`));
     if (opts.styleSlug === "storyboard") await prepareStoryboard(projectDir, `take${ext}`, opts.title);
+    if (adaptive) await prepareVourAdaptive(projectDir, `take${ext}`, opts.mode as "footage" | "screen", env);
     if (baseCli) {
       const cliName = baseCli === "lightbox" ? "lb" : baseCli === "skylight" ? "pc" : baseCli === "gym-edits" ? "gym" : baseCli === "vlog-edits" ? "vlog" : baseCli;
-      const script = path.join(EDITING_LIBRARY_ROOT, baseCli, "scripts", `${cliName}.mjs`);
+      const script = path.join(EDITING_LIBRARY_ROOT, "library", baseCli, "scripts", `${cliName}.mjs`);
       if (existsSync(script)) {
+        // Legacy base CLIs stay best-effort: the agent can still scaffold by hand from SKILL.md.
         await execFileAsync("node", [script, "new", projectDir], { env }).catch(() => {});
       }
     }
@@ -204,9 +231,18 @@ export async function scaffoldProjectFromUpload(opts: {
   const guide = path.join(VCM_ROOT, "docs", "visual-styles.md");
   const skillPath = [
     path.join(EDITING_LIBRARY_ROOT, "library", opts.styleSlug, "SKILL.md"),
-    path.join(EDITING_LIBRARY_ROOT, "tech", "skills", opts.styleSlug, "SKILL.md"),
     path.join(process.env.HOME || "", ".claude", "skills", opts.styleSlug, "SKILL.md"),
   ].find((p) => existsSync(p));
+
+  const adaptiveSkill = path.join(VOUR_ADAPTIVE_ROOT, "SKILL.md");
+  const adaptivePrompt = [
+    `Edit this project in "${projectDir}" using style "vour-adaptive".`,
+    `Read "${adaptiveSkill}" first and follow its pipeline strictly.`,
+    `The user's ${opts.mode === "screen" ? "screen + hands" : "talking-head"} take is at "${path.join(projectDir, "raw")}" (raw/take.*). Mode: ${opts.mode === "screen" ? "screen" : "talk"}. The plan file is "comp/assets/plan.js", already created by \`va new\`.`,
+    `Run \`words\` first to transcribe the take, then write the beats in the plan from the transcript before building.`,
+    `Keep the composition HyperFrames-live-preview ready using the local toolchain.`,
+  ].join("\n\n");
+  if (adaptive) return { id, projectDir, initialPrompt: adaptivePrompt };
 
   const initialPrompt = [
     `Edit this project in "${projectDir}" using style "${opts.styleSlug}".`,
@@ -215,7 +251,7 @@ export async function scaffoldProjectFromUpload(opts: {
     opts.styleSlug === "canvas"
       ? `Canvas design references and components are in "${canvasDir}". Use reference/style.md and reference/devices.md as visual guidance only. Do not run setup or installation prompts.`
       : skillPath ? `Read "${skillPath}" first and follow its pipeline strictly.` : "",
-    opts.mode === "footage"
+    opts.mode !== "faceless"
       ? `The user dropped raw footage at "${path.join(projectDir, "raw")}".`
       : `Mode: 100% Faceless 9:16 30fps reel. ${opts.scriptText ? `Script/Topic:\n${opts.scriptText}` : ""}`,
     `Keep the composition HyperFrames-live-preview ready using the local toolchain.`,

@@ -15,7 +15,7 @@
 // comp/assets/plan.resolved.js, the normalised plan derived by `build` (and copied by `new` so a fresh project renders).
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, cpSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
-import { join, resolve, dirname } from 'node:path';
+import { join, resolve, dirname, basename } from 'node:path';
 import { tmpdir, homedir } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { validatePlan, normalizeForFormat, planToMarkdown, cuesFromPlan, isMediaPath } from '../lib/plan.mjs';
@@ -43,7 +43,10 @@ const flag = (name) => argv.includes('--' + name);
 
 function die(msg) { console.error(msg); process.exit(1); }
 const DRY = process.env.VA_DRY === '1';
-const run = (bin, args) => execFileSync(bin, args, { stdio: ['ignore', 'ignore', 'pipe'] });
+const run = (bin, args) => {
+  try { return execFileSync(bin, args, { stdio: ['ignore', 'ignore', 'pipe'] }); }
+  catch (e) { die(`${basename(bin)} failed: ${String(e.stderr ?? e.message).trim().split('\n').slice(-6).join('\n')}`); }
+};
 
 function probeDuration(file) {
   const out = execFileSync(FFPROBE, ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=duration',
