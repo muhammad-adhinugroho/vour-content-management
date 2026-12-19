@@ -123,25 +123,50 @@ resolves them to the id (`people` → `circle`).
 |---|---|---|---|---|
 | `terminal` | a terminal window slab with three window dots, a > prompt chevron and a sliding cursor bar | cli, console, shell | terminal, command, cli, code, coding, script, developer, programmer | graphite, lightbox |
 | `browser` | a browser window with an address bar, a hero banner holding a small 3D gem and three tiles popping up | web, website, page | browser, website, web, site, page, landing, internet, online | graphite, lightbox |
-| `chip` | a square CPU chip with pins on all four sides and a raised die split into four squares | cpu, processor, gpu | chip, cpu, processor, ai, model, compute, hardware, gpu | graphite, lightbox |
-| `server` | three stacked rack server units with vent slots and status lights, sliding in one by one | rack, cloud, hosting | server, hosting, cloud, backend, deploy, infrastructure, api, scale | graphite, lightbox |
+| `chip` | a square CPU chip with pins on all four sides and a raised die split into four squares | cpu, processor, gpu | chip, cpu, processor, gpu, hardware, compute, computing, semiconductor | graphite, lightbox |
+| `server` | three stacked rack server units with vent slots and status lights, sliding in one by one | servers | server, servers, hosting, host, datacenter, rack, deploy, backend | graphite, lightbox |
 | `database` | three stacked database cylinders that spread apart | db, data, storage | database, data, storage, records, memory, store, saved, penyimpanan | graphite, lightbox |
-| `lock` | a padlock whose chrome shackle drops shut over a body with a keyhole | padlock, security | lock, security, secure, safe, privacy, private, password, protect | graphite, lightbox |
-| `chain` | two interlocked chain links | link, links | chain, link, connect, connection, integration, together, blockchain, bond | graphite, lightbox |
+| `lock` | a padlock whose chrome shackle drops shut over a body with a keyhole | padlock | lock, security, secure, safe, privacy, private, password, protect | graphite, lightbox |
+| `chain` | two interlocked chain links | link, links | chain, link, links, connect, connection, integration, together, bond | graphite, lightbox |
 | `mic` | a studio microphone capsule with a grille, tilting on a U-shaped stand | microphone, podcast | mic, microphone, podcast, voice, audio, talk, speak, record | graphite, lightbox |
-| `habits` | a round ratchet dial with seven buttons that lock in one by one, then a check-mark tick | dial, habit, routine | habit, habits, routine, daily, discipline, consistency, consistent, progress | graphite, lightbox |
-| `circle` | three people figures (head and shoulders, the front one dark) with an orbit ring and a dot circling them | people, group, team, community, orang | people, person, relationships, relationship, mental, mindset, social, friends | graphite, lightbox |
+| `habits` | a round ratchet dial with seven buttons that lock in one by one, then a check-mark tick | dial, knob | dial, knob, ring, ratchet, tune, adjust, level, setting | graphite, lightbox |
+| `circle` | three people figures (head and shoulders, the front one dark) with an orbit ring and a dot circling them | people, group, team, community, orang | people, person, relationships, relationship, social, friends, friend, team | graphite, lightbox |
 | `globe` | a dark desk globe with white latitude and longitude lines, spinning on a chrome stand | world, earth, dunia | globe, world, global, earth, international, everywhere, worldwide, country | graphite, lightbox |
-| `lens` | a black camera lens with a ridged focus ring and an iris aperture that opens | camera, kamera | lens, camera, focus, photo, photography, video, film, see | graphite, lightbox |
+| `lens` | a black camera lens with a ridged focus ring and an iris aperture that opens | camera, kamera | lens, camera, photo, photography, film, filming, shoot, shooting | graphite, lightbox |
 | `tag` | a paper price tag on a string, swinging; it reads "$$$ PRICE" unless beat.label sets [big, small] | price, pricetag | price, cost, expensive, cheap, money, pay, sale, deal | graphite |
 | `calendar` | a flip calendar whose pages run from JAN to DEC, faster and faster | months, schedule | calendar, month, months, year, years, week, weeks, date | graphite |
-| `phone` | a smartphone showing a video thumbnail and a view counter climbing to 4.8 million | smartphone, views, mobile | phone, views, viral, video, content, social, tiktok, reels | graphite |
+| `phone` | a smartphone showing a video thumbnail and a view counter climbing to 4.8 million | views, viewcount | phone, views, viral, video, content, social, tiktok, reels | graphite |
 | `folders` | four file folders in grey and white that merge into one stack | folder, files | folders, folder, files, file, organize, organise, documents, projects | graphite |
 | `tiles` | three app icon tiles: a white spark, a "3D" tile and a play button | apps, icons, tools | apps, app, tools, tool, icons, software, platform, stack | graphite |
 | `clock` | a chrome twin-bell alarm clock whose hands run through the night, then it rings | alarm, time, jam | clock, time, hour, hours, minutes, alarm, wake, morning | graphite |
 | `card` | a dark metal payment card ("MONTHLY PLAN", •••• 4092) turning toward the camera | creditcard, subscription, payment | card, subscription, payment, pay, credit, bank, billing, monthly | graphite |
-| `eyes` | a black glossy app icon with two glowing eyes in a pine forest that blink once | eye, eyeshine | eyes, eye, watching, watch, seen, notice, attention, dark | graphite |
+| `eyes` | a black glossy app icon with two glowing eyes in a pine forest that blink once | eyeshine | eyes, creepy, horror, spooky, forest, scary, mystery, seram | graphite |
 | `free` | a paper price tag on a string reading "FREE NEW SKILL" (beat.label sets [big, small]) | gratis, freebie | free, gratis, bonus, gift, giveaway, new, skill, hadiah | graphite |
+| `checklist` | a weekly tracker card titled MY HABITS with day boxes M T W T F S S that get ticked one by one and a progress bar | habit, tracker, todo, streak | habit, habits, routine, routines, daily, discipline, consistency, consistent | graphite, lightbox |
+| `aware` | a head-and-shoulders bust with a chrome halo ring, a light orbiting the head and rings expanding outward | awareness, self, mindful | aware, awareness, conscious, consciousness, mindful, mindfulness, self, reflect | graphite, lightbox |
+| `brain` | a pale lobed brain with two hemispheres and small pulses running across it | mind, mental, otak | brain, mind, mental, mentally, think, thinking, thought, thoughts | graphite, lightbox |
+| `eye` | a single eye with an iris that looks around, then blinks | vision, see | eye, see, seeing, vision, visual, watch, watching, look | graphite, lightbox |
+| `neural` | three layers of nodes joined by lines that light up layer by layer | ai, network, model, llm | ai, neural, network, model, models, llm, deep, learning | graphite, lightbox |
+| `robot` | a friendly robot head with a screen face, two blinking eyes and an antenna | bot, agent, assistant | agen, robot, bot, agent, agents, assistant, automation, automate | graphite, lightbox |
+| `chat` | a question bubble, then a reply bubble whose three dots type | chatbot, message, messages | chat, chatbot, ask, asking, question, answer, reply, message | graphite, lightbox |
+| `sparkle` | a large chrome four-point sparkle star with two small ones twinkling | magic, star, generate | magic, generate, generative, new, spark, sparkle, create, creative | graphite, lightbox |
+| `coin` | a thick chrome coin with a ₿ glyph on its face, spinning to face the camera | bitcoin, btc, crypto, token | bitcoin, btc, crypto, cryptocurrency, coin, coins, token, tokens | graphite, lightbox |
+| `diamond` | a chrome octahedron crystal with a dark core, floating and turning | ethereum, eth, gem | ethereum, eth, nft, nfts, gem, diamond, asset, assets | graphite, lightbox |
+| `wallet` | a dark wallet whose flap opens while a ₿ coin slides in | purse, savings | wallet, wallets, savings, save, saving, hold, hodl, store | graphite, lightbox |
+| `blocks` | four cubes appearing left to right, joined by short chain links | blockchain, ledger | blockchain, block, blocks, ledger, decentralized, decentralised, chain, onchain | graphite, lightbox |
+| `candles` | a candlestick chart whose candles grow one by one, trending up to an arrow | chart, trading, market | chart, charts, trading, trade, trader, price, prices, market | graphite, lightbox |
+| `key` | a chrome key with a round bow and teeth that turns | privatekey, password | key, keys, private, seed, password, passwords, access, unlock | graphite, lightbox |
+| `exchange` | two curved arrows chasing each other in a circle | swap, convert, sync | exchange, swap, trade, convert, conversion, transfer, sync, cycle | graphite, lightbox |
+| `keyboard` | a keyboard with letter legends whose keys press one by one, typing the beat keyword | typing, keys | keyboard, type, typing, typed, write, writing, keys, input | graphite, lightbox |
+| `laptop` | a laptop that opens to a dark screen where lines of code are written | computer, pc, notebook | laptop, computer, pc, work, working, develop, development, build | graphite, lightbox |
+| `cloud` | a puffy white cloud with an arrow rising into it | upload, online | cloud, upload, uploading, sync, online, storage, backup, saas | graphite, lightbox |
+| `codewin` | a dark code editor window with a </> mark and code lines appearing | code, editor, api | code, coding, coder, script, scripts, programming, program, developer | graphite, lightbox |
+| `gear` | two meshing gears turning against each other | settings, system, workflow | gear, gears, settings, setting, system, process, mechanism, engineering | graphite, lightbox |
+| `shield` | a dark shield on which a white check mark lands | security, protect | security, secure, safe, safety, protect, protection, protected, privacy | graphite, lightbox |
+| `rocket` | a white rocket with fins lifting off over a flickering flame | launch, startup, growth | rocket, launch, launching, growth, grow, fast, faster, speed | graphite, lightbox |
+| `plug` | a plug sliding into a wall socket | plugin, connector, mcp | plug, plugin, plugins, integrate, integration, connect, connector, power | graphite, lightbox |
+| `mobile` | a smartphone with an app icon grid and a tap ripple on one icon | iphone, handphone | mobile, phone, smartphone, app, apps, android, iphone, tap | graphite, lightbox |
+| `rack` | a dark server rack whose status lights blink row by row | datacentre, cluster | datacenter, rack, racks, infrastructure, compute, gpu, gpus, cluster | graphite, lightbox |
 <!-- /objects:catalog -->
 
 ## SFX defaults

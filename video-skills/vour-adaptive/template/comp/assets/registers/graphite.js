@@ -75,7 +75,8 @@ export default {
     const card = document.createElement('div');
     card.className = 'g-card';
     card.innerHTML = `<div class="g-cin"><div class="g-bg"></div><div class="g-streak"></div>`
-      + swooshSVG(W, H, L, vertical, ctx.plan.beats.indexOf(beat)) + gridSVG(W, H, L) + '</div>';
+      // no obj: a text card — the swoosh stays, the empty grid goes, the words take the middle of the frame
+      + swooshSVG(W, H, L, vertical, ctx.plan.beats.indexOf(beat)) + (beat.obj ? gridSVG(W, H, L) : '') + '</div>';
     ctx.stage.appendChild(card);
     return {
       L,
@@ -95,9 +96,11 @@ export default {
     state.cin.style.transform = `scale(${push.toFixed(5)})`;
     state.streak.style.transform = `translate(${(age * W * 0.018).toFixed(2)}px, ${(age * -W * 0.006).toFixed(2)}px)`;
     state.path.setAttribute('stroke-dashoffset', (1 - eOut((age - 0.08) / 0.6)).toFixed(4));
+    const text = !beat.obj;
     renderHeadline(ctx.headline, beat, t, {
       signature: 'graphite', ink: '#4a4a4a', keyInk: 'var(--accent-key-light)', leadFromStart: true, cx: L.cx, maxW: L.maxW,
-      leadY: L.leadY, keyY: L.keyY, leadSize: L.leadSize, keySize: L.keySize, leadWrap: L.leadWrap,
+      leadY: text ? 0.36 : L.leadY, keyY: text ? 0.52 : L.keyY,
+      leadSize: L.leadSize * (text ? 1.25 : 1), keySize: L.keySize * (text ? 1.6 : 1), leadWrap: L.leadWrap,
     });
 
     const three = ctx.three;

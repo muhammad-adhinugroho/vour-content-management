@@ -14,7 +14,7 @@ export const PLAN = {
       lead: [['Kamu', 1.4], ['buang', 1.7]], keyword: [['waktu', 2.1]] },
     { on: 5, off: 9, register: 'face', sfx: 'auto',
       lead: [['Cukup', 5.1]], keyword: [['satu', 5.5], ['prompt', 5.9]] },
-    { on: 9, off: 13, register: 'lightbox', obj: 'terminal', subject: 'none', sfx: 'auto',
+    { on: 9, off: 13, register: 'lightbox', obj: 'robot', subject: 'none', sfx: 'auto',
       lead: [['Agen', 9.1], ['jalan', 9.4]], keyword: [['sendiri', 9.9]] },
     { on: 13, off: 17, register: 'canvas', asset: 'assets/media/proof.png', sfx: 'auto',
       lead: [['Hasilnya', 13.1]], keyword: [['terbukti', 13.6]] },

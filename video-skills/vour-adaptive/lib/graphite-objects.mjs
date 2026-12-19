@@ -4,4 +4,7 @@
 export const GRAPHITE_OBJECTS = [
   'terminal', 'browser', 'chip', 'server', 'database', 'lock', 'chain', 'mic', 'habits', 'circle', 'globe', 'lens',
   'tag', 'calendar', 'phone', 'folders', 'tiles', 'clock', 'card', 'eyes', 'free',
+
+  // topic models (template/comp/assets/topic3d.js TOPIC_MODELS)
+  'checklist', 'aware', 'brain', 'eye', 'neural', 'robot', 'chat', 'sparkle', 'coin', 'diamond', 'wallet', 'blocks', 'candles', 'key', 'exchange', 'keyboard', 'laptop', 'cloud', 'codewin', 'gear', 'shield', 'rocket', 'plug', 'mobile', 'rack',
 ];

@@ -76,10 +76,11 @@ function unknownObject(i, obj, register, ids) {
   return `beat ${i}: unknown object "${obj}" for ${register}; closest: ${near} (all: ${ids.join(', ')}; \`va objects <word>\` ranks them by meaning)`;
 }
 
-/** obj may be a real id or a catalog alias (lib/object-catalog.mjs); normalizeForFormat writes the real id. */
+/** obj is optional (no obj = text card); it may be a real id or a catalog alias, normalizeForFormat writes the real id. */
 function checkObject(beat, i, register, ids, errors) {
-  if (beat.obj == null || beat.obj === '') errors.push(`beat ${i}: ${register} beat needs obj (one of: ${ids.join(', ')})`);
-  else if (typeof beat.obj !== 'string' || !ids.includes(resolveObject(beat.obj))) errors.push(unknownObject(i, String(beat.obj), register, ids));
+  // no obj: a text card (big title, keyword) — the right choice when no object shows what is said
+  if (beat.obj == null || beat.obj === '') return;
+  if (typeof beat.obj !== 'string' || !ids.includes(resolveObject(beat.obj))) errors.push(unknownObject(i, String(beat.obj), register, ids));
 }
 
 function checkGraphiteObject(beat, i, plan, errors) {

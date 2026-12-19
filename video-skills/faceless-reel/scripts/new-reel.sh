@@ -22,6 +22,9 @@ mkdir -p "$PROJ/assets/fonts/obviously" "$PROJ/assets/fonts/serif" "$PROJ/assets
 # Copy shared skill kits + presets + fonts + Three.js vendor + GSAP
 cp -f "$SKILL_DIR/assets/motion-kit.js" "$PROJ/assets/motion-kit.js"
 cp -f "$SKILL_DIR/assets/three-kit.js" "$PROJ/assets/three-kit.js"
+# Topic kit: acting 3D models for AI / crypto / tech / self-growth in the preset palette (shared with vour-adaptive)
+cp -f "$SKILL_DIR/assets/topic-kit.js" "$PROJ/assets/topic-kit.js"
+cp -f "$SKILL_DIR/../vour-adaptive/template/comp/assets/topic3d.js" "$PROJ/assets/topic3d.js"
 cp -f "$SKILL_DIR/assets/presets.css" "$PROJ/assets/presets.css"
 cp -R "$SKILL_DIR/assets/vendor/three/." "$PROJ/assets/vendor/three/"
 cp -f "$SKILL_DIR/assets/vendor/gsap.min.js" "$PROJ/assets/vendor/gsap.min.js"

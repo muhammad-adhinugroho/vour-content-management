@@ -2,7 +2,7 @@
 // Hard failures go to errors; flips, cut rate, same-register runs and face share are warnings.
 
 import { DARK } from './registers.mjs';
-import { normWord, objectMeaningWarning } from './object-catalog.mjs';
+import { normWord, objectMeaningCheck } from './object-catalog.mjs';
 
 const EPS = 1e-6;
 const MAX_WORDS = 6;
@@ -149,12 +149,13 @@ export function checkPlan(plan, { words = null } = {}) {
     warnings.push(`captions cover ${Math.round(captionCover * 100)}% of the video, below ${MIN_CAPTION_COVER * 100}%`);
   }
 
-  // The 3D object should show what the speaker means (lib/object-catalog.mjs): a warning when another object fits the
-  // beat's words clearly better.
+  // The 3D object must show what the speaker means (lib/object-catalog.mjs): an error when it matches none of the
+  // beat's words, a warning when another object fits them clearly better.
   beats.forEach((b, i) => {
     if (b.register !== 'graphite' && b.register !== 'lightbox') return;
-    const w = objectMeaningWarning(b, i);
-    if (w) warnings.push(w);
+    const { error, warning } = objectMeaningCheck(b, i, b.register, plan.caps ?? []);
+    if (error) errors.push(error);
+    if (warning) warnings.push(warning);
   });
   if (Array.isArray(words)) warnings.push(...transcriptWarnings(plan, words));
 

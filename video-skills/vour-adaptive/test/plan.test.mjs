@@ -135,9 +135,9 @@ test('graphite beat with an unknown object is an error', () => {
   assert.match(validatePlan(p).errors.join('\n'), /beat 1: unknown object "nope"/);
 });
 
-test('graphite beat without obj is an error', () => {
+test('graphite beat without obj is a text card, not an error', () => {
   const p = clone(PLAN); delete p.beats[1].obj;
-  assert.match(validatePlan(p).errors.join('\n'), /beat 1: graphite beat needs obj/);
+  assert.doesNotMatch(validatePlan(p).errors.join('\n'), /obj/);
 });
 
 test('every known graphite object validates', () => {
@@ -183,9 +183,9 @@ test('plan.lang is optional and must be a language code', () => {
   assert.match(validatePlan(p).errors.join('\n'), /lang must be a language code/);
 });
 
-test('lightbox beat without obj is an error', () => {
+test('lightbox beat without obj is a text card, not an error', () => {
   const p = clone(PLAN); delete p.beats[3].obj;
-  assert.match(validatePlan(p).errors.join('\n'), /beat 3: lightbox beat needs obj/);
+  assert.doesNotMatch(validatePlan(p).errors.join('\n'), /obj/);
 });
 
 test('every known lightbox object validates', () => {

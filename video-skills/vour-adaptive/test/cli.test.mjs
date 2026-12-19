@@ -546,8 +546,8 @@ test('build fails on a CTA the speaker never said', () => {
 test('objects ranks the catalog for words, prints the full table without words, and build resolves an alias', async () => {
   const r = run('objects', 'mental');
   assert.equal(r.status, 0, r.stderr);
-  assert.match(r.stdout.split('\n')[1] ?? '', /circle/);
-  assert.match(r.stdout, /three people figures/);
+  assert.match(r.stdout.split('\n')[1] ?? '', /brain/);
+  assert.match(r.stdout, /lobed brain/);
   const all = run('objects');
   assert.equal(all.status, 0, all.stderr);
   const { OBJECT_CATALOG } = await import('../lib/object-catalog.mjs');
@@ -555,7 +555,7 @@ test('objects ranks the catalog for words, prints the full table without words, 
 
   const d = fresh('alias');
   ok('new', '--example', d, '--mode', 'talk', '--format', 'v', '--take', take);
-  editPlan(d, (p) => { p.beats[1].obj = 'people'; p.beats[1].keyword = [['mental', 2.1]]; });
+  editPlan(d, (p) => { p.beats[1].obj = 'people'; p.beats[1].lead = [['my', 1.4]]; p.beats[1].keyword = [['friends', 2.1]]; p.caps = []; });
   const out = ok('build', d);
   assert.doesNotMatch(out, /suggests/);
   const { PLAN } = await import(pathToFileURL(join(d, 'comp', 'assets', 'plan.resolved.js')).href + '?t=' + Date.now());
@@ -563,7 +563,9 @@ test('objects ranks the catalog for words, prints the full table without words, 
   assert.match(readFileSync(join(d, 'comp', 'assets', 'plan.js'), 'utf8'), /"obj": "people"/);
 
   editPlan(d, (p) => { p.beats[1].obj = 'lens'; });
-  assert.match(ok('build', d), /warning: beat 1: "mental" suggests people \(circle: three people figures\), not lens \(camera lens\)/);
+  const wrong = run('build', d);
+  assert.equal(wrong.status, 1, 'an object that matches nothing said fails the build');
+  assert.match(wrong.stderr, /beat 1: object "lens" \(camera lens\) does not match what is said \("friends", "my"\); try people \(circle: three people figures\)/);
   editPlan(d, (p) => { p.beats[1].obj = 'peeple'; });
   const bad = run('build', d);
   assert.equal(bad.status, 1);

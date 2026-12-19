@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { knownObjects, model3D } from './objects3d.js';
+import { topicIds, topicModel } from './topic3d.js';
 
 const clamp = (x) => Math.max(0, Math.min(1, x));
 const eOut = (x) => 1 - Math.pow(1 - clamp(x), 3);
@@ -404,7 +405,7 @@ export const CARD_OBJECTS = {
 };
 
 /** Every id the graphite register can render; equals lib/graphite-objects.mjs GRAPHITE_OBJECTS. */
-export const graphiteObjects = [...knownObjects, ...Object.keys(CARD_OBJECTS)];
+export const graphiteObjects = [...knownObjects, ...Object.keys(CARD_OBJECTS), ...topicIds];
 
 const V2_SCALE = { circle: 1.03, globe: 1.15, habits: 1.04 };
 
@@ -428,11 +429,12 @@ export function createGraphite3D(three, { font }) {
   const objects = [];
   /** The object for a beat (built once per id, label and ring), added to root and hidden. */
   function objectFor(beat) {
-    const cacheKey = JSON.stringify([beat.obj, beat.label ?? null, beat.ring ?? null]);
+    const cacheKey = JSON.stringify([beat.obj, beat.label ?? null, beat.ring ?? null, beat.obj === 'keyboard' ? beat.keyword?.[0]?.[0] ?? null : null]);
     if (cache.has(cacheKey)) return cache.get(cacheKey);
     let o = null;
     if (CARD_OBJECTS[beat.obj]) o = CARD_OBJECTS[beat.obj](B, beat);
     else if (knownObjects.includes(beat.obj)) o = wrap(model3D(beat.obj, M), V2_SCALE[beat.obj] ?? 1);
+    else if (topicIds.includes(beat.obj)) o = wrap(topicModel(beat.obj, M, { font, ink: '#2a2a2a', word: beat.keyword?.[0]?.[0] }), 1.08);
     if (o) { o.visible = false; root.add(o); objects.push(o); }
     cache.set(cacheKey, o);
     return o;

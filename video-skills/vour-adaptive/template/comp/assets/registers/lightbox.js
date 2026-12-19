@@ -195,8 +195,12 @@ export default {
     wipe(ctx, R, L);
     state.cam.style.transform = `scale(${(1 + 0.028 * (1 - eOut(prog(age, 0, Math.max(1, len))))).toFixed(5)})`;
 
+    // no obj and no list: a text card — the words take the middle of the white stage
+    const text = !beat.obj && !(beat.list?.length);
     renderHeadline(ctx.headline, beat, t, {
-      ink: '#161616', keyInk: 'var(--accent-key-light)', leadFromStart: true, cx: L.cx, maxW: L.maxW, leadY: L.leadY, keyY: L.keyY, leadSize: L.leadSize, keySize: L.keySize,
+      ink: '#161616', keyInk: 'var(--accent-key-light)', leadFromStart: true, cx: L.cx, maxW: L.maxW,
+      leadY: text ? 0.38 : L.leadY, keyY: text ? 0.5 : L.keyY,
+      leadSize: L.leadSize * (text ? 1.5 : 1), keySize: L.keySize * (text ? 1.4 : 1),
     });
 
     // glass list cards: house reveal (opacity + blur + slide up), the light running round the edge

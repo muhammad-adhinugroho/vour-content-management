@@ -37,11 +37,13 @@ test('objects3d.js is the shared V2 models file, byte for byte, plus a knownObje
   assert.match(src.slice(v2.length), /export const knownObjects = modelIds;/);
 });
 
-test('GRAPHITE_OBJECTS lists the V2 library ids then the Graphite card objects', () => {
+test('GRAPHITE_OBJECTS lists the V2 library ids, the Graphite card objects, then the topic models', () => {
   const v2 = literalKeys(readFileSync(join(ASSETS, 'objects3d.js'), 'utf8'), 'const library=');
   const cards = literalKeys(readFileSync(join(ASSETS, 'graphite3d.js'), 'utf8'), 'export const CARD_OBJECTS =');
   assert.ok(v2.includes('server') && cards.includes('clock'), `parse failed: ${v2} / ${cards}`);
-  assert.deepEqual(GRAPHITE_OBJECTS, [...v2, ...cards]);
+  const topics = literalKeys(readFileSync(join(ASSETS, 'topic3d.js'), 'utf8'), 'export const TOPIC_MODELS =');
+  assert.ok(topics.includes('checklist') && topics.includes('coin'), `parse failed: ${topics}`);
+  assert.deepEqual(GRAPHITE_OBJECTS, [...v2, ...cards, ...topics]);
   assert.equal(new Set(GRAPHITE_OBJECTS).size, GRAPHITE_OBJECTS.length, 'duplicate ids');
 });
 
@@ -56,7 +58,8 @@ test('LIGHTBOX_OBJECTS lists the ids Lightbox hero() renders: the V2 library of 
   assert.ok(readFileSync(join(ASSETS, 'objects3d.js'), 'utf8').startsWith(lbModels), 'Lightbox v2-models.js differs from objects3d.js');
   const ids = literalKeys(lbModels, 'const library=');
   assert.ok(ids.includes('terminal') && ids.includes('lens'), `parse failed: ${ids}`);
-  assert.deepEqual(LIGHTBOX_OBJECTS, ids);
+  const topics = literalKeys(readFileSync(join(ASSETS, 'topic3d.js'), 'utf8'), 'export const TOPIC_MODELS =');
+  assert.deepEqual(LIGHTBOX_OBJECTS, [...ids, ...topics], 'lightbox renders the V2 library and the topic models');
 });
 
 test('the object catalog describes exactly the graphite objects, with unique aliases that never shadow an id', async () => {
@@ -73,8 +76,13 @@ test('the object catalog describes exactly the graphite objects, with unique ali
   }
   assert.equal(resolveObject('People'), 'circle');
   assert.equal(resolveObject('nope'), 'nope');
-  // the three-person model is named "circle": "mental", "people", "teman" must find it, not the camera lens
-  for (const w of ['mental', 'people', 'teman', 'relationships']) assert.equal(rankObjects([w])[0].id, 'circle', w);
+  // the three-person model is named "circle": "people", "teman" must find it, not the camera lens
+  for (const w of ['people', 'teman', 'relationships']) assert.equal(rankObjects([w])[0].id, 'circle', w);
+  // what the speaker means picks a model that shows it
+  for (const [w, id] of [['mental', 'brain'], ['habits', 'checklist'], ['kebiasaan', 'checklist'], ['aware', 'aware'], ['bitcoin', 'coin'],
+    ['blockchain', 'blocks'], ['trading', 'candles'], ['ai', 'neural'], ['agent', 'robot'], ['typing', 'keyboard'], ['security', 'shield']]) {
+    assert.equal(rankObjects([w])[0].id, id, w);
+  }
   assert.equal(rankObjects(['camera'])[0].id, 'lens');
   assert.equal(rankObjects(['dunia'])[0].id, 'globe');
 });

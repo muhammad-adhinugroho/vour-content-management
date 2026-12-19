@@ -152,38 +152,24 @@ captions covering under 60 % of the runtime, measured first cut over 1.5 s. `fin
 measured numbers and writes `work/retention.json`.
 
 Other plan errors that `build` reports: beats overlap or leave a gap, unknown register or object, a `screen` beat
-without `media.screen`, a graphite or lightbox beat without `obj`, a canvas beat without an `asset` under
+without `media.screen`, a canvas beat without an `asset` under
 `assets/media/`, a `list` with more than 3 items, a `media.take`, `media.screen` or `fg` path outside `assets/media/`
 (these go into `index.html`; `build` HTML-escapes them), a `talk.mp4` that does not match `plan.format`.
 
 ## 3D objects (`obj` for `graphite` and `lightbox`)
 
+**Strict: the object shows what the speaker says.** A viewer must see at once why the object is there. Choose it from
+the words of the beat (run `va objects <word>`): "habits" → `checklist`, "aware" → `aware`, "mental"/"mind" → `brain`,
+"people"/"friends" → `circle`, "AI" → `neural`, "bitcoin" → `coin`. `build` fails when an object matches none of the
+beat's words (keyword, lead, captions spoken during it); set `objReason` on the beat only when the speaker's context
+makes the link obvious. When no object fits, leave `obj` out: graphite and lightbox then show a text card (big title,
+keyword), which beats an unrelated object. Topic kits for AI, crypto and tech are below; each model acts out what it is
+(keys press, coins spin, candles grow).
+
 Generated from `lib/object-catalog.mjs` (full table with meanings: `reference/registers.md`; ranked: `va objects <word>`).
 
 <!-- objects:catalog compact, generated: do not edit by hand -->
-| obj | looks like | aliases |
-|---|---|---|
-| `terminal` | terminal window | cli, console, shell |
-| `browser` | browser window | web, website, page |
-| `chip` | CPU chip | cpu, processor, gpu |
-| `server` | server rack | rack, cloud, hosting |
-| `database` | database cylinders | db, data, storage |
-| `lock` | padlock | padlock, security |
-| `chain` | two chain links | link, links |
-| `mic` | studio microphone | microphone, podcast |
-| `habits` | habit dial | dial, habit, routine |
-| `circle` | three people figures | people, group, team, community, orang |
-| `globe` | desk globe | world, earth, dunia |
-| `lens` | camera lens | camera, kamera |
-| `tag` (graphite only) | price tag | price, pricetag |
-| `calendar` (graphite only) | flip calendar | months, schedule |
-| `phone` (graphite only) | phone with a view counter | smartphone, views, mobile |
-| `folders` (graphite only) | four file folders | folder, files |
-| `tiles` (graphite only) | three app tiles | apps, icons, tools |
-| `clock` (graphite only) | alarm clock | alarm, time, jam |
-| `card` (graphite only) | payment card | creditcard, subscription, payment |
-| `eyes` (graphite only) | app icon with glowing eyes | eye, eyeshine |
-| `free` (graphite only) | FREE price tag | gratis, freebie |
+`terminal` terminal window · `browser` browser window · `chip` CPU chip · `server` server rack · `database` database cylinders · `lock` padlock · `chain` two chain links · `mic` studio microphone · `habits` round dial with dots · `circle` three people figures · `globe` desk globe · `lens` camera lens · `tag` price tag (graphite only) · `calendar` flip calendar (graphite only) · `phone` phone with a view counter (graphite only) · `folders` four file folders (graphite only) · `tiles` three app tiles (graphite only) · `clock` alarm clock (graphite only) · `card` payment card (graphite only) · `eyes` app icon with glowing eyes (graphite only) · `free` FREE price tag (graphite only) · `checklist` weekly habit tracker · `aware` bust with a halo ring · `brain` brain · `eye` single eye · `neural` neural network · `robot` robot head · `chat` chat bubbles · `sparkle` sparkle star · `coin` coin with a ₿ glyph · `diamond` crystal octahedron · `wallet` wallet taking a coin · `blocks` linked blocks · `candles` candlestick chart · `key` chrome key · `exchange` two chasing arrows · `keyboard` keyboard typing · `laptop` laptop with code · `cloud` cloud with upload arrow · `codewin` code editor window · `gear` two meshing gears · `shield` shield with a check · `rocket` rocket lifting off · `plug` plug into socket · `mobile` smartphone app grid · `rack` server rack with lights
 <!-- /objects:catalog -->
 
 ## Look: one accent, one type system

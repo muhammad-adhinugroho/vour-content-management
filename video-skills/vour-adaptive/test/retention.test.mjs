@@ -263,15 +263,36 @@ test('transcript check: on-screen words missing from words.json are warnings, ca
   assert.ok(!has(checkPlan(q, { words: split }).warnings, /at beat 0 is not/));
 });
 
-test('object meaning: a warning when another object clearly fits the beat words better', () => {
+test('object meaning: an error when the object matches nothing said, a warning when another fits clearly better', () => {
   const p = clone(PLAN);
-  p.beats[1].obj = 'lens';
-  p.beats[1].lead = [["I'm", 1.4], ['aware', 1.7]];
-  p.beats[1].keyword = [['mental', 2.1]];
-  assert.ok(has(checkPlan(p).warnings, /^beat 1: "mental" suggests people \(circle: three people figures\), not lens \(camera lens\)/));
-  p.beats[1].obj = 'circle';
-  assert.ok(!has(checkPlan(p).warnings, /suggests/));
-  p.beats[1].obj = 'people';
-  assert.ok(!has(checkPlan(p).warnings, /suggests/), 'an alias counts as its object');
-  assert.ok(!has(checkPlan(PLAN).warnings, /suggests/), 'the template plan picks fitting objects');
+  p.beats[1].obj = 'habits';  // a dial with dots
+  p.beats[1].lead = [["I'm", 1.4], ['constantly', 1.7]];
+  p.beats[1].keyword = [['aware', 2.1]];
+  p.caps = [];
+  assert.ok(has(checkPlan(p).errors, /^beat 1: object "habits" \(round dial with dots\) does not match what is said \("aware", "I'm", "constantly"\); try awareness \(aware: bust with a halo ring\)/));
+  p.beats[1].objReason = 'the dial is the speaker\'s product';
+  assert.ok(!has(checkPlan(p).errors, /does not match/), 'objReason downgrades it');
+  assert.ok(has(checkPlan(p).warnings, /kept: objReason/));
+  delete p.beats[1].objReason;
+  p.beats[1].obj = 'aware';
+  assert.ok(!has(checkPlan(p).errors, /does not match/));
+  // caption words spoken during the beat count too
+  const q = clone(PLAN);
+  q.beats[1].obj = 'checklist';
+  q.beats[1].lead = [['I', 1.4]];
+  q.beats[1].keyword = [['constantly', 2.1]];
+  q.caps = [{ on: 1.4, off: 4, words: [['my', 2.5], ['habits', 3.0]] }];
+  assert.ok(!has(checkPlan(q).errors, /does not match/));
+  // a text card (no obj) is always fine
+  const r = clone(PLAN);
+  delete r.beats[1].obj;
+  assert.ok(!has(checkPlan(r).errors, /does not match|obj/));
+  // better fit: warning
+  const w = clone(PLAN);
+  w.beats[1].obj = 'circle';
+  w.beats[1].lead = [['my', 1.4], ['people', 1.6]];
+  w.beats[1].keyword = [['mental', 2.1]];
+  w.caps = [];
+  assert.ok(!has(checkPlan(w).errors, /does not match/));
+  assert.ok(!has(checkPlan(PLAN).errors, /does not match/), 'the template plan picks fitting objects');
 });

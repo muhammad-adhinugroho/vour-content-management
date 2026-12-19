@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { knownObjects, model3D } from './objects3d.js';
+import { topicIds, topicModel } from './topic3d.js';
 
 /** Lightbox's MAT() without `acc`. */
 function materials() {
@@ -19,11 +20,20 @@ function materials() {
   };
 }
 
+/** A topic model animates its own group; the hero motion scales and turns an outer group, so the two never fight. */
+function topicHero(inner) {
+  const o = new THREE.Group();
+  inner.scale.setScalar(1.35);
+  const holder = new THREE.Group(); holder.add(inner); o.add(holder);
+  o.userData.anim = (age, len) => { inner.userData.anim(age, len); inner.scale.multiplyScalar(1.35); };
+  return o;
+}
+
 /** Lightbox's camera and renderer settings for the hero (obj defaults: fov 28, dist 12, ACES, exposure 1.08). */
 export const LIGHTBOX_CAMERA = { fov: 28, dist: 12, exposure: 1.08 };
 
 /** The ids hero() can render: the V2 models (the browser twin of lib/lightbox-objects.mjs). */
-export const lightboxObjects = [...knownObjects];
+export const lightboxObjects = [...knownObjects, ...topicIds];
 
 /**
  * Lightbox's key / rim / hemisphere lights, RoomEnvironment and object factory. Everything lives in `root`, which the
@@ -47,8 +57,8 @@ export function createLightbox3D(three) {
   function objectFor(beat) {
     if (cache.has(beat.obj)) return cache.get(beat.obj);
     let o = null;
-    if (knownObjects.includes(beat.obj)) {
-      o = model3D(beat.obj, M);
+    if (knownObjects.includes(beat.obj) || topicIds.includes(beat.obj)) {
+      o = knownObjects.includes(beat.obj) ? model3D(beat.obj, M) : topicHero(topicModel(beat.obj, M, { font: 'PJS', ink: '#1a1a1a', word: beat.keyword?.[0]?.[0] }));
       o.visible = false;
       root.add(o);
       objects.push(o);

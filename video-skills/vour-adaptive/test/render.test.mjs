@@ -155,11 +155,11 @@ test('lightbox beat (9:16): white soft-light stage, the 3D object carries more d
   assert.equal(result.status, 0, result.stdout + result.stderr);
   const plan = await resolved();
   const beat = plan.beats.find((b) => b.register === 'lightbox');
-  assert.equal(beat.obj, 'terminal');
+  assert.equal(beat.obj, 'robot');
   const png = snapAt(mid(beat));
   assert.ok(existsSync(png), `missing lightbox snapshot at ${mid(beat)} s`);
   // the stage's brightness, without the headline band (0.15-0.31 H) and the bottom band (0.76-0.84 H, where the CTA pill
-  // goes; stage registers show no caption). The dark terminal object takes ~15 % of what is left (224.9 measured).
+  // goes; stage registers show no caption). The robot object takes ~15 % of what is left (224.9 measured).
   const rows = (y0, y1) => gray(png, `1080:${Math.round((y1 - y0) * 1920)}:0:${Math.round(y0 * 1920)}`);
   const { mean } = stats(Buffer.concat([rows(0, 0.15), rows(0.31, 0.76), rows(0.84, 1)]));
   assert.ok(mean > 220, `lightbox stage mean luma ${mean.toFixed(1)} not above 220`);

@@ -20,7 +20,10 @@ Measured frame by frame on 11 faceless references against our own 25.4 s reel. E
 7. **No empty transition frames:** content visible on the first frame after a wipe; black flashes ≤ 2 frames.
 8. **No meta chrome or jargon** (no resolution/FPS pills, no "PBR DEPTH" labels). Plain benefits only.
 9. **SFX on every cut and keyword** + ducked music bed, −14 LUFS.
-10. **Specific CTA ≤ 1.5 s** ("Comment X and I'll send it"), never a static "Follow for more".
+10. **CTA ≤ 1.5 s, only when the script asks for one**, in the script's own words ("Comment X and I'll send it"); never a static "Follow for more" added on your own.
+11. **3D models wear the palette and act.** Use `assets/topic-kit.js` (`topic(id, {palette, word})`, `place(model, slot)`) for AI, crypto, tech and self-growth ideas — catalog in `references/topic-assets.md`. Never drop an untinted white GLB on a dark preset; GLBs from `assets/Models/` must be tinted with the preset (`tintModel` accent, metalness ~0.8, roughness ~0.25, like the purple padlock). A keyboard is always the kit `keyboard` (legible legends, keys pressing in the order of the typed word): the keyboard GLBs have no legends.
+12. **Visuals, not text slides, for topic ideas.** "3 foundations of AI", "pick a model", "blockchain" get topic models or icon cards (one per item, the speaker's words as labels). Product names are text label cards with a coloured dot; no trademarked logos.
+13. **No dead zones.** The headline is on screen within 0.3 s of a beat; the subject sits in a kit slot (`centre`, `lower` under a headline block, `upper` above cards); no area over ~35% of the frame stays empty for more than 1 s.
 
 ## Pipeline (Follow In Order)
 
@@ -35,7 +38,7 @@ Measured frame by frame on 11 faceless references against our own 25.4 s reel. E
 ```bash
 bash ~/.claude/skills/faceless-reel/scripts/new-reel.sh "<project_dir>" <duration_sec> <mode_or_bg> "<composition-id>" "<@handle>"
 ```
-This stages **empty** starter templates (background plate and voiceover only, no demo scenes, so a fresh project never looks already edited; write every beat yourself — a worked example lives in `templates/example/`), `presets.css`, `motion-kit.js`, `three-kit.js`, offline `three@0.181.2` (`GLTFLoader` + `RoomEnvironment`), `gsap.min.js`, `Obviously` + `Playfair Display` italic fonts, and **one** selected background plate/mode. Copy selected `.glb` files from `/Users/zero/Projects/Vour-Content-Management/assets/Models/` into `<project_dir>/assets/models/`.
+This stages the topic kit (`topic-kit.js` + `topic3d.js`) and **empty** starter templates (background plate and voiceover only, no demo scenes, so a fresh project never looks already edited; write every beat yourself — a worked example lives in `templates/example/`), `presets.css`, `motion-kit.js`, `three-kit.js`, offline `three@0.181.2` (`GLTFLoader` + `RoomEnvironment`), `gsap.min.js`, `Obviously` + `Playfair Display` italic fonts, and **one** selected background plate/mode. Copy selected `.glb` files from `/Users/zero/Projects/Vour-Content-Management/assets/Models/` into `<project_dir>/assets/models/`.
 
 For `eclipse`, `cortex`, `popout`, `cobalt`, or statue cutout beats, run the 9:16 matte/key helper (`matte916.py`) locally at `$0`:
 ```bash
