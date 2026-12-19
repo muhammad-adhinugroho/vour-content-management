@@ -52,3 +52,19 @@ public enum AgentSteps {
         }
     }
 }
+
+/// Which edits are ticked in "Your edits" while selecting.
+public struct EditSelection: Equatable, Sendable {
+    public private(set) var ids = Set<String>()
+    public init() {}
+    public var count: Int { ids.count }
+    public func contains(_ id: String) -> Bool { ids.contains(id) }
+    public mutating func toggle(_ id: String) { if !ids.insert(id).inserted { ids.remove(id) } }
+    public mutating func selectAll(_ all: [String]) { ids = Set(all) }
+    public mutating func clear() { ids.removeAll() }
+    /// Forgets ids that are no longer in the list (for example after a delete or a refresh).
+    public mutating func prune(keeping all: [String]) { ids.formIntersection(all) }
+    public func allSelected(of all: [String]) -> Bool { !all.isEmpty && all.allSatisfy(ids.contains) }
+    /// Selected ids in the order the list shows them.
+    public func ordered(in all: [String]) -> [String] { all.filter(ids.contains) }
+}

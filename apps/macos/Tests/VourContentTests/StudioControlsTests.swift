@@ -57,3 +57,31 @@ final class StudioControlsTests: XCTestCase {
     XCTAssertNotEqual(AgentSteps.symbol(for: "read"), AgentSteps.symbol(for: "write"))
   }
 }
+
+final class EditSelectionTests: XCTestCase {
+  func testToggleSelectAllAndClear() {
+    var selection = EditSelection()
+    XCTAssertEqual(selection.count, 0)
+    selection.toggle("a")
+    selection.toggle("b")
+    XCTAssertTrue(selection.contains("a") && selection.contains("b"))
+    selection.toggle("a")
+    XCTAssertFalse(selection.contains("a"))
+    XCTAssertEqual(selection.count, 1)
+    selection.selectAll(["a", "b", "c"])
+    XCTAssertEqual(selection.count, 3)
+    XCTAssertTrue(selection.allSelected(of: ["a", "b", "c"]))
+    XCTAssertFalse(selection.allSelected(of: ["a", "b", "c", "d"]))
+    XCTAssertFalse(selection.allSelected(of: []), "nothing to select is not 'all selected'")
+    selection.clear()
+    XCTAssertEqual(selection.count, 0)
+  }
+
+  func testPruneDropsIdsThatNoLongerExistAndKeepsOrderStable() {
+    var selection = EditSelection()
+    selection.selectAll(["a", "b", "c"])
+    selection.prune(keeping: ["b", "c", "d"])
+    XCTAssertEqual(selection.ids, ["b", "c"])
+    XCTAssertEqual(selection.ordered(in: ["d", "c", "b", "a"]), ["c", "b"], "follows the list order, not insertion order")
+  }
+}

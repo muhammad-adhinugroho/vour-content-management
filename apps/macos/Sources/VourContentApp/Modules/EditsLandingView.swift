@@ -17,7 +17,9 @@ struct EditsLandingView: View {
   @State private var targeted = false
   @State private var startAI = true
   @State private var styles = [JSON]()
-  @State private var pendingDelete: JSON?
+  @State private var pendingDelete = [JSON]()
+  @State private var selecting = false
+  @State private var selection = EditSelection()
   /// Faceless builds from a script and may carry a voiceover; footage and screen need a video file.
   private var usesScript: Bool { mode == "faceless" }
   private var needsVideo: Bool { !usesScript }
@@ -146,7 +148,7 @@ struct EditsLandingView: View {
                 && (needsVideo || script.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
         }
       }.insetPanel().disabled(session.busy != nil)
-      Text("Your edits").font(.title2.weight(.semibold))
+      editsHeader
       if session.loading {
         LoadingGrid()
       } else if session.data["edits"].array.isEmpty {
@@ -156,46 +158,107 @@ struct EditsLandingView: View {
         columns: [GridItem(.adaptive(minimum: 240), spacing: DeskUI.gap)], spacing: DeskUI.gap
       ) {
         ForEach(session.data["edits"].array, id: \.rowID) { row in
+          let chosen = selecting && selection.contains(row.rowID)
           Button {
-            desk.open(row.rowID, video: true)
+            if selecting { selection.toggle(row.rowID) } else { desk.open(row.rowID, video: true) }
           } label: {
             VStack(alignment: .leading, spacing: DeskUI.gap) {
               HStack {
                 Label(row.text("styleSlug"), systemImage: "film")
                 Spacer()
-                Text(row.text("activeVersion"))
+                Text(row.text("activeVersion")).opacity(selecting ? 0 : 1)
               }.foregroundStyle(.secondary)
               Text(row.text("title")).font(.headline).lineLimit(2, reservesSpace: true)
               Text("\(row.text("status")) · \(row["durationSec"].double, specifier: "%.1f") s")
                 .monospacedDigit().foregroundStyle(.secondary)
             }.insetPanel()
+              .overlay(alignment: .topTrailing) {
+                if selecting {
+                  Image(systemName: chosen ? "checkmark.circle.fill" : "circle")
+                    .font(.title3).padding(DeskUI.gap).accessibilityHidden(true)
+                }
+              }
+              .overlay {
+                if chosen { RoundedRectangle(cornerRadius: 18).strokeBorder(.primary, lineWidth: 2) }
+              }
           }.buttonStyle(VCMPressableButtonStyle())
+            .accessibilityAddTraits(chosen ? .isSelected : [])
             .contextMenu {
-              Button("Delete…", systemImage: "trash", role: .destructive) { pendingDelete = row }
+              Button("Delete…", systemImage: "trash", role: .destructive) { pendingDelete = [row] }
             }
         }
       }
     }.confirmationDialog(
-      "Delete this video?",
-      isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
+      pendingDelete.count == 1 ? "Delete this video?" : "Delete \(pendingDelete.count) videos?",
+      isPresented: Binding(get: { !pendingDelete.isEmpty }, set: { if !$0 { pendingDelete = [] } }),
       titleVisibility: .visible
     ) {
-      Button("Move to Trash", role: .destructive) {
-        guard let row = pendingDelete else { return }
-        pendingDelete = nil
-        session.run(.refresh) {
-          try await desk.deleteEdit(row.rowID)
-          session.data["edits"] = .array(session.data["edits"].array.filter { $0.rowID != row.rowID })
-        }
-      }
+      Button(
+        pendingDelete.count == 1 ? "Move to Trash" : "Move \(pendingDelete.count) to Trash",
+        role: .destructive
+      ) { delete(pendingDelete) }
     } message: {
-      Text("\"\(pendingDelete?.text("title") ?? "")\" and its project folder move to the Trash. You can restore them from Finder.")
+      Text(
+        pendingDelete.count == 1
+          ? "\"\(pendingDelete.first?.text("title") ?? "")\" and its project folder move to the Trash. You can restore them from Finder."
+          : "These videos and their project folders move to the Trash. You can restore them from Finder.")
     }.moduleLoad(session) {
       async let edits = desk.api.get("/api/edits")
       async let library = desk.api.get("/api/studio/styles")
       let result = try await (edits, library)
       session.data = result.0
       styles = result.1["styles"].array
+    }
+  }
+
+  private var editRows: [JSON] { session.data["edits"].array }
+  private var editIDs: [String] { editRows.map(\.rowID) }
+
+  private var editsHeader: some View {
+    HStack(spacing: DeskUI.gap) {
+      Text("Your edits").font(.title2.weight(.semibold))
+      Spacer()
+      if selecting {
+        Text("\(selection.count) selected").foregroundStyle(.secondary)
+        Button(selection.allSelected(of: editIDs) ? "Select none" : "Select all") {
+          if selection.allSelected(of: editIDs) { selection.clear() } else { selection.selectAll(editIDs) }
+        }
+        Button("Delete (\(selection.count))…", systemImage: "trash", role: .destructive) {
+          let chosen = selection.ordered(in: editIDs)
+          pendingDelete = editRows.filter { chosen.contains($0.rowID) }
+        }.disabled(selection.count == 0 || session.blocked)
+        Button("Done") {
+          selecting = false
+          selection.clear()
+        }
+      } else if !editRows.isEmpty {
+        Button("Select", systemImage: "checkmark.circle") { selecting = true }
+          .disabled(session.blocked)
+      }
+    }
+  }
+
+  private struct DeleteFailure: LocalizedError {
+    let titles: [String]
+    var errorDescription: String? { "Could not delete: " + titles.joined(separator: ", ") }
+  }
+
+  /// Deletes one at a time so a failure never hides the ones that worked; failures stay selected.
+  private func delete(_ rows: [JSON]) {
+    pendingDelete = []
+    session.run(.refresh) {
+      var failed = [String]()
+      for row in rows {
+        do {
+          try await desk.deleteEdit(row.rowID)
+          session.data["edits"] = .array(session.data["edits"].array.filter { $0.rowID != row.rowID })
+        } catch {
+          failed.append(row.text("title"))
+        }
+      }
+      selection.prune(keeping: session.data["edits"].array.map(\.rowID))
+      if selection.count == 0 { selecting = false }
+      if !failed.isEmpty { throw DeleteFailure(titles: failed) }
     }
   }
 
