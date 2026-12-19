@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { REGISTERS } from '../lib/registers.mjs';
+import { REGISTERS, SWAP_H } from '../lib/registers.mjs';
 import { SFX_DEFAULTS } from '../lib/sfx.mjs';
 
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
@@ -36,4 +36,12 @@ test('SKILL.md mentions every CLI command', () => {
 
 test('registers.md lists every SFX default file', () => {
   for (const f of new Set(Object.values(SFX_DEFAULTS))) assert.ok(registers.includes(f), `sfx ${f} in registers.md`);
+});
+
+test('registers.md and SKILL.md carry every 16:9 swap', () => {
+  for (const [from, to] of Object.entries(SWAP_H)) {
+    for (const [name, doc] of [['registers.md', registers], ['SKILL.md', skill]]) {
+      assert.ok(new RegExp('`' + from + '`\\s*\\|\\s*`' + to + '`').test(doc), `swap ${from} → ${to} in ${name}`);
+    }
+  }
 });

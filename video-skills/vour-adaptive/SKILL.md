@@ -51,7 +51,7 @@ $VA selftest [project dir]                    # synthetic take through new, buil
 5. `build` is the validation loop: run it after every plan edit and fix what it prints before going on.
 6. `snap` shows what each beat looks like. Look at the PNGs (first frame, each register change, the CTA)
    before rendering; never render blind. `check` is a no-write `build` that also checks `out/final.mp4` when it exists.
-7. `finish` runs a strict build (a missing canvas image or SFX file is an error here, only a warning in `build`),
+7. `finish` runs a strict build (a missing canvas image is a warning in `build` but an error here; a missing SFX file is checked only by `render` and `finish`),
    `hyperframes render`, `mix_dual.py` (`out/final.mp4` + `out/final-wa.mp4`, -14 LUFS) and the measured render
    check, then prints a summary and writes `work/retention.json`. `render` stops after `work/picture.mp4`.
 8. `selftest` builds a synthetic take, runs `new`, `build` and `snap` on every beat, and fails on a blank still.
@@ -93,7 +93,7 @@ naming the phase and a replacement.
 - **Beats are contiguous**: the first starts at 0, each `on` equals the previous `off`, the last `off` equals `dur`.
   Cut on speech pauses from `words.json`, one idea per beat. `on` is a little before the first word.
 - **Same register at most 8 s in a row**; if a line needs longer, alternate with `face` or `screen`.
-- **Talk mode**: face share 30 to 50 % of runtime (`face` beats plus lightbox beats with a speaker cut-out). The
+- **Talk mode**: face share 30 to 50 % of runtime (only `register: 'face'` beats and beats with an explicit `subject: 'cutout'` count; the lightbox default cut-out when `subject` is omitted and canvas `face: true` do not, so write `subject: 'cutout'` out). The
   face is the anchor. Beats on `screen` need `media.screen` (`new --screen`); without it never plan one.
 - **Screen mode**: open and close on `screen`, concept registers in between. The checker does not enforce this; the
   agent does.
@@ -102,7 +102,7 @@ naming the phase and a replacement.
 - **`lead + keyword` at most 6 words** per beat, and at most 6 words in each caption chunk.
 - **`sfx: 'auto'` on every register change** (every beat whose register differs from the previous one). The file is
   the register default (`reference/registers.md`); a filename from the 71 SFX PACK overrides it.
-- **CTA** is the last beat, a specific action in `cta.text` ("Komentar MCP, aku kirim workflow-nya"), at most 1.5 s.
+- **CTA** is `plan.cta`, a separate object that overlaps the end of the last beat (its pill replaces the caption), a specific action in `cta.text` ("Komentar MCP, aku kirim workflow-nya"), at most 1.5 s.
   Never "Follow for more", "like", "subscribe".
 - **Light/dark flips** (3 or more) are a target the checker reports as a warning until `eclipse` lands in phase 2.
   Do not fake them.
@@ -137,7 +137,7 @@ without `media.screen`, a graphite or lightbox beat without `obj`, a canvas beat
 - One font family for caption and headline (Plus Jakarta Sans, set in `comp/assets/tokens.css`). The only exception is
   the accented keyword: `graphite` uses Kaushan Script, `canvas` Playfair Display Italic. The keyword is always in the
   accent (canvas darkens it just enough to read on paper).
-- Headline is two-tier: `lead` small, `keyword` 3.5 times larger. The caption sits at the same place with the same
+- Headline is two-tier: `lead` small, `keyword` about 2 to 3.5 times larger (3.5 is the `tokens.css` default; each register sets its own sizes). The caption sits at the same place with the same
   size in every register, so keep headlines out of the bottom band.
 - Do not add fonts, colours or caption styling per register; change `tokens.css` or the plan, not a register.
 
