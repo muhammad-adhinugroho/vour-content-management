@@ -45,3 +45,18 @@ test('registers.md and SKILL.md carry every 16:9 swap', () => {
     }
   }
 });
+
+test('the template names its authoring skill and ships an OFL licence beside every font', async () => {
+  const { readdirSync } = await import('node:fs');
+  assert.equal(JSON.parse(read('../template/comp/hyperframes.json')).authoringSkill, 'vour-adaptive');
+  const dir = new URL('../template/comp/assets/fonts/', import.meta.url);
+  const files = readdirSync(dir);
+  const licences = files.filter((f) => f.endsWith('.LICENSE.txt'));
+  for (const font of files.filter((f) => f.endsWith('.woff2'))) {
+    const licence = licences.find((l) => font.startsWith(l.replace('.LICENSE.txt', '')));
+    assert.ok(licence, `licence for ${font}`);
+    const text = readFileSync(new URL(licence, dir), 'utf8');
+    assert.match(text, /^Copyright /);
+    assert.match(text, /SIL OPEN FONT LICENSE Version 1\.1/);
+  }
+});
