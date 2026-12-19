@@ -1,6 +1,6 @@
 import { spawn, execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { audioInfo, loadOrInitNLEState, primaryStem, projectPath, renderNLEMasterAndWhatsApp, saveNLEState } from "./nle";
+import { audioInfo, discardSeed, loadOrInitNLEState, primaryStem, projectPath, renderNLEMasterAndWhatsApp, saveNLEState, seedIsStale } from "./nle";
 import {
   existsSync,
   mkdirSync,
@@ -559,6 +559,8 @@ export function locateElementLines(
 }
 
 export async function projectNLE(root: string) {
+  // An untouched automatic timeline follows the agent: rebuild it once a render, voice stem or SFX cues appear.
+  if (seedIsStale(root)) discardSeed(root);
   if (existsSync(projectPath(root, ".final-phase-lite/nle.json"))) {
     return loadOrInitNLEState(root, { duration: 0, width: 1080, height: 1920 });
   }
