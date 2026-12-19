@@ -23,18 +23,31 @@ const DROP = 6 / 30;       // Canvas DROP: 6 frames, power3.out
 const PUSH = 0.025;        // object scenes push 2.5 %/s
 const GAP = 26;            // px between the line's end and the keyword
 
-/** Layout in px. v: proof upper middle (0.52 W wide, 4:5), headline under it; h: proof left half (4:3), headline right. */
-export function canvasLayout(W, H) {
+/** Proof aspect (width / height) ranges the window follows; an image outside is cropped by object-fit: cover. */
+export const PROOF_ASPECT = { v: [4 / 5, 16 / 10], h: [1, 16 / 10] };
+
+/**
+ * Layout in px. The proof window takes the image's aspect (natural width / height), clamped to PROOF_ASPECT, as the
+ * largest such rectangle inside the base window: v 0.52 W x 4:5 in the upper middle (so always 0.52 W wide, its bottom
+ * fixed above the headline), h 0.4 W x 4:3 in the left half (same centre). Without an aspect, the base window.
+ */
+export function canvasLayout(W, H, aspect = null) {
+  const fitIn = (bw, bh, [lo, hi]) => {
+    const a = Math.min(hi, Math.max(lo, aspect > 0 ? aspect : bw / bh));
+    return a >= bw / bh ? [bw, Math.round(bw / a)] : [Math.round(bh * a), bh];
+  };
   if (H > W) {
-    const w = Math.round(0.52 * W), h = Math.round(w * 1.25), top = Math.round(0.15 * H);
+    const bw = Math.round(0.52 * W), bh = Math.round(bw * 1.25), top = Math.round(0.15 * H);
+    const [w, h] = fitIn(bw, bh, PROOF_ASPECT.v);
     // the 9:16 platform-safe band is x 120-888 (centre 504), y 288-1248: proof and headline stay inside it
     return {
       vertical: true, stroke: 14,
-      proof: { cx: 504, cy: top + h / 2, w, h, r: 18, rot: -1.5 },
+      proof: { cx: 504, cy: top + bh - h / 2, w, h, r: 18, rot: -1.5 },
       head: { cx: 504, maxW: 744, leadY: 0.548, keyY: 0.598, leadSize: 0.026 * H, keySize: 0.064 * H },
     };
   }
-  const w = Math.round(0.4 * W), h = Math.round(w * 0.75);
+  const bw = Math.round(0.4 * W), bh = Math.round(bw * 0.75);
+  const [w, h] = fitIn(bw, bh, PROOF_ASPECT.h);
   return {
     vertical: false, stroke: 14,
     proof: { cx: Math.round(0.27 * W), cy: Math.round(0.45 * H), w, h, r: 16, rot: -1 },
@@ -112,6 +125,8 @@ function paperCanvas(W, H) {
 // ------------------------------------------------------------------ proof images: loaded once in init, then reused, so a
 // remount paints the image on the same frame (a fresh <img> may not be decoded when the snapshot is taken)
 const IMAGES = new Map();
+/** Natural aspect (width / height) of each loaded proof, read once in init so every seek lays it out the same. */
+const ASPECTS = new Map();
 function proofImage(src) {
   if (!IMAGES.has(src)) {
     const im = new Image();
@@ -175,10 +190,14 @@ export default {
       im.addEventListener('load', done, { once: true });
       im.addEventListener('error', done, { once: true });
     })));
+    for (const a of assets) {
+      const im = proofImage(a);
+      if (im.naturalWidth > 0 && im.naturalHeight > 0) ASPECTS.set(a, im.naturalWidth / im.naturalHeight);
+    }
   },
 
   mount(beat, ctx) {
-    const L = canvasLayout(ctx.W, ctx.H);
+    const L = canvasLayout(ctx.W, ctx.H, ASPECTS.get(beat.asset));
     const len = beat.off - beat.on;
     // beat.face: the speaker holds the first half, the proof drops in at the midpoint
     const start = beat.face === true ? beat.on + len / 2 : beat.on;

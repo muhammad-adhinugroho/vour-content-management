@@ -3,7 +3,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync, execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync, copyFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -223,6 +223,41 @@ test('canvas beat (16:9): proof in the left half, headline in the right half, th
   // the swapped lightbox beat (beat 3) renders as canvas with the placeholder proof
   assert.equal(plan.beats[3].register, 'canvas');
   assert.equal(plan.beats[3].asset, 'assets/media/proof.png');
+});
+
+/**
+ * A 16:9 proof (grey, a red band on its left edge, a blue band on its right) on the canvas beat: the window takes the
+ * image's aspect (clamped to 16:10), so both edge bands are in the frame, in 9:16 and in 16:9. With the old fixed 4:5 /
+ * 4:3 window and object-fit: cover, both bands were cropped away.
+ */
+test('canvas: a 16:9 proof shows its full width (both edge colours inside the window), 9:16 and 16:9', { skip }, async () => {
+  const { canvasLayout } = await import('../template/comp/assets/registers/canvas.js');
+  const take = join(root, 'wide-take.mp4');
+  execFileSync(FFMPEG, ['-y', '-v', 'error', '-f', 'lavfi', '-i', 'testsrc=s=640x360:r=30:d=20', '-f', 'lavfi', '-i', 'sine=f=440:r=48000:d=20',
+    '-t', '20', '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-c:a', 'aac', take]);
+  for (const [format, W, H] of [['v', 1080, 1920], ['h', 1920, 1080]]) {
+    const p = join(root, `wide-${format}`);
+    execFileSync('node', [va, 'new', p, '--format', format, '--take', take]);
+    execFileSync(FFMPEG, ['-y', '-v', 'error', '-f', 'lavfi', '-i',
+      'color=c=0x808080:s=1600x900,drawbox=x=0:y=0:w=200:h=900:color=0xff0000:t=fill,drawbox=x=1400:y=0:w=200:h=900:color=0x0000ff:t=fill',
+      '-frames:v', '1', join(p, 'comp', 'assets', 'media', 'wide.png')]);
+    const f = join(p, 'comp', 'assets', 'plan.js');
+    writeFileSync(f, readFileSync(f, 'utf8').replace('"asset": "assets/media/proof.png"', '"asset": "assets/media/wide.png"'));
+    execFileSync('node', [va, 'build', p]);
+    execFileSync('node', [va, 'snap', p, '15']);
+    const png = join(p, 'work', 'snap', 'at-15s.png');
+    if (process.env.VA_SNAP_OUT) copyFileSync(png, join(process.env.VA_SNAP_OUT, `canvas-wide-${format}.png`));
+    // at 15 s the scene is pushed 5 % about the proof centre; sample 10 x 10 px well inside each edge band
+    const P = canvasLayout(W, H, 16 / 9).proof;
+    const band = (200 / 1600) * P.w * 1.05, edge = (P.w / 2) * 1.05, dx = edge - band / 2;
+    const left = rgbMean(png, box(P.cx - dx - 5, P.cy - 5, 10, 10));
+    const right = rgbMean(png, box(P.cx + dx - 5, P.cy - 5, 10, 10));
+    const centre = rgbMean(png, box(P.cx - 5, P.cy - 5, 10, 10));
+    const fmt = (c) => `rgb(${c.map((v) => v.toFixed(0)).join(', ')})`;
+    assert.ok(left[0] > 180 && left[1] < 90 && left[2] < 90, `${format}: left edge of the proof is ${fmt(left)}, not the red band`);
+    assert.ok(right[2] > 180 && right[0] < 90 && right[1] < 90, `${format}: right edge of the proof is ${fmt(right)}, not the blue band`);
+    assert.ok(centre.every((v) => Math.abs(v - 128) < 20), `${format}: proof centre is ${fmt(centre)}, not grey`);
+  }
 });
 
 // ------------------------------------------------------------------ finish (full render + mix)

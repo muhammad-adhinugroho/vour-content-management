@@ -94,8 +94,9 @@ A not-yet register in a plan fails `build` ("register "eclipse" arrives in phase
 - **Subject**: alternates face and proof through `face: true`; otherwise face-free. `face: true` beats do not count
   toward the checker's face share (only `register: 'face'` and `subject: 'cutout'` do).
 - **16:9**: yes, proof window on the left, headline right.
-- **Limits**: the proof window is 4:5 in 9:16 and 4:3 in 16:9, `object-fit: cover` anchored at the top, so a different
-  aspect crops from the bottom (and sides): crop screenshots to the ratio yourself and keep the key part in the top.
+- **Limits**: the proof window takes the image's own aspect, clamped to 4:5 to 16:10 in 9:16 (always 0.52 W wide, its
+  bottom just above the headline) and 1:1 to 16:10 in 16:9 (inside 0.4 W x 4:3, left half). Inside that range nothing is
+  cropped; a taller or wider image is cropped by `object-fit: cover` anchored at the top, so keep the key part there.
   `va new` installs a grey `assets/media/proof.png` stand-in; replace it. A missing image is a warning at `build`
   and an error at `finish`/`render`. The path must be inside `assets/media/` with no `..`.
 

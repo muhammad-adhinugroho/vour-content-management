@@ -61,3 +61,24 @@ test('accentOn keeps an accent that already reads on the ground, else darkens it
   ch(k).forEach((v, i) => assert.ok(Math.abs(v - ch('#ff5145')[i]) <= 20, k));
   assert.ok(contrast(accentOn('#ffe066', '#eeecf0', 4.5), '#eeecf0') >= 4.5);
 });
+
+test('canvasLayout sizes the proof window from the image aspect, clamped, inside the old window', async () => {
+  const { canvasLayout } = await import('../template/comp/assets/registers/canvas.js');
+  const size = (W, H, a) => { const P = canvasLayout(W, H, a).proof; return [P.w, P.h]; };
+  // 9:16: width 0.52 W as before, height from the aspect clamped to [4:5 .. 16:10]
+  assert.deepEqual(size(1080, 1920, 4 / 5), [562, 703]);
+  assert.deepEqual(size(1080, 1920), [562, 703], 'no aspect: the 4:5 window');
+  assert.deepEqual(size(1080, 1920, 16 / 9), [562, 351], '16:9 clamps to 16:10');
+  assert.deepEqual(size(1080, 1920, 1.5), [562, 375]);
+  assert.deepEqual(size(1080, 1920, 1 / 2), [562, 703], 'a tall 1:2 proof clamps to 4:5');
+  // the bottom edge stays where the 4:5 window ends, so the proof keeps sitting on the headline
+  const bottom = (a) => { const P = canvasLayout(1080, 1920, a).proof; return P.cy + P.h / 2; };
+  assert.equal(bottom(16 / 9), bottom(4 / 5));
+  // 16:9: the largest window of the clamped aspect [1:1 .. 16:10] inside the old 0.4 W x 4:3 one, same centre
+  assert.deepEqual(size(1920, 1080, 4 / 3), [768, 576]);
+  assert.deepEqual(size(1920, 1080), [768, 576]);
+  assert.deepEqual(size(1920, 1080, 16 / 9), [768, 480]);
+  assert.deepEqual(size(1920, 1080, 4 / 5), [576, 576], 'a portrait proof clamps to 1:1');
+  const h = canvasLayout(1920, 1080, 16 / 9).proof;
+  assert.deepEqual([h.cx, h.cy], [Math.round(0.27 * 1920), Math.round(0.45 * 1080)]);
+});
