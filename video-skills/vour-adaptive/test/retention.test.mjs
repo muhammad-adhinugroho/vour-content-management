@@ -157,3 +157,42 @@ test('checkRender warns when the measured first cut is late', () => {
   assert.ok(has(r.warnings, /first cut 2\.20 s > 1\.5 s/));
   assert.deepEqual(checkRender({ duration: 5, fps: 30, uniformRuns: [], cuts: [1.0] }, PLAN).warnings, []);
 });
+
+// ---- screen mode ------------------------------------------------------------------------
+/** A valid screen-mode plan: screen, graphite, canvas, screen. */
+function screenPlan() {
+  const p = clone(PLAN);
+  p.mode = 'screen';
+  p.media = { take: 'assets/media/talk.mp4', screen: 'assets/media/talk.mp4' };
+  p.beats = [
+    { on: 0, off: 1.3, register: 'screen', keyword: [['Lihat', 0.1]] },
+    { on: 1.3, off: 6, register: 'graphite', obj: 'clock', sfx: 'auto', keyword: [['waktu', 1.5]] },
+    { on: 6, off: 12, register: 'canvas', asset: 'assets/media/proof.png', sfx: 'auto', keyword: [['bukti', 6.2]] },
+    { on: 12, off: 20, register: 'screen', sfx: 'auto', keyword: [['selesai', 12.2]] },
+  ];
+  return p;
+}
+
+test('screen mode: a screen opener with a hook keyword is a frame-0 hero', () => {
+  const r = checkPlan(screenPlan());
+  assert.ok(!has(r.errors, /frame 0/), r.errors.join('; '));
+  assert.ok(!has(r.warnings, /screen mode should/), r.warnings.join('; '));
+  const p = screenPlan();
+  delete p.beats[0].keyword;
+  assert.ok(has(checkPlan(p).errors, /frame 0/), 'the hook keyword is still required');
+});
+
+test('screen mode warns (only) when it does not open or close on screen', () => {
+  const p = screenPlan();
+  p.beats[0] = { on: 0, off: 1.3, register: 'graphite', obj: 'clock', keyword: [['Lihat', 0.1]] };
+  p.beats[1].sfx = 'auto';
+  p.beats[3].register = 'canvas';
+  p.beats[3].asset = 'assets/media/proof.png';
+  const r = checkPlan(p);
+  assert.ok(has(r.warnings, /screen mode should open on "screen"/));
+  assert.ok(has(r.warnings, /screen mode should close on "screen"/));
+  assert.ok(!has(r.errors, /screen mode/));
+  // a talk plan never gets these
+  const t = checkPlan(PLAN);
+  assert.ok(!has(t.warnings, /screen mode should/));
+});

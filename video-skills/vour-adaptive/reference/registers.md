@@ -43,7 +43,8 @@ A not-yet register in a plan fails `build` ("register "eclipse" arrives in phase
 - **Example**: `{"on": 4, "off": 7.5, "register": "screen", "keyword": [["MCP", 4.2]], "sfx": "auto"}`
 - **Subject**: none; the footage is the picture. Does not count toward face share.
 - **Limits**: a `talk` plan with a `screen` beat and no `media.screen` fails (`screen beat needs media.screen in talk
-  mode`). In `screen` mode open and close on this register (agent rule, not checked). A screen file with a different
+  mode`). In `screen` mode open and close on this register (a warning otherwise; a `screen` opener counts as the frame-0
+  hero). A screen file with a different
   aspect ratio is contained with black bars in 16:9 and 9:16.
 
 ## `graphite`

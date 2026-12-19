@@ -32,8 +32,17 @@ export function checkPlan(plan) {
   const b0 = beats[0];
   if (b0) {
     const hook = b0.on === 0 && (b0.keyword?.length ?? 0) > 0;
-    const hero = b0.register === 'face' || Boolean(b0.obj) || Boolean(b0.asset);
+    // the real screen is screen mode's face: the spec opens screen mode on it
+    const hero = b0.register === 'face' || b0.register === 'screen' || Boolean(b0.obj) || Boolean(b0.asset);
     if (!(hook && hero)) errors.push('frame 0 needs a hero or the face plus a hook keyword');
+  }
+  // Screen mode opens and closes on the real screen (warnings: the agent may have a reason). The closing beat is the
+  // last one that starts before the CTA; a beat that only carries the CTA does not count.
+  if (plan.mode === 'screen' && beats.length) {
+    if (beats[0].register !== 'screen') warnings.push('screen mode should open on "screen"');
+    const ctaOn = Number.isFinite(plan.cta?.on) ? plan.cta.on : Infinity;
+    const last = beats.findLast((b) => b.on < ctaOn - EPS) ?? beats.at(-1);
+    if (last.register !== 'screen') warnings.push('screen mode should close on "screen"');
   }
 
   // Words per screen.

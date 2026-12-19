@@ -99,9 +99,9 @@ naming the phase and a replacement.
 - **Same register at most 8 s in a row**; if a line needs longer, alternate with `face` or `screen`.
 - **Talk mode**: face share 30 to 50 % of runtime (only `register: 'face'` beats and beats with an explicit `subject: 'cutout'` count; the lightbox default cut-out when `subject` is omitted and canvas `face: true` do not, so write `subject: 'cutout'` out). The
   face is the anchor. Beats on `screen` need `media.screen` (`new --screen`); without it never plan one.
-- **Screen mode**: open and close on `screen`, concept registers in between. The checker does not enforce this; the
-  agent does.
-- **Frame 0**: `beats[0].on = 0`, a `keyword` (the hook word) and a hero (`face`, or a beat with `obj` or `asset`).
+- **Screen mode**: open and close on `screen`, concept registers in between. The checker warns
+  (`screen mode should open on "screen"` / `should close on "screen"`; the closing beat is the last one starting before the CTA).
+- **Frame 0**: `beats[0].on = 0`, a `keyword` (the hook word) and a hero (`face`, `screen`, or a beat with `obj` or `asset`).
 - **First cut at or before 1.5 s** (`beats[0].off`). Then a new beat every 2 to 4 s (target 2.5+ cuts per 10 s).
 - **`lead + keyword` at most 6 words** per beat, and at most 6 words in each caption chunk.
 - **`sfx: 'auto'` on every register change** (every beat whose register differs from the previous one). The file is
@@ -127,7 +127,8 @@ Hard errors fail `build`, `render` and `finish`:
 - measured on the render by `finish` and `check`: a run of more than 2 uniform frames (a black or flat gap at a wipe)
 
 Warnings only (printed, never fail): light/dark flips under 3, cuts per 10 s under 2.5, one register over 8 s in a
-row, face share outside 30 to 50 % in `talk` mode, measured first cut over 1.5 s. `finish` prints the plan and
+row, face share outside 30 to 50 % in `talk` mode, a `screen` mode plan that does not open or close on `screen`,
+measured first cut over 1.5 s. `finish` prints the plan and
 measured numbers and writes `work/retention.json`.
 
 Other plan errors that `build` reports: beats overlap or leave a gap, unknown register or object, a `screen` beat
