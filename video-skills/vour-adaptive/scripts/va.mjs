@@ -5,7 +5,11 @@
 //   node va.mjs check <video dir>      build without writing, plus checkRender on out/final.mp4 when it exists
 //   node va.mjs matte <video dir>      speaker cut-out (Lightbox matte.py) for lightbox beats with subject 'cutout'; VA_DRY=1 prints only
 //   node va.mjs snap  <video dir> <t1,t2,...>   HyperFrames stills at those seconds → work/snap/at-<t>s.png
+//   node va.mjs words <video dir> [--language id]   word timings of work/voice.wav → work/tx/words.json (VourEditor transcribe.py); VA_DRY=1 prints only
+//   node va.mjs render <video dir>     build (strict) then HyperFrames render → work/picture.mp4; VA_DRY=1 checks and prints only
+//   node va.mjs finish <video dir>     build (strict) → render → mix_dual.py (out/final.mp4 + out/final-wa.mp4) → checkRender → work/retention.json
 //   node va.mjs selftest [project dir]          lavfi take → new → build → snap every beat midpoint; fails on a uniform still
+// render and finish build strictly: a canvas asset missing from comp/ or an sfx file missing from the pack is an error there (build only warns).
 // A video dir holds comp/ (the HyperFrames page; the plan is comp/assets/plan.js, the single source of truth), work/, out/.
 // `new` and `matte` (beat.fg only) are the only commands that rewrite plan.js; `build` and `check` never touch it. The page itself imports
 // comp/assets/plan.resolved.js, the normalised plan derived by `build` (and copied by `new` so a fresh project renders).
@@ -16,14 +20,12 @@ import { tmpdir, homedir } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { validatePlan, normalizeForFormat, planToMarkdown, cuesFromPlan, isMediaPath } from '../lib/plan.mjs';
 import { checkPlan, checkRender } from '../lib/retention.mjs';
+import { SFX_DEFAULTS, SFX_DIR } from '../lib/sfx.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SKILL = dirname(HERE);
 const FFMPEG = existsSync('/opt/homebrew/bin/ffmpeg') ? '/opt/homebrew/bin/ffmpeg' : 'ffmpeg';
 const FFPROBE = existsSync('/opt/homebrew/bin/ffprobe') ? '/opt/homebrew/bin/ffprobe' : 'ffprobe';
-
-// Task 9 maps real SFX file names per register; until then every register change cues 'tick'.
-const SFX_DEFAULTS = { face: 'tick', screen: 'tick', graphite: 'tick', lightbox: 'tick', canvas: 'tick' };
 
 const SIZES = { v: [1080, 1920], h: [1920, 1080] };
 const NPX = 'npx';
@@ -40,6 +42,7 @@ function opt(name, fallback = null) {
 const flag = (name) => argv.includes('--' + name);
 
 function die(msg) { console.error(msg); process.exit(1); }
+const DRY = process.env.VA_DRY === '1';
 const run = (bin, args) => execFileSync(bin, args, { stdio: ['ignore', 'ignore', 'pipe'] });
 
 function probeDuration(file) {
@@ -119,26 +122,33 @@ async function cmdNew(dir) {
 const unique = (xs) => [...new Set(xs)];
 const fmtSec = (n) => String(Math.round(n * 1000) / 1000);
 
-/** Validate the raw plan first so swaps never hide phase errors, then normalise and run the retention check. */
-async function evaluate(dir) {
+/** Validate the raw plan first so swaps never hide phase errors, then normalise and run the retention check.
+ *  strict (render, finish): files the delivery needs and the page or the mix would silently drop are errors. */
+async function evaluate(dir, { strict = false } = {}) {
   const raw = await loadPlan(dir);
   const validation = validatePlan(raw);
   // 16:9 layout errors on swappable registers are what normalizeForFormat fixes; everything else stands.
   const errors = validation.errors.filter((e) => !/has no 16:9 layout; run normalizeForFormat/.test(e));
   const warnings = [...validation.warnings];
-  if (errors.length) return { raw, plan: null, swaps: [], errors, warnings };
+  if (errors.length) return { raw, plan: null, swaps: [], errors, warnings, stats: null };
   const { plan, swaps } = normalizeForFormat(raw);
   const after = validatePlan(plan);
   errors.push(...after.errors);
   warnings.push(...after.warnings);
   const retention = checkPlan(plan);
   errors.push(...retention.errors);
-  // canvas images are build-time files: a missing one is a warning now (the page shows an empty frame there)
+  // canvas images are build-time files: a missing one is a warning at build (the page shows an empty frame there), an error at render
   for (const b of plan.beats) {
-    if (b.register === 'canvas' && isMediaPath(b.asset) && !existsSync(join(dir, 'comp', b.asset))) warnings.push(`canvas asset ${b.asset} not found in comp/`);
+    if (b.register === 'canvas' && isMediaPath(b.asset) && !existsSync(join(dir, 'comp', b.asset))) (strict ? errors : warnings).push(`canvas asset ${b.asset} not found in comp/`);
+  }
+  // mix_dual.py skips a cue whose file is missing with only a warning, which would drop a register-change SFX
+  if (strict) {
+    for (const c of cuesFor(plan).cues) {
+      if (!existsSync(c.file.startsWith('/') ? c.file : join(SFX_DIR, c.file))) errors.push(`sfx ${c.file} not found in ${SFX_DIR}`);
+    }
   }
   warnings.push(...retention.warnings);
-  return { raw, plan, swaps, errors: unique(errors), warnings: unique(warnings) };
+  return { raw, plan, swaps, errors: unique(errors), warnings: unique(warnings), stats: retention.stats };
 }
 
 const SCREEN_VIDEO = /\n?[ \t]*<video id="screen"[^>]*><\/video>/;
@@ -167,8 +177,13 @@ function patchIndex(html, plan) {
     .replace(/(<meta name="viewport" content=")[^"]*"/, `$1width=${w}, height=${h}"`);
 }
 
-async function cmdBuild(dir, { write }) {
-  const { plan, swaps, errors, warnings } = await evaluate(dir);
+/** work/cues.json for mix_dual.py: the plan's cues, resolved against the 71 SFX PACK. */
+const cuesFor = (plan) => ({ sfx_dir: SFX_DIR, ...cuesFromPlan(plan, SFX_DEFAULTS) });
+
+/** evaluate, report swaps, and (write) derive plan.resolved.js, index.html, PLAN.md and work/cues.json. */
+async function prepare(dir, { write, strict = false }) {
+  const ev = await evaluate(dir, { strict });
+  const { plan, swaps } = ev;
   if (plan) for (const s of swaps) console.log(`swap beat ${s.index}: ${s.from} → ${s.to}${s.placeholder ? ' (placeholder proof asset)' : ''}`);
   if (plan && write) {
     const indexFile = join(dir, 'comp', 'index.html');
@@ -176,8 +191,17 @@ async function cmdBuild(dir, { write }) {
     writeResolved(dir, plan, 'Normalised plan derived by `va build`, do not edit. Edit plan.js and run build again.');
     writeFileSync(join(dir, 'PLAN.md'), planToMarkdown(plan));
     mkdirSync(join(dir, 'work'), { recursive: true });
-    writeFileSync(join(dir, 'work', 'cues.json'), JSON.stringify(cuesFromPlan(plan, SFX_DEFAULTS), null, 2) + '\n');
+    writeFileSync(join(dir, 'work', 'cues.json'), JSON.stringify(cuesFor(plan), null, 2) + '\n');
   }
+  return ev;
+}
+const report = ({ errors, warnings }) => {
+  for (const e of errors) console.error(`error: ${e}`);
+  for (const w of warnings) console.log(`warning: ${w}`);
+};
+
+async function cmdBuild(dir, { write }) {
+  const { plan, errors, warnings } = await prepare(dir, { write });
   const final = join(dir, 'out', 'final.mp4');
   if (!write && plan && existsSync(final)) {
     const { measureVideo } = await import('../lib/measure.mjs');
@@ -185,8 +209,7 @@ async function cmdBuild(dir, { write }) {
     errors.push(...render.errors);
     warnings.push(...render.warnings);
   }
-  for (const e of errors) console.error(`error: ${e}`);
-  for (const w of warnings) console.log(`warning: ${w}`);
+  report({ errors, warnings });
   if (errors.length) process.exit(1);
   console.log(write ? `build ok: ${plan.format}, ${plan.dur} s, ${plan.beats.length} beats` : 'check ok');
 }
@@ -258,7 +281,7 @@ async function cmdMatte(dir) {
   const aroll = join(dir, 'work', 'aroll.mp4');
   const args = ['-X', 'utf8', MATTE_PY, dir, ...picks.map(({ b }) => `${fmtSec(b.on)}-${fmtSec(b.off)}`)];
   const py = pythonBin();
-  if (process.env.VA_DRY === '1') { console.log([py, ...args].map(shq).join(' ')); return; }
+  if (DRY) { console.log([py, ...args].map(shq).join(' ')); return; }
   if (!existsSync(aroll)) die(`matte: no ${aroll}; run: node va.mjs new <dir> ...`);
   const r = spawnSync(py, args, { stdio: 'inherit' });
   if (r.status !== 0) die(`matte: matte.py failed (${r.error?.message ?? 'exit ' + r.status})`);
@@ -308,6 +331,101 @@ function cmdSnap(dir) {
   const times = String(positional[1] ?? '').split(',').filter(Boolean).map(Number);
   if (!times.length || times.some((t) => !Number.isFinite(t) || t < 0)) die('usage: node va.mjs snap <video dir> <t1,t2,...>');
   for (const f of snap(dir, times)) console.log(f);
+}
+
+// ------------------------------------------------------------------ words / render / finish
+const TRANSCRIBE_PY = join(SKILL, '..', 'VourEditor', 'skill', 'vour-editor', 'scripts', 'transcribe.py');
+const MIX_PY = join(SKILL, '..', 'faceless-reel', 'scripts', 'mix_dual.py');
+const RENDER_ARGS = ['hyperframes', 'render', 'comp', '-q', 'delivery', '-f', '30', '-o', 'work/picture.mp4'];
+const MIX_ARGS = [MIX_PY, '--video', 'work/picture.mp4', '--vo', 'work/voice.wav', '--cues', 'work/cues.json', '--out-dir', 'out'];
+const inDir = (dir, bin, args) => `cd ${shq(dir)} && ${[bin, ...args].map(shq).join(' ')}`;
+
+function cmdWords(dir) {
+  const lang = opt('language') || process.env.EDIT_LANG || 'id';
+  const voice = join(dir, 'work', 'voice.wav');
+  const py = pythonBin();
+  const args = [TRANSCRIBE_PY, dir, '--src', voice, '--language', lang];
+  if (DRY) { console.log([py, ...args].map(shq).join(' ')); return; }
+  if (!existsSync(voice)) die(`words: no ${voice}; run: node va.mjs new <dir> ...`);
+  const r = spawnSync(py, args, { stdio: 'inherit' });
+  const out = join(dir, 'work', 'tx', 'words.json');
+  if (r.status !== 0 || !existsSync(out)) die(`words: transcribe.py failed (${r.error?.message ?? 'exit ' + r.status})`);
+  console.log(`words: ${JSON.parse(readFileSync(out, 'utf8')).length} words → ${out}`);
+}
+
+/** The strict build every delivery starts with; exits 1 on errors (finish first records them in work/retention.json). */
+async function deliveryBuild(dir, { onErrors } = {}) {
+  const ev = await prepare(dir, { write: !DRY, strict: true });
+  report(ev);
+  if (ev.errors.length) { onErrors?.(ev); process.exit(1); }
+  return ev;
+}
+
+function renderPicture(dir) {
+  if (DRY) { console.log(inDir(dir, NPX, RENDER_ARGS)); return; }
+  const picture = join(dir, 'work', 'picture.mp4');
+  rmSync(picture, { force: true });
+  const r = spawnSync(NPX, RENDER_ARGS, { cwd: dir, stdio: 'inherit', timeout: 3_600_000 });
+  if (r.status !== 0 || !existsSync(picture)) die(`render: hyperframes render failed (${r.error?.message ?? 'exit ' + r.status})`);
+  console.log(`render: ${picture}`);
+}
+
+async function cmdRender(dir) {
+  await deliveryBuild(dir);
+  renderPicture(dir);
+}
+
+/** Integrated loudness (LUFS) and true peak (dBTP) of a file's audio, via FFmpeg ebur128. */
+function loudness(file) {
+  const r = spawnSync(FFMPEG, ['-hide_banner', '-nostats', '-i', file, '-vn', '-filter_complex', 'ebur128=peak=true', '-f', 'null', '-'], { encoding: 'utf8' });
+  const summary = r.stderr.slice(r.stderr.lastIndexOf('Summary:'));
+  const num = (re) => Number(re.exec(summary)?.[1]);
+  return { integrated: num(/I:\s+(-?[\d.]+) LUFS/), truePeak: num(/Peak:\s+(-?[\d.]+) dBFS/) };
+}
+
+function videoSize(file) {
+  const s = JSON.parse(execFileSync(FFPROBE, ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'json', file], { encoding: 'utf8' })).streams[0];
+  return `${s.width}x${s.height}`;
+}
+
+async function cmdFinish(dir) {
+  const retentionFile = join(dir, 'work', 'retention.json');
+  const writeRetention = (ev, render) => writeFileSync(retentionFile, JSON.stringify({
+    plan: { errors: ev.errors, warnings: ev.warnings, stats: ev.stats },
+    render: render && { errors: render.errors, warnings: render.warnings },
+  }, null, 2) + '\n');
+  const ev = await deliveryBuild(dir, { onErrors: (e) => { if (!DRY) { mkdirSync(join(dir, 'work'), { recursive: true }); writeRetention(e, null); } } });
+  renderPicture(dir);
+  if (DRY) { console.log(inDir(dir, 'python3', MIX_ARGS)); return; }
+  const final = join(dir, 'out', 'final.mp4');
+  const wa = join(dir, 'out', 'final-wa.mp4');
+  rmSync(final, { force: true });
+  rmSync(wa, { force: true });
+  const mix = spawnSync('python3', MIX_ARGS, { cwd: dir, stdio: 'inherit' });
+  if (mix.status !== 0 || !existsSync(final) || !existsSync(wa)) die(`finish: mix_dual.py failed (${mix.error?.message ?? 'exit ' + mix.status})`);
+
+  const { measureVideo } = await import('../lib/measure.mjs');
+  const measure = await measureVideo(final);
+  const render = checkRender(measure, ev.plan);
+  writeRetention(ev, render);
+  report(render);
+
+  const st = ev.stats;
+  const lu = loudness(final);
+  const cutsMeasured = measure.duration > 0 ? (measure.cuts.length / measure.duration) * 10 : 0;
+  const rows = [
+    ['duration', `${ev.plan.dur} s plan, ${measure.duration.toFixed(2)} s rendered`],
+    ['first cut', `${st.firstCut} s plan, ${measure.cuts[0] ?? '-'} s measured`],
+    ['cuts/10s', `${st.cutsPer10s.toFixed(1)} plan, ${cutsMeasured.toFixed(1)} measured`],
+    ['flips', String(st.flips)],
+    ['face share', `${Math.round(st.faceShare * 100)} %`],
+    ['loudness', `${lu.integrated} LUFS integrated, ${lu.truePeak} dBTP peak (target -14)`],
+    ['outputs', `${final} (${videoSize(final)}), ${wa} (${videoSize(wa)})`],
+    ['retention', `${retentionFile}: ${ev.errors.length + render.errors.length} errors, ${ev.warnings.length + render.warnings.length} warnings`],
+  ];
+  console.log('\nfinish summary');
+  for (const [k, v] of rows) console.log(`  ${k.padEnd(11)} ${v}`);
+  if (render.errors.length) process.exit(1);
 }
 
 // ------------------------------------------------------------------ selftest
@@ -374,7 +492,7 @@ async function cmdSelftest(dir) {
 
 // ------------------------------------------------------------------ main
 const dir = positional[0] ? resolve(positional[0]) : null;
-const usage = 'usage: node va.mjs <new|build|check|matte|snap> <video dir> [options] | node va.mjs selftest [project dir]';
+const usage = 'usage: node va.mjs <new|build|check|matte|words|snap|render|finish> <video dir> [options] | node va.mjs selftest [project dir]';
 if (cmd === 'selftest') await cmdSelftest(dir);
 else if (!cmd || !dir) die(usage);
 else if (cmd === 'new') await cmdNew(dir);
@@ -382,4 +500,7 @@ else if (cmd === 'build') await cmdBuild(dir, { write: true });
 else if (cmd === 'check') await cmdBuild(dir, { write: false });
 else if (cmd === 'matte') await cmdMatte(dir);
 else if (cmd === 'snap') cmdSnap(dir);
+else if (cmd === 'words') cmdWords(dir);
+else if (cmd === 'render') await cmdRender(dir);
+else if (cmd === 'finish') await cmdFinish(dir);
 else die(usage);

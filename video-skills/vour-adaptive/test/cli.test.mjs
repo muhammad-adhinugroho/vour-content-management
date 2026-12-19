@@ -264,3 +264,95 @@ test('16:9 build with the placeholder missing warns about the swapped beat too',
   assert.match(r.stdout, /swap beat 3: lightbox → canvas \(placeholder proof asset\)/);
   assert.match(r.stdout, /warning: canvas asset assets\/media\/proof\.png not found in comp\//);
 });
+
+// ------------------------------------------------------------------ sfx, words, render, finish
+const TRANSCRIBE = join(HERE, '..', '..', 'VourEditor', 'skill', 'vour-editor', 'scripts', 'transcribe.py');
+const MIX = join(HERE, '..', '..', 'faceless-reel', 'scripts', 'mix_dual.py');
+const PACK = join(HERE, '..', '..', 'VourEditor', 'skill', 'vour-editor', 'sfx', '71 SFX PACK');
+const shq = (a) => (/^[\w@%+=:,./-]+$/.test(a) ? a : `'${a.replace(/'/g, `'\\''`)}'`);
+const va2 = (args, env = {}) => spawnSync('node', [va, ...args], { encoding: 'utf8', env: { ...process.env, ...env } });
+
+test('SFX_DEFAULTS names a short pack file for every phase 1 register, and build cues them from the pack', async () => {
+  const { SFX_DEFAULTS, SFX_DIR } = await import('../lib/sfx.mjs');
+  assert.deepEqual(Object.keys(SFX_DEFAULTS).sort(), ['canvas', 'face', 'graphite', 'lightbox', 'screen']);
+  assert.equal(SFX_DIR, PACK);
+  for (const [reg, file] of Object.entries(SFX_DEFAULTS)) {
+    const p = join(PACK, file);
+    assert.ok(existsSync(p), `${reg}: ${p} missing`);
+    const d = Number(execFileSync(FFPROBE, ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', p], { encoding: 'utf8' }));
+    assert.ok(d <= 1.2, `${reg}: ${file} lasts ${d} s`);
+  }
+  const d = fresh('sfx');
+  ok('new', d, '--mode', 'talk', '--format', 'v', '--take', take);
+  ok('build', d);
+  const cues = JSON.parse(readFileSync(join(d, 'work', 'cues.json'), 'utf8'));
+  assert.equal(cues.sfx_dir, PACK);
+  assert.deepEqual(cues.cues.map((c) => c.file), ['graphite', 'face', 'lightbox', 'canvas', 'face'].map((r) => SFX_DEFAULTS[r]));
+  assert.doesNotMatch(JSON.stringify(cues), /"tick"/);
+});
+
+test('words with VA_DRY=1 prints the transcribe command (default --language id) and touches nothing', () => {
+  const d = fresh('my project');
+  ok('new', d, '--mode', 'talk', '--format', 'v', '--take', take);
+  const want = (lang) => `/opt/py/bin/python ${TRANSCRIBE} ${shq(d)} --src ${shq(join(d, 'work', 'voice.wav'))} --language ${lang}`;
+  const r = va2(['words', d], { VA_DRY: '1', VOUR_EDITOR_PY: '/opt/py/bin/python', EDIT_LANG: '' });
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  assert.equal(r.stdout.trim(), want('id'));
+  assert.match(r.stdout, /'[^']*my project[^']*'/);
+  assert.equal(va2(['words', d], { VA_DRY: '1', VOUR_EDITOR_PY: '/opt/py/bin/python', EDIT_LANG: 'fr' }).stdout.trim(), want('fr'));
+  assert.equal(va2(['words', d, '--language', 'en'], { VA_DRY: '1', VOUR_EDITOR_PY: '/opt/py/bin/python', EDIT_LANG: 'fr' }).stdout.trim(), want('en'));
+  assert.equal(existsSync(join(d, 'work', 'tx')), false);
+});
+
+test('render and finish with VA_DRY=1 print their commands after checking the plan, and touch nothing', () => {
+  const d = fresh('dry run');
+  ok('new', d, '--mode', 'talk', '--format', 'v', '--take', take);
+  const renderLine = `cd ${shq(d)} && npx hyperframes render comp -q delivery -f 30 -o work/picture.mp4`;
+  const mixLine = `cd ${shq(d)} && python3 ${MIX} --video work/picture.mp4 --vo work/voice.wav --cues work/cues.json --out-dir out`;
+  const r = va2(['render', d], { VA_DRY: '1' });
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  assert.equal(r.stdout.trim().split('\n').at(-1), renderLine);
+  const f = va2(['finish', d], { VA_DRY: '1' });
+  assert.equal(f.status, 0, f.stderr + f.stdout);
+  const lines = f.stdout.trim().split('\n');
+  assert.deepEqual(lines.slice(-2), [renderLine, mixLine]);
+  for (const p of ['PLAN.md', 'work/cues.json', 'work/picture.mp4', 'work/retention.json', 'out/final.mp4']) {
+    assert.equal(existsSync(join(d, p)), false, p);
+  }
+});
+
+test('finish aborts before rendering when the plan has errors, and records them in work/retention.json', () => {
+  const d = fresh('finish-bad');
+  ok('new', d, '--mode', 'talk', '--format', 'v', '--take', take);
+  editPlan(d, (p) => { delete p.beats[1].sfx; });
+  const r = run('finish', d);
+  assert.equal(r.status, 1, r.stdout);
+  assert.match(r.stderr, /error: .*sfx/i);
+  assert.doesNotMatch(r.stdout, /hyperframes render/);
+  assert.equal(existsSync(join(d, 'work', 'picture.mp4')), false);
+  assert.equal(existsSync(join(d, 'out', 'final.mp4')), false);
+  const ret = JSON.parse(readFileSync(join(d, 'work', 'retention.json'), 'utf8'));
+  assert.ok(ret.plan.errors.length >= 1);
+  assert.equal(ret.render, null);
+});
+
+test('finish fails on a canvas asset missing from comp/ (build only warns)', () => {
+  const d = fresh('finish-canvas');
+  ok('new', d, '--mode', 'talk', '--format', 'v', '--take', take);
+  editPlan(d, (p) => { p.beats[4].asset = 'assets/media/nope.png'; });
+  const r = run('finish', d);
+  assert.equal(r.status, 1, r.stdout);
+  assert.match(r.stderr, /error: canvas asset assets\/media\/nope\.png not found in comp\//);
+  assert.equal(existsSync(join(d, 'work', 'picture.mp4')), false);
+  const dry = va2(['render', d], { VA_DRY: '1' });
+  assert.equal(dry.status, 1, 'render refuses the missing asset too');
+});
+
+test('finish fails on an explicit sfx file missing from the pack', () => {
+  const d = fresh('finish-sfx');
+  ok('new', d, '--mode', 'talk', '--format', 'v', '--take', take);
+  editPlan(d, (p) => { p.beats[2].sfx = 'nope.wav'; });
+  const r = va2(['finish', d], { VA_DRY: '1' });
+  assert.equal(r.status, 1, r.stdout);
+  assert.match(r.stderr, /error: sfx nope\.wav not found in /);
+});

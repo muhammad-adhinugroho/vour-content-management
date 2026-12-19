@@ -224,3 +224,35 @@ test('canvas beat (16:9): proof in the left half, headline in the right half, th
   assert.equal(plan.beats[3].register, 'canvas');
   assert.equal(plan.beats[3].asset, 'assets/media/proof.png');
 });
+
+// ------------------------------------------------------------------ finish (full render + mix)
+const FFPROBE = existsSync('/opt/homebrew/bin/ffprobe') ? '/opt/homebrew/bin/ffprobe' : 'ffprobe';
+const size = (file) => {
+  const s = JSON.parse(execFileSync(FFPROBE, ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height',
+    '-of', 'json', file], { encoding: 'utf8' })).streams[0];
+  return [s.width, s.height];
+};
+/** Integrated loudness in LUFS, measured independently of va.mjs with FFmpeg loudnorm (print_format json). */
+function integratedLufs(file) {
+  const r = spawnSync(FFMPEG, ['-hide_banner', '-nostats', '-i', file, '-vn', '-af', 'loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json',
+    '-f', 'null', '-'], { encoding: 'utf8' });
+  const from = r.stderr.lastIndexOf('{');
+  return Number(JSON.parse(r.stderr.slice(from, r.stderr.indexOf('}', from) + 1)).input_i);
+}
+
+test('finish on the selftest project: final.mp4 1080x1920, final-wa.mp4 720x1280, no render errors, -14 LUFS', { skip }, () => {
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  const r = spawnSync('node', [va, 'finish', proj], { encoding: 'utf8', timeout: 3_600_000 });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /finish summary/);
+  const final = join(proj, 'out', 'final.mp4');
+  const wa = join(proj, 'out', 'final-wa.mp4');
+  assert.deepEqual(size(final), [1080, 1920]);
+  assert.deepEqual(size(wa), [720, 1280]);
+  const ret = JSON.parse(readFileSync(join(proj, 'work', 'retention.json'), 'utf8'));
+  assert.deepEqual(ret.plan.errors, []);
+  assert.deepEqual(ret.render.errors, []);
+  assert.ok(ret.plan.stats && typeof ret.plan.stats.firstCut === 'number');
+  const lufs = integratedLufs(final);
+  assert.ok(lufs >= -15 && lufs <= -13, `integrated loudness ${lufs} LUFS outside -15…-13`);
+});
