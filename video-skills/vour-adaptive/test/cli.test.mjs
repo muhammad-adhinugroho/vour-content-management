@@ -1,3 +1,4 @@
+import { pathToFileURL } from 'node:url';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -33,9 +34,26 @@ const fresh = (name) => { const d = join(root, name); dirs.push(d); return d; };
 const probe = (file) => JSON.parse(execFileSync(FFPROBE, ['-v', 'error', '-select_streams', 'v:0',
   '-show_entries', 'stream=width,height,r_frame_rate', '-of', 'json', file], { encoding: 'utf8' })).streams[0];
 
+test('new without --example shows the take untouched: one full-length face beat, no captions, no CTA', async () => {
+  const d = fresh('neutral');
+  const out = ok('new', d, '--mode', 'talk', '--format', 'v', '--take', take);
+  assert.match(out, /next: run `va words`/);
+  for (const file of ['plan.js', 'plan.resolved.js']) {
+    const { PLAN } = await import(pathToFileURL(join(d, 'comp', 'assets', file)).href + '?t=' + Date.now());
+    assert.equal(PLAN.beats.length, 1, file);
+    assert.deepEqual(PLAN.beats[0], { on: 0, off: PLAN.dur, register: 'face' }, file);
+    assert.deepEqual(PLAN.caps, [], file);
+    assert.equal(PLAN.cta, null, file);
+  }
+  const s = fresh('neutral-screen');
+  ok('new', s, '--mode', 'screen', '--format', 'v', '--take', take);
+  const { PLAN } = await import(pathToFileURL(join(s, 'comp', 'assets', 'plan.js')).href + '?t=' + Date.now());
+  assert.equal(PLAN.beats[0].register, 'screen');
+});
+
 test('new crops a 16:9 take to 1080x1920 @30 and writes format and mode into plan.js', () => {
   const d = fresh('a');
-  ok('new', d, '--mode', 'talk', '--format', 'v', '--take', take);
+  ok('new', '--example', d, '--mode', 'talk', '--format', 'v', '--take', take);
   const s = probe(join(d, 'work', 'aroll.mp4'));
   assert.equal(s.width, 1080);
   assert.equal(s.height, 1920);
@@ -55,7 +73,7 @@ test('new crops a 16:9 take to 1080x1920 @30 and writes format and mode into pla
 
 test('new then build writes dimensions, PLAN.md and cues.json', () => {
   const d = fresh('b');
-  ok('new', d, '--mode', 'talk', '--format', 'v', '--take', take);
+  ok('new', '--example', d, '--mode', 'talk', '--format', 'v', '--take', take);
   const out = run('build', d);
   assert.equal(out.status, 0, out.stderr + out.stdout);
   const html = readFileSync(join(d, 'comp', 'index.html'), 'utf8');
@@ -67,7 +85,7 @@ test('new then build writes dimensions, PLAN.md and cues.json', () => {
 
 test('build does not rewrite the plan file', () => {
   const d = fresh('b2');
-  ok('new', d, '--mode', 'talk', '--format', 'h', '--take', take);
+  ok('new', '--example', d, '--mode', 'talk', '--format', 'h', '--take', take);
   const before = readFileSync(join(d, 'comp', 'assets', 'plan.js'), 'utf8');
   assert.equal(run('build', d).status, 0);
   assert.equal(readFileSync(join(d, 'comp', 'assets', 'plan.js'), 'utf8'), before);
@@ -82,7 +100,7 @@ const editPlan = (d, fn) => {
 
 test('a phase 2 register fails the build and names the phase', () => {
   const d = fresh('c');
-  ok('new', d, '--mode', 'talk', '--format', 'v', '--take', take);
+  ok('new', '--example', d, '--mode', 'talk', '--format', 'v', '--take', take);
   editPlan(d, (p) => { p.beats[2].register = 'eclipse'; });
   const r = run('build', d);
   assert.equal(r.status, 1);
@@ -91,7 +109,7 @@ test('a phase 2 register fails the build and names the phase', () => {
 
 test('a phase 2 register in a 16:9 plan still fails before swaps hide it', () => {
   const d = fresh('c2');
-  ok('new', d, '--mode', 'talk', '--format', 'h', '--take', take);
+  ok('new', '--example', d, '--mode', 'talk', '--format', 'h', '--take', take);
   editPlan(d, (p) => { p.beats[3].register = 'eclipse'; });
   const r = run('build', d);
   assert.equal(r.status, 1);
@@ -100,7 +118,7 @@ test('a phase 2 register in a 16:9 plan still fails before swaps hide it', () =>
 
 test('16:9 build reports the lightbox to canvas swap and exits 0', () => {
   const d = fresh('d');
-  ok('new', d, '--mode', 'talk', '--format', 'h', '--take', take);
+  ok('new', '--example', d, '--mode', 'talk', '--format', 'h', '--take', take);
   const r = run('build', d);
   assert.equal(r.status, 0, r.stderr + r.stdout);
   assert.match(r.stdout, /swap beat 3: lightbox → canvas \(placeholder proof asset\)/);
@@ -121,7 +139,7 @@ test('16:9 build reports the lightbox to canvas swap and exits 0', () => {
 
 test('check validates without writing', () => {
   const d = fresh('e');
-  ok('new', d, '--mode', 'talk', '--format', 'v', '--take', take);
+  ok('new', '--example', d, '--mode', 'talk', '--format', 'v', '--take', take);
   const r = run('check', d);
   assert.equal(r.status, 0, r.stderr + r.stdout);
   assert.equal(existsSync(join(d, 'PLAN.md')), false);
@@ -131,14 +149,14 @@ test('check validates without writing', () => {
 
 test('build adds the screen recording element only in talk mode with media.screen', () => {
   const d = fresh('f');
-  ok('new', d, '--mode', 'talk', '--format', 'v', '--take', take, '--screen', take);
+  ok('new', '--example', d, '--mode', 'talk', '--format', 'v', '--take', take, '--screen', take);
   assert.equal(run('build', d).status, 0);
   const html = readFileSync(join(d, 'comp', 'index.html'), 'utf8');
   assert.match(html, /<video id="screen" class="clip" src="assets\/media\/screen\.mp4" data-start="0" data-duration="20"/);
   assert.equal(run('build', d).status, 0);
   assert.equal(readFileSync(join(d, 'comp', 'index.html'), 'utf8').match(/id="screen"/g).length, 1, 'build is idempotent');
   const g = fresh('g');
-  ok('new', g, '--mode', 'screen', '--format', 'v', '--take', take);
+  ok('new', '--example', g, '--mode', 'screen', '--format', 'v', '--take', take);
   assert.equal(run('build', g).status, 0);
   assert.doesNotMatch(readFileSync(join(g, 'comp', 'index.html'), 'utf8'), /id="screen"/);
 });
@@ -147,7 +165,7 @@ test('new refuses an audio-only take before creating anything', () => {
   const d = fresh('audio-only');
   const audio = join(root, 'voice-only.m4a');
   execFileSync(FFMPEG, ['-y', '-v', 'error', '-f', 'lavfi', '-i', 'sine=f=440:r=48000:d=2', '-c:a', 'aac', audio]);
-  const r = run('new', d, '--mode', 'talk', '--format', 'v', '--take', audio);
+  const r = run('new', '--example', d, '--mode', 'talk', '--format', 'v', '--take', audio);
   assert.equal(r.status, 1, r.stdout);
   assert.equal(r.stderr.trim(), `Vour Adaptive needs a video take (no video stream found in ${audio})`);
   assert.equal(existsSync(join(d, 'comp')), false);
@@ -168,13 +186,13 @@ const frameAt1 = (file) => execFileSync(FFMPEG, ['-v', 'error', '-ss', '1', '-i'
 
 test('new keeps the original take in work/source/ for reframe', () => {
   const d = fresh('src');
-  ok('new', d, '--mode', 'talk', '--format', 'v', '--take', take);
+  ok('new', '--example', d, '--mode', 'talk', '--format', 'v', '--take', take);
   assert.deepEqual(readFileSync(join(d, 'work', 'source', 'take.mp4')), readFileSync(take));
 });
 
 test('build fails when talk.mp4 does not match plan.format, and names va reframe', () => {
   const d = fresh('guard');
-  ok('new', d, '--mode', 'talk', '--format', 'v', '--take', take);
+  ok('new', '--example', d, '--mode', 'talk', '--format', 'v', '--take', take);
   setPlanText(d, '"format": "v"', '"format": "h"');
   for (const c of ['build', 'check']) {
     const r = run(c, d);
@@ -188,7 +206,7 @@ test('build fails when talk.mp4 does not match plan.format, and names va reframe
 
 test('reframe v → h rebuilds aroll.mp4 and talk.mp4 at 1920x1080 and leaves plan.js byte-identical', () => {
   const d = fresh('reframe-h');
-  ok('new', d, '--mode', 'talk', '--format', 'v', '--take', take);
+  ok('new', '--example', d, '--mode', 'talk', '--format', 'v', '--take', take);
   const plan = setPlanText(d, '"format": "v"', '"format": "h"');
   const r = run('reframe', d);
   assert.equal(r.status, 0, r.stderr + r.stdout);
@@ -206,7 +224,7 @@ test('reframe v → h rebuilds aroll.mp4 and talk.mp4 at 1920x1080 and leaves pl
 
 test('reframe after a faceX change moves the 9:16 crop', () => {
   const d = fresh('reframe-x');
-  ok('new', d, '--mode', 'talk', '--format', 'v', '--take', take);
+  ok('new', '--example', d, '--mode', 'talk', '--format', 'v', '--take', take);
   const talk = join(d, 'comp', 'assets', 'media', 'talk.mp4');
   const centre = frameAt1(talk);
   const plan = setPlanText(d, '"faceX": 0.5', '"faceX": 0.1');
@@ -226,7 +244,7 @@ test('reframe after a faceX change moves the 9:16 crop', () => {
 
 test('reframe on a project without work/source/ explains what to do', () => {
   const d = fresh('reframe-old');
-  ok('new', d, '--mode', 'talk', '--format', 'v', '--take', take);
+  ok('new', '--example', d, '--mode', 'talk', '--format', 'v', '--take', take);
   rmSync(join(d, 'work', 'source'), { recursive: true, force: true });
   const r = run('reframe', d);
   assert.equal(r.status, 1);
@@ -250,7 +268,7 @@ const cutoutBeat3 = (d) => editPlan(d, (p) => { p.beats[3].subject = 'cutout'; }
 
 test('matte with VA_DRY=1 prints one matte.py command with the lightbox beat range and touches nothing', () => {
   const d = fresh('m1');
-  ok('new', d, '--mode', 'talk', '--format', 'v', '--take', take);
+  ok('new', '--example', d, '--mode', 'talk', '--format', 'v', '--take', take);
   cutoutBeat3(d);
   const plan = readFileSync(join(d, 'comp', 'assets', 'plan.js'), 'utf8');
   const r = matte(d, { VA_DRY: '1', VOUR_EDITOR_PY: '/opt/py/bin/python' });
@@ -264,7 +282,7 @@ test('matte with VA_DRY=1 prints one matte.py command with the lightbox beat ran
 
 test('matte picks every cut-out lightbox beat (subject default in talk mode), skips subject none', () => {
   const d = fresh('m2');
-  ok('new', d, '--mode', 'talk', '--format', 'v', '--take', take);
+  ok('new', '--example', d, '--mode', 'talk', '--format', 'v', '--take', take);
   editPlan(d, (p) => {
     p.beats[1] = { ...p.beats[1], register: 'lightbox', obj: 'lock' };          // no subject: cutout in talk mode
     delete p.beats[3].subject;
@@ -277,13 +295,13 @@ test('matte picks every cut-out lightbox beat (subject default in talk mode), sk
 
 test('matte is skipped for a 16:9 project and in screen mode', () => {
   const h = fresh('m3');
-  ok('new', h, '--mode', 'talk', '--format', 'h', '--take', take);
+  ok('new', '--example', h, '--mode', 'talk', '--format', 'h', '--take', take);
   const rh = matte(h, { VA_DRY: '1' });
   assert.equal(rh.status, 0, rh.stderr);
   assert.doesNotMatch(rh.stdout, /matte\.py/);
   assert.match(rh.stdout, /skipped.*16:9/);
   const s = fresh('m4');
-  ok('new', s, '--mode', 'screen', '--format', 'v', '--take', take);
+  ok('new', '--example', s, '--mode', 'screen', '--format', 'v', '--take', take);
   const rs = matte(s, { VA_DRY: '1' });
   assert.equal(rs.status, 0, rs.stderr);
   assert.doesNotMatch(rs.stdout, /matte\.py/);
@@ -292,7 +310,7 @@ test('matte is skipped for a 16:9 project and in screen mode', () => {
 
 test('matte copies work/fg_<k>.webm, writes beat.fg into plan.js (only that field), rebuilds and adds the clip', () => {
   const d = fresh('m5');
-  ok('new', d, '--mode', 'talk', '--format', 'v', '--take', take);
+  ok('new', '--example', d, '--mode', 'talk', '--format', 'v', '--take', take);
   cutoutBeat3(d);
   const py = fakePython();
   const planFile = join(d, 'comp', 'assets', 'plan.js');
@@ -318,7 +336,7 @@ test('matte copies work/fg_<k>.webm, writes beat.fg into plan.js (only that fiel
 
 test('matte keeps a hand-written plan.js byte-stable apart from the fg field', () => {
   const d = fresh('m6');
-  ok('new', d, '--mode', 'talk', '--format', 'v', '--take', take);
+  ok('new', '--example', d, '--mode', 'talk', '--format', 'v', '--take', take);
   const planFile = join(d, 'comp', 'assets', 'plan.js');
   // the template's own JS-literal style (single quotes, one beat per line)
   const tpl = readFileSync(join(HERE, '..', 'template', 'comp', 'assets', 'plan.js'), 'utf8')
@@ -333,7 +351,7 @@ test('matte keeps a hand-written plan.js byte-stable apart from the fg field', (
 
 test('build HTML-escapes the media paths it writes into index.html', () => {
   const d = fresh('escape');
-  ok('new', d, '--mode', 'talk', '--format', 'v', '--take', take, '--screen', take);
+  ok('new', '--example', d, '--mode', 'talk', '--format', 'v', '--take', take, '--screen', take);
   editPlan(d, (p) => {
     p.media.screen = 'assets/media/s "1" & <2>.mp4';
     p.beats[3].subject = 'cutout';
@@ -352,7 +370,7 @@ test('build HTML-escapes the media paths it writes into index.html', () => {
 
 test('build warns (exit 0) when a canvas asset is missing from comp/', () => {
   const d = fresh('canvas-missing');
-  ok('new', d, '--mode', 'talk', '--format', 'v', '--take', take);
+  ok('new', '--example', d, '--mode', 'talk', '--format', 'v', '--take', take);
   editPlan(d, (p) => { p.beats[4].asset = 'assets/media/nope.png'; });
   const r = run('build', d);
   assert.equal(r.status, 0, r.stderr + r.stdout);
@@ -365,7 +383,7 @@ test('build warns (exit 0) when a canvas asset is missing from comp/', () => {
 
 test('build rejects a canvas asset outside assets/media/', () => {
   const d = fresh('canvas-outside');
-  ok('new', d, '--mode', 'talk', '--format', 'v', '--take', take);
+  ok('new', '--example', d, '--mode', 'talk', '--format', 'v', '--take', take);
   editPlan(d, (p) => { p.beats[4].asset = '../proof.png'; });
   const r = run('build', d);
   assert.equal(r.status, 1);
@@ -374,7 +392,7 @@ test('build rejects a canvas asset outside assets/media/', () => {
 
 test('16:9 build with the placeholder missing warns about the swapped beat too', () => {
   const d = fresh('canvas-h-missing');
-  ok('new', d, '--mode', 'talk', '--format', 'h', '--take', take);
+  ok('new', '--example', d, '--mode', 'talk', '--format', 'h', '--take', take);
   rmSync(join(d, 'comp', 'assets', 'media', 'proof.png'));
   const r = run('build', d);
   assert.equal(r.status, 0, r.stderr + r.stdout);
@@ -399,7 +417,7 @@ test('SFX_DEFAULTS names a short pack file for every phase 1 register, and build
     assert.ok(d <= 1.2, `${reg}: ${file} lasts ${d} s`);
   }
   const d = fresh('sfx');
-  ok('new', d, '--mode', 'talk', '--format', 'v', '--take', take);
+  ok('new', '--example', d, '--mode', 'talk', '--format', 'v', '--take', take);
   ok('build', d);
   const cues = JSON.parse(readFileSync(join(d, 'work', 'cues.json'), 'utf8'));
   assert.equal(cues.sfx_dir, PACK);
@@ -409,7 +427,7 @@ test('SFX_DEFAULTS names a short pack file for every phase 1 register, and build
 
 test('words with VA_DRY=1 prints the transcribe command (default --language id) and touches nothing', () => {
   const d = fresh('my project');
-  ok('new', d, '--mode', 'talk', '--format', 'v', '--take', take);
+  ok('new', '--example', d, '--mode', 'talk', '--format', 'v', '--take', take);
   const want = (lang) => `/opt/py/bin/python ${TRANSCRIBE} ${shq(d)} --src ${shq(join(d, 'work', 'voice.wav'))} --language ${lang}`;
   const r = va2(['words', d], { VA_DRY: '1', VOUR_EDITOR_PY: '/opt/py/bin/python', EDIT_LANG: '' });
   assert.equal(r.status, 0, r.stderr + r.stdout);
@@ -422,7 +440,7 @@ test('words with VA_DRY=1 prints the transcribe command (default --language id) 
 
 test('render and finish with VA_DRY=1 print their commands after checking the plan, and touch nothing', () => {
   const d = fresh('dry run');
-  ok('new', d, '--mode', 'talk', '--format', 'v', '--take', take);
+  ok('new', '--example', d, '--mode', 'talk', '--format', 'v', '--take', take);
   const renderLine = `cd ${shq(d)} && npx hyperframes render comp -q delivery -f 30 -o work/picture.mp4`;
   const mixLine = `cd ${shq(d)} && python3 ${MIX} --video work/picture.mp4 --vo work/voice.wav --cues work/cues.json --out-dir out`;
   const r = va2(['render', d], { VA_DRY: '1' });
@@ -439,7 +457,7 @@ test('render and finish with VA_DRY=1 print their commands after checking the pl
 
 test('finish aborts before rendering when the plan has errors, and records them in work/retention.json', () => {
   const d = fresh('finish-bad');
-  ok('new', d, '--mode', 'talk', '--format', 'v', '--take', take);
+  ok('new', '--example', d, '--mode', 'talk', '--format', 'v', '--take', take);
   editPlan(d, (p) => { delete p.beats[1].sfx; });
   const r = run('finish', d);
   assert.equal(r.status, 1, r.stdout);
@@ -454,7 +472,7 @@ test('finish aborts before rendering when the plan has errors, and records them 
 
 test('finish fails on a canvas asset missing from comp/ (build only warns)', () => {
   const d = fresh('finish-canvas');
-  ok('new', d, '--mode', 'talk', '--format', 'v', '--take', take);
+  ok('new', '--example', d, '--mode', 'talk', '--format', 'v', '--take', take);
   editPlan(d, (p) => { p.beats[4].asset = 'assets/media/nope.png'; });
   const r = run('finish', d);
   assert.equal(r.status, 1, r.stdout);
@@ -466,7 +484,7 @@ test('finish fails on a canvas asset missing from comp/ (build only warns)', () 
 
 test('finish fails on an explicit sfx file missing from the pack', () => {
   const d = fresh('finish-sfx');
-  ok('new', d, '--mode', 'talk', '--format', 'v', '--take', take);
+  ok('new', '--example', d, '--mode', 'talk', '--format', 'v', '--take', take);
   editPlan(d, (p) => { p.beats[2].sfx = 'nope.wav'; });
   const r = va2(['finish', d], { VA_DRY: '1' });
   assert.equal(r.status, 1, r.stdout);
@@ -497,7 +515,7 @@ test('mix_dual.py keeps the 720x1280 WhatsApp copy for a portrait master', () =>
 
 test('finish fails when out/final.mp4 does not match the plan format, and clears a stale retention.json', () => {
   const d = fresh('finish-size');
-  ok('new', d, '--mode', 'talk', '--format', 'v', '--take', take);
+  ok('new', '--example', d, '--mode', 'talk', '--format', 'v', '--take', take);
   // a stand-in npx whose "render" is a 16:9 picture for this 9:16 project
   const bin = mkdtempSync(join(root, 'fakebin-'));
   writeFileSync(join(bin, 'npx'), `#!/bin/sh\n"${FFMPEG}" -y -v error -f lavfi -i testsrc=s=1920x1080:r=30:d=20 -c:v libx264 -preset ultrafast -pix_fmt yuv420p work/picture.mp4\n`, { mode: 0o755 });

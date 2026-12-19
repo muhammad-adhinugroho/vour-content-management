@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Vour Adaptive CLI: one Node entry point.
-//   node va.mjs new   <video dir> --mode talk|screen --format v|h --take <file> [--screen <file>] [--face-x 0.5] [--force]
+//   node va.mjs new   <video dir> --mode talk|screen --format v|h --take <file> [--screen <file>] [--face-x 0.5] [--force] [--example]
 //   node va.mjs reframe <video dir>    re-frame the kept take (work/source/take.*) for plan.format and plan.faceX, then build
 //   node va.mjs build <video dir>      validate + normalise the plan, write index.html size, PLAN.md, work/cues.json, run checkPlan
 //   node va.mjs check <video dir>      build without writing, plus checkRender on out/final.mp4 when it exists
@@ -34,7 +34,7 @@ const NPX = 'npx';
 
 const argv = process.argv.slice(2);
 const cmd = argv[0];
-const BOOLEAN_FLAGS = new Set(['--force']);
+const BOOLEAN_FLAGS = new Set(['--force', '--example']);
 // positionals are the args that are neither a flag nor a flag's value
 const positional = argv.slice(1).filter((a, i, all) => !a.startsWith('--') && !(i > 0 && all[i - 1].startsWith('--') && !BOOLEAN_FLAGS.has(all[i - 1])));
 function opt(name, fallback = null) {
@@ -155,12 +155,23 @@ async function cmdNew(dir) {
   // in screen mode the take itself is the camera file of desk + monitor + hands, so it is also the screen source
   const screenSrc = screen ? 'assets/media/screen.mp4' : mode === 'screen' ? 'assets/media/talk.mp4' : null;
   plan.media = { take: 'assets/media/talk.mp4', screen: screenSrc };
+  if (!flag('example')) {
+    // A new project shows the take untouched until the agent writes real beats from the transcript:
+    // the template's example beats must never look like an edit that already happened.
+    plan.beats = [{ on: 0, off: dur, register: mode === 'screen' ? 'screen' : 'face' }];
+    plan.caps = [];
+    plan.cta = null;
+  }
   writePlan(dir, plan);
   writeResolved(dir, plan, 'Copy of plan.js written by `va new` so the page renders before the first build; `va build` replaces it.');
 
   console.log(`new: ${dir} (${format}, ${mode}, ${dur} s)`);
-  const end = plan.beats.at(-1).off;
-  if (Math.abs(end - dur) > 0.01) console.log(`note: plan beats need rewriting for dur ${dur} (example beats end at ${end})`);
+  if (flag('example')) {
+    const end = plan.beats.at(-1).off;
+    if (Math.abs(end - dur) > 0.01) console.log(`note: plan beats need rewriting for dur ${dur} (example beats end at ${end})`);
+  } else {
+    console.log('next: run `va words`, then write the beats, captions and CTA in comp/assets/plan.js and run `va build`');
+  }
 }
 
 /** Re-frame the kept take for the plan's current format and faceX (plan.js untouched), then build. */
@@ -625,7 +636,7 @@ async function cmdSelftest(dir) {
     '-f', 'lavfi', '-i', 'testsrc=s=1920x1080:r=30:d=20',
     '-f', 'lavfi', '-i', 'sine=f=440:r=48000:d=20',
     '-t', '20', '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '64k', take]);
-  step('new', ['new', proj, '--mode', 'talk', '--format', format, '--take', take, '--force']);
+  step('new', ['new', proj, '--mode', 'talk', '--format', format, '--take', take, '--force', '--example']);
   step('build', ['build', proj]);
   const plan = (await import(pathToFileURL(resolvedFile(proj)).href + '?t=' + Date.now())).PLAN;
   const mids = plan.beats.map((b) => ({ t: (b.on + b.off) / 2, label: `beat ${plan.beats.indexOf(b)} ${b.register}` }));

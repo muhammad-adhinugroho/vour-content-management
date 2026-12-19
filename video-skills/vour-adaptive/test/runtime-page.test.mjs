@@ -95,7 +95,7 @@ before(() => {
   execFileSync(FFMPEG, ['-y', '-v', 'error', '-f', 'lavfi', '-i', 'testsrc=s=1920x1080:r=30:d=20',
     '-f', 'lavfi', '-i', 'sine=f=440:r=48000:d=20', '-t', '20', '-c:v', 'libx264', '-preset', 'ultrafast',
     '-pix_fmt', 'yuv420p', '-c:a', 'aac', take]);
-  ok('new', proj, '--mode', 'talk', '--format', 'v', '--take', take);
+  ok('new', '--example', proj, '--mode', 'talk', '--format', 'v', '--take', take);
   // a take that is NOT frame-sized: 16:9 pixels in the 9:16 page, so only face.js's cover + position can crop it
   copyFileSync(join(proj, 'comp', 'assets', 'media', 'talk.mp4'), join(proj, 'work', 'talk-framed.mp4'));
   execFileSync(FFMPEG, ['-y', '-v', 'error', '-i', take, '-an', '-c:v', 'copy', join(proj, 'work', 'talk-wide.mp4')]);
@@ -110,7 +110,7 @@ before(() => {
   // a second project whose lightbox beat has a speaker cut-out and a list: a stand-in matte (VP9 + alpha, opaque blue
   // box at x 270-810, y 1100-1800, transparent elsewhere), wired in the way `va matte` does it (beat.fg + build)
   projFg = join(root, 'fg');
-  ok('new', projFg, '--mode', 'talk', '--format', 'v', '--take', take);
+  ok('new', '--example', projFg, '--mode', 'talk', '--format', 'v', '--take', take);
   execFileSync(FFMPEG, ['-y', '-v', 'error', '-f', 'lavfi', '-i', 'color=c=black@0.0:s=1080x1920:r=30:d=4,format=rgba',
     '-f', 'lavfi', '-i', 'color=c=0x2050c0:s=540x700:r=30:d=4,format=rgba',
     '-filter_complex', '[0][1]overlay=270:1100:format=auto,format=yuva420p', '-t', '4',
@@ -130,7 +130,7 @@ before(() => {
   copyFileSync(join(proj, 'work', 'snap', 'at-13.65s.png'), cvSnaps.drawn);
   // a third project whose canvas beat (13-17) has face: true: the speaker until 15, the proof after
   projFace = join(root, 'cvface');
-  ok('new', projFace, '--mode', 'talk', '--format', 'v', '--take', take);
+  ok('new', '--example', projFace, '--mode', 'talk', '--format', 'v', '--take', take);
   const pc = join(projFace, 'comp', 'assets', 'plan.js');
   writeFileSync(pc, readFileSync(pc, 'utf8').replace('"asset": "assets/media/proof.png",', '"asset": "assets/media/proof.png",\n      "face": true,'));
   ok('build', projFace);

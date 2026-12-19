@@ -253,7 +253,7 @@ test('canvas: a 16:9 proof shows its full width (both edge colours inside the wi
     '-t', '20', '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-c:a', 'aac', take]);
   for (const [format, W, H] of [['v', 1080, 1920], ['h', 1920, 1080]]) {
     const p = join(root, `wide-${format}`);
-    execFileSync('node', [va, 'new', p, '--format', format, '--take', take]);
+    execFileSync('node', [va, 'new', '--example', p, '--format', format, '--take', take]);
     execFileSync(FFMPEG, ['-y', '-v', 'error', '-f', 'lavfi', '-i',
       'color=c=0x808080:s=1600x900,drawbox=x=0:y=0:w=200:h=900:color=0xff0000:t=fill,drawbox=x=1400:y=0:w=200:h=900:color=0x0000ff:t=fill',
       '-frames:v', '1', join(p, 'comp', 'assets', 'media', 'wide.png')]);
