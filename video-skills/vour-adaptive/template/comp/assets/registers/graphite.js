@@ -1,7 +1,7 @@
 // `graphite`: a face-free graph-paper card (ported from library/graphite: gridSVG, swooshSVG, renderCard) with one
-// greyscale 3D object from beat.obj over the grid. Title = beat.lead (small, dark grey) above the grid, on from the
-// card's first frame; subtitle = beat.keyword below it, on its spoken word, in the signature face (--sig-graphite) and --accent-key-light. 9:16 uses Graphite's measured reel
-// layout; 16:9 puts the grid at 60 % of the height with the title above and the subtitle below.
+// greyscale 3D object from beat.obj over the grid. Title = beat.lead (large, dark grey) above the grid, on from the
+// card's first frame; subtitle = beat.keyword below it, on its spoken word, in the signature face (--sig-graphite) and --accent-key-light. 9:16 uses the measured
+// layout of the Graphite awareness reel (grid centred, 0.79 W; a long title on two lines); 16:9 puts the grid at 60 % of the height with the title above and the subtitle below.
 // Everything drawn is a pure function of t: the DOM is rebuilt on mount and every style is set on every render.
 import { renderHeadline } from '../headline.js';
 
@@ -11,8 +11,10 @@ const eOut = (x) => 1 - Math.pow(1 - clamp(x), 3);
 /** Layout in px for the frame: G grid side, (cx, cy) grid centre, S the square 3D layer over the grid. */
 export function graphiteLayout(W, H, vertical) {
   const L = vertical
-    // measured on the Graphite reel (720x1280) as fractions; the grid sits left of centre, clear of the right-side UI
-    ? { G: 0.48 * W, cx: 0.42 * W, cy: 0.405 * H, leadY: 0.238, keyY: 0.588, leadSize: 0.041 * H, keySize: 0.078 * H, maxW: 590 }
+    // the Graphite awareness reel (~/Graphite/Podcast-01, Graphite-Awareness_9x16.mp4: G 0.79 W, cy 0.50 H, title lines
+    // 0.192 / 0.237 H at 0.05 H), measured on its frames at 2.5, 7.5 and 10 s: the grid centred and large, the title big
+    // and dark above it (a long title breaks into two lines, leadWrap), the keyword under the grid clear of the CTA pill
+    ? { G: 0.79 * W, cx: 0.5 * W, cy: 0.5 * H, leadY: 0.237, leadWrap: 0.045 * H, keyY: 0.765, leadSize: 0.05 * H, keySize: 0.07 * H, maxW: 0.84 * W }
     // 16:9: grid 60 % of the height; title above it, subtitle below, both clear of the CTA pill at 0.86 H
     : { G: 0.6 * H, cx: 0.5 * W, cy: 0.42 * H, leadY: 0.06, keyY: 0.775, leadSize: 0.06 * H, keySize: 0.085 * H, maxW: 0.8 * W };
   return { ...L, S: Math.round(L.G * 1.32) };
@@ -95,7 +97,7 @@ export default {
     state.path.setAttribute('stroke-dashoffset', (1 - eOut((age - 0.08) / 0.6)).toFixed(4));
     renderHeadline(ctx.headline, beat, t, {
       signature: 'graphite', ink: '#4a4a4a', keyInk: 'var(--accent-key-light)', leadFromStart: true, cx: L.cx, maxW: L.maxW,
-      leadY: L.leadY, keyY: L.keyY, leadSize: L.leadSize, keySize: L.keySize,
+      leadY: L.leadY, keyY: L.keyY, leadSize: L.leadSize, keySize: L.keySize, leadWrap: L.leadWrap,
     });
 
     const three = ctx.three;

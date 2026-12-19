@@ -425,17 +425,137 @@ test('SFX_DEFAULTS names a short pack file for every phase 1 register, and build
   assert.doesNotMatch(JSON.stringify(cues), /"tick"/);
 });
 
-test('words with VA_DRY=1 prints the transcribe command (default --language id) and touches nothing', () => {
+test('build writes the voice and one <audio> per SFX cue into index.html, copies them into comp/, and a rebuild replaces the block', async () => {
+  const d = fresh('audio');
+  ok('new', '--example', d, '--mode', 'talk', '--format', 'v', '--take', take);
+  ok('build', d);
+  const cues = JSON.parse(readFileSync(join(d, 'work', 'cues.json'), 'utf8')).cues;
+  const html = readFileSync(join(d, 'comp', 'index.html'), 'utf8');
+  assert.match(html, /<audio id="voice" class="clip" src="assets\/media\/voice\.wav" data-start="0" data-duration="20" data-track-index="20" data-volume="1"><\/audio>/);
+  assert.ok(existsSync(join(d, 'comp', 'assets', 'media', 'voice.wav')));
+  const tags = [...html.matchAll(/<audio id="sfx-(\d+)" class="clip" src="([^"]+)" data-start="([\d.]+)" data-duration="([\d.]+)" data-track-index="21" data-volume="([\d.]+)"><\/audio>/g)];
+  assert.equal(tags.length, cues.length);
+  tags.forEach((m, n) => {
+    assert.equal(Number(m[1]), n);
+    assert.equal(Number(m[3]), cues[n].at);
+    assert.ok(Number(m[4]) > 0 && Number(m[4]) <= cues[n].max_dur, `sfx-${n} duration ${m[4]}`);
+    assert.equal(Number(m[5]), cues[n].gain);
+    assert.match(m[2], /^assets\/sfx\/[a-z0-9.-]+$/);
+    assert.ok(existsSync(join(d, 'comp', m[2])), m[2]);
+  });
+  // the shutter lasts 0.34 s: the clip is the file's length, not max_dur
+  const shutter = tags.find((m) => m[2].includes('camera-shutter'));
+  assert.ok(Number(shutter[4]) < 0.5);
+  // a rebuild replaces the block (no duplicate ids); a dropped cue drops its tag and its copied file
+  ok('build', d);
+  editPlan(d, (p) => { p.beats[3].register = 'graphite'; p.beats[3].obj = 'terminal'; p.beats[3].sfx = 'auto'; });
+  ok('build', d);
+  const again = readFileSync(join(d, 'comp', 'index.html'), 'utf8');
+  assert.equal(again.match(/<!-- va:audio/g).length, 1);
+  assert.equal(again.match(/id="voice"/g).length, 1);
+  const ids = [...again.matchAll(/id="(sfx-\d+)"/g)].map((m) => m[1]);
+  assert.equal(new Set(ids).size, ids.length);
+  assert.doesNotMatch(again, /click-sound-effect/);
+  assert.equal(existsSync(join(d, 'comp', 'assets', 'sfx', 'click-sound-effect-hd-.mp3')), false);
+  // HyperFrames' linter accepts the audio elements (ids, no crossorigin)
+  const lint = JSON.parse(execFileSync('npx', ['hyperframes', 'lint', '--json'], { cwd: join(d, 'comp'), encoding: 'utf8' }));
+  assert.equal(lint.errorCount, 0, JSON.stringify(lint.findings));
+});
+
+test('words with VA_DRY=1 prints the transcribe command (no --language unless given: auto-detect) and touches nothing', () => {
   const d = fresh('my project');
   ok('new', '--example', d, '--mode', 'talk', '--format', 'v', '--take', take);
-  const want = (lang) => `/opt/py/bin/python ${TRANSCRIBE} ${shq(d)} --src ${shq(join(d, 'work', 'voice.wav'))} --language ${lang}`;
+  const base = `/opt/py/bin/python ${TRANSCRIBE} ${shq(d)} --src ${shq(join(d, 'work', 'voice.wav'))}`;
   const r = va2(['words', d], { VA_DRY: '1', VOUR_EDITOR_PY: '/opt/py/bin/python', EDIT_LANG: '' });
   assert.equal(r.status, 0, r.stderr + r.stdout);
-  assert.equal(r.stdout.trim(), want('id'));
+  assert.equal(r.stdout.trim(), base);
   assert.match(r.stdout, /'[^']*my project[^']*'/);
-  assert.equal(va2(['words', d], { VA_DRY: '1', VOUR_EDITOR_PY: '/opt/py/bin/python', EDIT_LANG: 'fr' }).stdout.trim(), want('fr'));
-  assert.equal(va2(['words', d, '--language', 'en'], { VA_DRY: '1', VOUR_EDITOR_PY: '/opt/py/bin/python', EDIT_LANG: 'fr' }).stdout.trim(), want('en'));
+  assert.equal(va2(['words', d], { VA_DRY: '1', VOUR_EDITOR_PY: '/opt/py/bin/python', EDIT_LANG: 'fr' }).stdout.trim(), `${base} --language fr`);
+  assert.equal(va2(['words', d, '--language', 'en'], { VA_DRY: '1', VOUR_EDITOR_PY: '/opt/py/bin/python', EDIT_LANG: 'fr' }).stdout.trim(), `${base} --language en`);
   assert.equal(existsSync(join(d, 'work', 'tx')), false);
+});
+
+/** A stand-in for transcribe.py: records its arguments, writes English words.json and lang.json {"language":"en"}. */
+function fakeTranscribe() {
+  const py = join(root, 'faketx.sh');
+  writeFileSync(py, '#!/bin/sh\nscript=$1; dir=$2; shift 2\nmkdir -p "$dir/work/tx"\necho "$*" > "$dir/work/tx-args.txt"\n'
+    + 'printf %s \'[{"w":"I\\u0027m","s":1.4,"e":1.6},{"w":"constantly","s":1.7,"e":2},{"w":"aware","s":2.1,"e":2.4},{"w":"of","s":2.5,"e":2.6},{"w":"my","s":2.7,"e":2.8},{"w":"mental","s":2.9,"e":3.3}]\' > "$dir/work/tx/words.json"\n'
+    + 'printf \'{"language": "en", "source": "asr"}\' > "$dir/work/tx/lang.json"\n', { mode: 0o755 });
+  return py;
+}
+
+test('words prints the detected language and writes plan.lang only, byte-stable (JSON and hand-written plans)', () => {
+  const d = fresh('w-json');
+  ok('new', '--example', d, '--mode', 'talk', '--format', 'v', '--take', take);
+  const planFile = join(d, 'comp', 'assets', 'plan.js');
+  const before = readFileSync(planFile, 'utf8');
+  const r = va2(['words', d], { VOUR_EDITOR_PY: fakeTranscribe(), EDIT_LANG: '' });
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  assert.doesNotMatch(readFileSync(join(d, 'work', 'tx-args.txt'), 'utf8'), /--language/);
+  assert.match(r.stdout, /language en \(asr\)/);
+  assert.match(r.stdout, /plan\.lang = "en"/);
+  assert.doesNotMatch(r.stdout, /rewritten in full/);
+  assert.equal(readFileSync(planFile, 'utf8'), before.replace('"faceX": 0.5,', '"faceX": 0.5,\n  "lang": "en",'));
+  // a second run with the same language changes nothing; another language replaces the value in place
+  va2(['words', d], { VOUR_EDITOR_PY: fakeTranscribe(), EDIT_LANG: '' });
+  assert.equal(readFileSync(planFile, 'utf8'), before.replace('"faceX": 0.5,', '"faceX": 0.5,\n  "lang": "en",'));
+  writeFileSync(planFile, readFileSync(planFile, 'utf8').replace('"lang": "en"', '"lang": "id"'));
+  va2(['words', d], { VOUR_EDITOR_PY: fakeTranscribe(), EDIT_LANG: '' });
+  assert.equal(readFileSync(planFile, 'utf8'), before.replace('"faceX": 0.5,', '"faceX": 0.5,\n  "lang": "en",'));
+
+  const h = fresh('w-js');
+  ok('new', '--example', h, '--mode', 'talk', '--format', 'v', '--take', take);
+  const tpl = readFileSync(join(HERE, '..', 'template', 'comp', 'assets', 'plan.js'), 'utf8');
+  writeFileSync(join(h, 'comp', 'assets', 'plan.js'), tpl);
+  const rh = va2(['words', h], { VOUR_EDITOR_PY: fakeTranscribe(), EDIT_LANG: '' });
+  assert.equal(rh.status, 0, rh.stderr + rh.stdout);
+  assert.doesNotMatch(rh.stdout, /rewritten in full/);
+  assert.equal(readFileSync(join(h, 'comp', 'assets', 'plan.js'), 'utf8'), tpl.replace('faceX: 0.5,', "faceX: 0.5,\n  lang: 'en',"));
+});
+
+test('build warns about on-screen words missing from work/tx/words.json, and skips the check without it', () => {
+  const d = fresh('w-check');
+  ok('new', '--example', d, '--mode', 'talk', '--format', 'v', '--take', take);
+  const plain = ok('build', d);
+  assert.doesNotMatch(plain, /not in the transcript/);
+  va2(['words', d], { VOUR_EDITOR_PY: fakeTranscribe(), EDIT_LANG: '' });
+  const out = ok('build', d);
+  // the example plan is Indonesian, the fake transcript English: every example word is flagged
+  assert.match(out, /warning: on-screen word "Berhenti" at beat 0 is not in the transcript — on-screen text must be the speaker's own words in their language/);
+  assert.match(out, /on-screen word "waktu" at caption 1 is not in the transcript/);
+  editPlan(d, (p) => {
+    p.beats[1].lead = [["I'M", 1.4], ['Constantly,', 1.7]];
+    p.beats[1].keyword = [['mental!', 2.9]];
+  });
+  const out2 = ok('build', d);
+  assert.doesNotMatch(out2, /"I'M" at beat 1|"Constantly," at beat 1|"mental!" at beat 1/);
+});
+
+test('objects ranks the catalog for words, prints the full table without words, and build resolves an alias', async () => {
+  const r = run('objects', 'mental');
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout.split('\n')[1] ?? '', /circle/);
+  assert.match(r.stdout, /three people figures/);
+  const all = run('objects');
+  assert.equal(all.status, 0, all.stderr);
+  const { OBJECT_CATALOG } = await import('../lib/object-catalog.mjs');
+  for (const o of OBJECT_CATALOG) assert.match(all.stdout, new RegExp(`\\b${o.id}\\b`));
+
+  const d = fresh('alias');
+  ok('new', '--example', d, '--mode', 'talk', '--format', 'v', '--take', take);
+  editPlan(d, (p) => { p.beats[1].obj = 'people'; p.beats[1].keyword = [['mental', 2.1]]; });
+  const out = ok('build', d);
+  assert.doesNotMatch(out, /suggests/);
+  const { PLAN } = await import(pathToFileURL(join(d, 'comp', 'assets', 'plan.resolved.js')).href + '?t=' + Date.now());
+  assert.equal(PLAN.beats[1].obj, 'circle');
+  assert.match(readFileSync(join(d, 'comp', 'assets', 'plan.js'), 'utf8'), /"obj": "people"/);
+
+  editPlan(d, (p) => { p.beats[1].obj = 'lens'; });
+  assert.match(ok('build', d), /warning: beat 1: "mental" suggests people \(circle: three people figures\), not lens \(camera lens\)/);
+  editPlan(d, (p) => { p.beats[1].obj = 'peeple'; });
+  const bad = run('build', d);
+  assert.equal(bad.status, 1);
+  assert.match(bad.stderr, /beat 1: unknown object "peeple" for graphite; closest: circle \(three people figures\)/);
 });
 
 test('render and finish with VA_DRY=1 print their commands after checking the plan, and touch nothing', () => {

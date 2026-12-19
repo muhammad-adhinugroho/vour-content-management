@@ -58,3 +58,23 @@ test('LIGHTBOX_OBJECTS lists the ids Lightbox hero() renders: the V2 library of 
   assert.ok(ids.includes('terminal') && ids.includes('lens'), `parse failed: ${ids}`);
   assert.deepEqual(LIGHTBOX_OBJECTS, ids);
 });
+
+test('the object catalog describes exactly the graphite objects, with unique aliases that never shadow an id', async () => {
+  const { OBJECT_CATALOG, resolveObject, rankObjects } = await import('../lib/object-catalog.mjs');
+  assert.deepEqual(OBJECT_CATALOG.map((o) => o.id), GRAPHITE_OBJECTS);
+  for (const id of LIGHTBOX_OBJECTS) assert.ok(OBJECT_CATALOG.some((o) => o.id === id), id);
+  const aliases = OBJECT_CATALOG.flatMap((o) => o.aliases);
+  assert.equal(new Set(aliases).size, aliases.length, 'aliases are unique');
+  for (const a of aliases) assert.ok(!GRAPHITE_OBJECTS.includes(a), `alias ${a} is not an id`);
+  for (const o of OBJECT_CATALOG) {
+    assert.ok(o.looks.length > 15 && o.short.length > 3, `${o.id} looks`);
+    assert.ok(o.meanings.length >= 5, `${o.id} meanings`);
+    for (const a of o.aliases) assert.equal(resolveObject(a), o.id);
+  }
+  assert.equal(resolveObject('People'), 'circle');
+  assert.equal(resolveObject('nope'), 'nope');
+  // the three-person model is named "circle": "mental", "people", "teman" must find it, not the camera lens
+  for (const w of ['mental', 'people', 'teman', 'relationships']) assert.equal(rankObjects([w])[0].id, 'circle', w);
+  assert.equal(rankObjects(['camera'])[0].id, 'lens');
+  assert.equal(rankObjects(['dunia'])[0].id, 'globe');
+});

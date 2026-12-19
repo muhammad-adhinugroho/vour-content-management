@@ -5,6 +5,9 @@ plus the fields that register reads. Fields a register does not read are ignored
 timeline; `lead` and `keyword` are `[[word, startTime], ...]` and together hold at most 6 words.
 
 Common to every beat: `on`, `off`, `register`, `lead?`, `keyword`, `sfx?` (`'auto'` or a file from the 71 SFX PACK).
+All on-screen words (`lead`, `keyword`, caption words, list cards, the CTA) are in the speaker's language (`plan.lang`,
+detected by `va words`), and `lead`, `keyword` and captions are the speaker's own words from `work/tx/words.json`;
+`build` warns about any that are not in the transcript.
 Every register inherits the project accent and the shared font family. The caption shows only on talking registers
 (`face`, `screen`, the speaker half of a `canvas` `face: true` beat): Graphite's talking-head caption, white heavy sans
 on the chest (0.60 H in 9:16, 0.80 H in 16:9, 1 or 2 lines, no box, soft shadow), the `'k'` word in Kaushan Script and
@@ -58,17 +61,18 @@ A not-yet register in a plan fails `build` ("register "eclipse" arrives in phase
 
 - **Use when** the line is steps, structure, "ada 3 hal", relations.
 - **Look**: pale grey graph-paper card on a `#dcdcdc` ground, a grey swoosh, one greyscale 3D object with a contact
-  shadow over the grid. `lead` is the title above the grid (small, dark grey), on from the card's first frame (0.2 s fade),
-  `keyword` the subtitle under it on its spoken word, in the signature face (Kaushan Script) and `--accent-key-light`.
-  No caption. Slow push-in over the beat.
-- **Fields**: `obj` (required), `lead?`, `keyword`, `sfx?`.
-  `obj` is one of: `terminal`, `browser`, `chip`, `server`, `database`, `lock`, `chain`, `mic`, `habits`, `circle`,
-  `globe`, `lens`, `tag`, `calendar`, `phone`, `folders`, `tiles`, `clock`, `card`, `eyes`, `free`.
+  shadow over the grid. 9:16 is the Graphite awareness reel's card (measured on its frames): the grid centred on the
+  frame, 0.79 W square at 0.50 H; `lead` the title above it, large (0.05 H) and dark grey, on from the card's first frame
+  (0.2 s fade), on two balanced lines (0.192 / 0.237 H) when one would not fit; `keyword` under the grid (0.765 H) on
+  its spoken word, in the signature face (Kaushan Script) and `--accent-key-light`. No caption. Slow push-in over the beat.
+- **Fields**: `obj` (required: an id or alias from the object table below), `lead?`, `keyword`, `sfx?`.
 - **Example**: `{"on": 1.3, "off": 5, "register": "graphite", "obj": "clock", "sfx": "auto", "lead": [["Kamu", 1.4], ["buang", 1.7]], "keyword": [["waktu", 2.1]]}`
 - **Subject**: face-free; the speaker is hidden. Does not count toward face share.
 - **16:9**: yes, grid at 60 % of the height, title above, subtitle below.
 - **Limits**: needs WebGL (headless Chrome through HyperFrames has it; without it the object is skipped and the card
-  stays flat). Pick the object by meaning (`lock` for security, `globe` for reach); an unknown id fails `build`.
+  stays flat). Pick the object by what the speaker means (`circle` for people or the mind, `lock` for security, `globe`
+  for reach; `va objects <word>` ranks them); an unknown id fails `build` and names the closest objects, and `build`
+  warns when another object fits the beat's words clearly better.
 
 ## `lightbox`
 
@@ -76,8 +80,7 @@ A not-yet register in a plan fails `build` ("register "eclipse" arrives in phase
 - **Look**: white soft-light stage (plaster mottling, diagonal band shadow, dot grid), one 3D hero object that enters
   0.1 s after a 0.4 s circle wipe from the take, optional dark glass list cards, `lead` in dark ink (on from the first frame) and `keyword`
   large in `--accent-key-light` (shared family) on its spoken word. No caption.
-- **Fields**: `obj` (required; `terminal`, `browser`, `chip`, `server`, `database`, `lock`, `chain`, `mic`, `habits`,
-  `circle`, `globe`, `lens`), `list?` (at most 3 strings, shown as glass cards 01 to 03), `subject?` (`"cutout"` or
+- **Fields**: `obj` (required; the first 12 objects of the table below, ids or aliases), `list?` (at most 3 strings, shown as glass cards 01 to 03), `subject?` (`"cutout"` or
   `"none"`), `fg?` (path written by `va matte`), `lead?`, `keyword`, `sfx?`.
 - **Example**: `{"on": 9, "off": 13, "register": "lightbox", "obj": "terminal", "subject": "cutout", "list": ["Baca file", "Jalankan tes", "Buka PR"], "sfx": "auto", "lead": [["Agen", 9.1], ["jalan", 9.4]], "keyword": [["sendiri", 9.9]]}`
 - **Subject**: `subject: "cutout"` (default in `talk` mode) puts the speaker cut out in front of the object; `"none"`
@@ -109,11 +112,46 @@ A not-yet register in a plan fails `build` ("register "eclipse" arrives in phase
   `va new` installs a grey `assets/media/proof.png` stand-in; replace it. A missing image is a warning at `build`
   and an error at `finish`/`render`. The path must be inside `assets/media/` with no `..`.
 
+## 3D objects
+
+What each `obj` looks like and what it can mean (English and Indonesian), generated from `lib/object-catalog.mjs`
+(`va objects` prints it; `va objects <word...>` ranks it for a line). Aliases are accepted in the plan; `build`
+resolves them to the id (`people` → `circle`).
+
+<!-- objects:catalog full, generated: do not edit by hand -->
+| obj | looks like | aliases | means (first words; `va objects` lists all) | registers |
+|---|---|---|---|---|
+| `terminal` | a terminal window slab with three window dots, a > prompt chevron and a sliding cursor bar | cli, console, shell | terminal, command, cli, code, coding, script, developer, programmer | graphite, lightbox |
+| `browser` | a browser window with an address bar, a hero banner holding a small 3D gem and three tiles popping up | web, website, page | browser, website, web, site, page, landing, internet, online | graphite, lightbox |
+| `chip` | a square CPU chip with pins on all four sides and a raised die split into four squares | cpu, processor, gpu | chip, cpu, processor, ai, model, compute, hardware, gpu | graphite, lightbox |
+| `server` | three stacked rack server units with vent slots and status lights, sliding in one by one | rack, cloud, hosting | server, hosting, cloud, backend, deploy, infrastructure, api, scale | graphite, lightbox |
+| `database` | three stacked database cylinders that spread apart | db, data, storage | database, data, storage, records, memory, store, saved, penyimpanan | graphite, lightbox |
+| `lock` | a padlock whose chrome shackle drops shut over a body with a keyhole | padlock, security | lock, security, secure, safe, privacy, private, password, protect | graphite, lightbox |
+| `chain` | two interlocked chain links | link, links | chain, link, connect, connection, integration, together, blockchain, bond | graphite, lightbox |
+| `mic` | a studio microphone capsule with a grille, tilting on a U-shaped stand | microphone, podcast | mic, microphone, podcast, voice, audio, talk, speak, record | graphite, lightbox |
+| `habits` | a round ratchet dial with seven buttons that lock in one by one, then a check-mark tick | dial, habit, routine | habit, habits, routine, daily, discipline, consistency, consistent, progress | graphite, lightbox |
+| `circle` | three people figures (head and shoulders, the front one dark) with an orbit ring and a dot circling them | people, group, team, community, orang | people, person, relationships, relationship, mental, mindset, social, friends | graphite, lightbox |
+| `globe` | a dark desk globe with white latitude and longitude lines, spinning on a chrome stand | world, earth, dunia | globe, world, global, earth, international, everywhere, worldwide, country | graphite, lightbox |
+| `lens` | a black camera lens with a ridged focus ring and an iris aperture that opens | camera, kamera | lens, camera, focus, photo, photography, video, film, see | graphite, lightbox |
+| `tag` | a paper price tag on a string, swinging; it reads "$$$ PRICE" unless beat.label sets [big, small] | price, pricetag | price, cost, expensive, cheap, money, pay, sale, deal | graphite |
+| `calendar` | a flip calendar whose pages run from JAN to DEC, faster and faster | months, schedule | calendar, month, months, year, years, week, weeks, date | graphite |
+| `phone` | a smartphone showing a video thumbnail and a view counter climbing to 4.8 million | smartphone, views, mobile | phone, views, viral, video, content, social, tiktok, reels | graphite |
+| `folders` | four file folders in grey and white that merge into one stack | folder, files | folders, folder, files, file, organize, organise, documents, projects | graphite |
+| `tiles` | three app icon tiles: a white spark, a "3D" tile and a play button | apps, icons, tools | apps, app, tools, tool, icons, software, platform, stack | graphite |
+| `clock` | a chrome twin-bell alarm clock whose hands run through the night, then it rings | alarm, time, jam | clock, time, hour, hours, minutes, alarm, wake, morning | graphite |
+| `card` | a dark metal payment card ("MONTHLY PLAN", •••• 4092) turning toward the camera | creditcard, subscription, payment | card, subscription, payment, pay, credit, bank, billing, monthly | graphite |
+| `eyes` | a black glossy app icon with two glowing eyes in a pine forest that blink once | eye, eyeshine | eyes, eye, watching, watch, seen, notice, attention, dark | graphite |
+| `free` | a paper price tag on a string reading "FREE NEW SKILL" (beat.label sets [big, small]) | gratis, freebie | free, gratis, bonus, gift, giveaway, new, skill, hadiah | graphite |
+<!-- /objects:catalog -->
+
 ## SFX defaults
 
 `sfx: 'auto'` resolves per register to the file below (`lib/sfx.mjs`, `SFX_DEFAULTS`), cued at the beat's `on` with
 gain 0.42, max 0.8 s. A beat with an explicit filename uses that instead. Files live in
 `video-skills/VourEditor/skill/vour-editor/sfx/71 SFX PACK/`. Every register change needs an `sfx` (hard error otherwise).
+`build` also writes each cue into `comp/index.html` as an `<audio>` clip (copied to `comp/assets/sfx/`, the clip as
+long as the file up to 0.8 s, volume 0.42) beside the voice track, so the HyperFrames preview and render play them;
+`finish` mixes the delivery from `work/cues.json` with the same cues.
 
 | Register | File | Sound |
 |---|---|---|

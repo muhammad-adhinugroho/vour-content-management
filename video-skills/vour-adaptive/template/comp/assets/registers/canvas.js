@@ -37,11 +37,11 @@ export function canvasLayout(W, H, aspect = null) {
   if (H > W) {
     const bw = Math.round(0.52 * W), bh = Math.round(bw * 1.25), top = Math.round(0.15 * H);
     const [w, h] = fitIn(bw, bh, PROOF_ASPECT.v);
-    // the 9:16 platform-safe band is x 120-888 (centre 504), y 288-1248: proof and headline stay inside it
+    // centred on the frame; vertically inside the 9:16 platform-safe band (y 288-1248)
     return {
       vertical: true, stroke: 14,
-      proof: { cx: 504, cy: top + bh - h / 2, w, h, r: 18, rot: -1.5 },
-      head: { cx: 504, maxW: 744, leadY: 0.548, keyY: 0.598, leadSize: 0.026 * H, keySize: 0.064 * H },
+      proof: { cx: Math.round(0.5 * W), cy: top + bh - h / 2, w, h, r: 18, rot: -1.5 },
+      head: { cx: Math.round(0.5 * W), maxW: 744, leadY: 0.548, keyY: 0.598, leadSize: 0.026 * H, keySize: 0.064 * H },
     };
   }
   const bw = Math.round(0.4 * W), bh = Math.round(bw * 0.75);

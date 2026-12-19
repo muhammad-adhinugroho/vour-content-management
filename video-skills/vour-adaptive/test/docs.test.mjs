@@ -60,3 +60,20 @@ test('the template names its authoring skill and ships an OFL licence beside eve
     assert.match(text, /SIL OPEN FONT LICENSE Version 1\.1/);
   }
 });
+
+test('SKILL.md and registers.md carry the object table generated from lib/object-catalog.mjs', async () => {
+  const { catalogMarkdown, OBJECT_CATALOG } = await import('../lib/object-catalog.mjs');
+  const block = (doc) => /<!-- objects:catalog[^>]*-->\n([\s\S]*?)\n<!-- \/objects:catalog -->/.exec(doc)?.[1];
+  assert.equal(block(registers), catalogMarkdown(), 'registers.md table (regenerate: node -e "import(\'./lib/object-catalog.mjs\').then(m => console.log(m.catalogMarkdown()))")');
+  assert.equal(block(skill), catalogMarkdown({ compact: true }), 'SKILL.md table');
+  for (const o of OBJECT_CATALOG) {
+    assert.ok(registers.includes('`' + o.id + '`'), `${o.id} in registers.md`);
+    assert.ok(skill.includes('`' + o.id + '`'), `${o.id} in SKILL.md`);
+  }
+});
+
+test('SKILL.md states the language rule and the object rule', () => {
+  assert.match(skill, /plan\.lang/);
+  assert.match(skill, /never translate/i);
+  assert.match(skill, /va objects/);
+});
