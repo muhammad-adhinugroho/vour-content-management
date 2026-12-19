@@ -158,10 +158,10 @@ test('face beat of a 16:9 take in 9:16: faceX moves the crop, no letterbox bars'
   }
 });
 
-test('caption chunk is visible only on [on, off), words reveal in order, k words in the accent', { skip }, async () => {
+test('caption chunk on a face beat is visible only on [on, off), words reveal in order, k words in the accent', { skip }, async () => {
   const r = await probe(proj, `
     const { renderAt, PLAN } = window.__va;
-    const c = PLAN.caps[1];
+    const c = PLAN.caps[2];
     const state = (t) => { renderAt(t); const cap = q('#caps .cap');
       return { display: cap ? getComputedStyle(cap).display : 'none', visible: cap ? getComputedStyle(cap).visibility : 'hidden',
         words: cap ? [...cap.querySelectorAll('.cw')].map((w) => [w.textContent, Number(getComputedStyle(w).opacity), getComputedStyle(w).color]) : [] }; };
@@ -185,36 +185,81 @@ test('caption chunk is visible only on [on, off), words reveal in order, k words
   });
 });
 
-test('caption position, font and size are identical on face and graphite', { skip }, async () => {
+test('caption: Graphite talking-head look on face beats, none on stage beats (graphite, lightbox, canvas)', { skip }, async () => {
   const r = await probe(proj, `
     const { renderAt } = window.__va;
-    const look = (t) => { renderAt(t); const cap = q('#caps .cap'); const s = getComputedStyle(cap); const b = cap.getBoundingClientRect();
-      return { reg: t, top: s.top, fontFamily: s.fontFamily, fontSize: s.fontSize, fontWeight: s.fontWeight, lineHeight: s.lineHeight,
-        background: s.backgroundColor, centreY: Math.round(b.top + b.height / 2), height: Math.round(b.height) }; };
-    return { face: look(0.9), graphite: look(2.5) };`);
-  const { reg: _a, ...face } = r.face;
-  const { reg: _b, ...graphite } = r.graphite;
-  assert.deepEqual(graphite, face);
-  assert.equal(face.centreY, Math.round(1920 * 0.8));
+    const look = (t) => { renderAt(t); const cap = q('#caps .cap'); const s = cap && getComputedStyle(cap);
+      if (!cap || s.display === 'none' || s.visibility === 'hidden') return null;
+      const b = cap.getBoundingClientRect(); const k = cap.querySelector('.cw.k'); const ks = k && getComputedStyle(k);
+      return { fontFamily: s.fontFamily, fontSize: s.fontSize, fontWeight: s.fontWeight, color: s.color, background: s.backgroundColor,
+        textShadow: s.textShadow, letterSpacing: s.letterSpacing, centreY: Math.round(b.top + b.height / 2), centreX: Math.round(b.left + b.width / 2),
+        lines: cap.querySelectorAll('.cap-line').length,
+        k: k && { fontFamily: ks.fontFamily, color: ks.color, textShadow: ks.textShadow } }; };
+    return { face0: look(0.9), face: look(6.5), graphite: look(2.5), lightbox: look(10), canvas: look(14) };`);
+  for (const reg of ['graphite', 'lightbox', 'canvas']) assert.equal(r[reg], null, `caption shown on ${reg}`);
+  for (const reg of ['face0', 'face']) {
+    const c = r[reg];
+    assert.ok(c, `no caption on ${reg}`);
+    assert.equal(c.background, 'rgba(0, 0, 0, 0)', 'no pill behind the caption');
+    assert.equal(c.color, 'rgb(255, 255, 255)');
+    assert.equal(c.fontWeight, '800');
+    assert.match(c.fontFamily, /PJS/);
+    assert.match(c.textShadow, /rgba\(0, 0, 0, 0\.45\)/, 'Graphite soft shadow');
+    assert.ok(Math.abs(parseFloat(c.letterSpacing) + 0.035 * parseFloat(c.fontSize)) < 0.2, `letter-spacing ${c.letterSpacing}`);
+    assert.ok(Math.abs(c.centreY - 1920 * 0.6) <= 2, `${reg} caption centred at y ${c.centreY}, not 0.60 H`);
+    assert.ok(Math.abs(c.centreX - 540) <= 2);
+    assert.match(c.k.fontFamily, /Kaushan/, 'keyword in the signature script');
+    assert.equal(c.k.color, 'rgb(255, 81, 69)', 'keyword in the accent');
+    // the glow is color-mix() of the accent: Chrome serialises it as color(srgb 1 0.3176 0.2706 / a) for #ff5145
+    assert.match(c.k.textShadow, /color\(srgb 1 0\.317\d* 0\.270\d* \/ 0\.95\) 0px 0px 6px/, 'glow made from the accent');
+  }
+  assert.equal(r.face0.fontSize, r.face.fontSize, 'one caption size across chunks');
 });
 
-test('one keyword shade on every light stage (--accent-key-light), the pure accent on dark ones, the caption and the CTA', { skip }, async () => {
+test('canvas face: true shows the caption in the face half only', { skip }, async () => {
+  const r = await probe(projFace, `
+    const { renderAt } = window.__va;
+    const on = (t) => { renderAt(t); const cap = q('#caps .cap'); return !!cap && getComputedStyle(cap).display !== 'none' && getComputedStyle(cap).visibility !== 'hidden'; };
+    return { face: on(14), proof: on(15.5) };`);
+  assert.equal(r.face, true);
+  assert.equal(r.proof, false);
+});
+
+test('face beats draw no headline; stage headlines show the lead from the card start, the keyword on its word', { skip }, async () => {
+  const r = await probe(proj, `
+    const { renderAt } = window.__va;
+    const hl = (t) => { renderAt(t); const op = (s) => [...document.querySelectorAll('#headline ' + s + ' .hw')].map((w) => Number(getComputedStyle(w).opacity));
+      return { any: !!q('#headline .hl'), lead: op('.hl-lead'), key: op('.hl-key') }; };
+    return { face0: hl(0.6), face: hl(6.2), graphite: hl(1.3 + 0.25), lightbox: hl(9 + 0.25), canvas: hl(13 + 0.25),
+      graphiteKey: hl(2.1 + 0.3), graphiteStart: hl(1.3) };`);
+  assert.equal(r.face0.any, false, 'face beat renders a headline');
+  assert.equal(r.face.any, false, 'face beat renders a headline');
+  for (const reg of ['graphite', 'lightbox', 'canvas']) {
+    assert.ok(r[reg].lead.length > 0, `${reg} lead`);
+    r[reg].lead.forEach((o) => assert.ok(o > 0.99, `${reg} lead word opacity ${o} at on + 0.25 s`));
+    r[reg].key.forEach((o) => assert.equal(o, 0, `${reg} keyword shown before its word`));
+  }
+  assert.ok(r.graphiteStart.lead[0] < 0.01, 'the title fades in, it does not pop');
+  r.graphiteKey.key.forEach((o) => assert.ok(o > 0.99, 'graphite keyword after its word'));
+});
+
+test('one keyword shade on every light stage (--accent-key-light), the pure accent on the caption keyword and the CTA', { skip }, async () => {
   const r = await probe(proj, `
     const { renderAt, PLAN } = window.__va;
     const key = (t) => { renderAt(t); return getComputedStyle(q('#headline .hl-key')).color; };
     const capK = (t) => { renderAt(t); const k = q('#caps .cap .cw.k'); return k && getComputedStyle(k).color; };
     const token = getComputedStyle(q('#root')).getPropertyValue('--accent-key-light').trim();
-    const out = { token, face: key(7), graphite: key(3), lightbox: key(11), canvas: key(15),
-      capOnGraphite: capK(2.5), capOnCanvas: capK(14) };
+    const out = { token, graphite: key(3), lightbox: key(11), canvas: key(15), capOnFace: capK(6.5) };
     renderAt((PLAN.cta.on + PLAN.cta.off) / 2);
-    out.cta = getComputedStyle(q('#caps .cta')).backgroundColor;
+    const cta = q('#caps .cta'); const b = cta.getBoundingClientRect();
+    out.cta = getComputedStyle(cta).backgroundColor; out.ctaDisplay = getComputedStyle(cta).display; out.ctaY = Math.round(b.top + b.height / 2);
     return out;`);
   assert.equal(r.token, '#de483e', 'accentOn(#ff5145, #dcdcdc, 3.0)');
   for (const reg of ['graphite', 'lightbox', 'canvas']) assert.equal(r[reg], 'rgb(222, 72, 62)', `${reg} keyword`);
-  assert.equal(r.face, 'rgb(255, 81, 69)', 'face (dark stage) keyword stays the pure accent');
-  assert.equal(r.capOnGraphite, 'rgb(255, 81, 69)', 'caption keyword on the dark pill stays the pure accent');
-  assert.equal(r.capOnCanvas, 'rgb(255, 81, 69)');
+  assert.equal(r.capOnFace, 'rgb(255, 81, 69)', 'caption keyword on the take stays the pure accent');
   assert.equal(r.cta, 'rgb(255, 81, 69)');
+  assert.equal(r.ctaDisplay, 'block', 'CTA shown on its (face) beat');
+  assert.ok(Math.abs(r.ctaY - 1920 * 0.8) <= 2, `CTA pill at y ${r.ctaY}, not 0.80 H`);
 });
 
 test('at an exact beat boundary exactly one register is mounted and the previous one is unmounted', { skip }, async () => {
@@ -507,7 +552,7 @@ test('canvas face: true: the take full frame in the first half, the proof in the
   const r = await probe(projFace, `
     const { renderAt } = window.__va;
     const look = (t) => { renderAt(t); return { talk: [cs('#talk').opacity, cs('#talk').objectFit, cs('#talk').objectPosition],
-      box: cs('.cv-box').display, bg: cs('#stage').backgroundColor, split: !!q('.hl-split'), shadow: !!q('.hl-shadow'),
+      box: cs('.cv-box').display, bg: cs('#stage').backgroundColor, split: !!q('.hl-split'), shadow: !!q('.hl-shadow'), hl: !!q('#headline .hl'),
       line: cs('.cv-line').visibility, proof: cs('.cv-proof').opacity }; };
     const first = look(14), second = look(16), lineStart = look(15.05);
     ${CV_SER}
@@ -515,8 +560,7 @@ test('canvas face: true: the take full frame in the first half, the proof in the
   assert.deepEqual(r.first.talk, ['1', 'cover', '50% 50%']);
   assert.equal(r.first.box, 'none');
   assert.equal(r.first.bg, 'rgb(0, 0, 0)');
-  assert.equal(r.first.shadow, true, 'first half headline is the face register headline');
-  assert.equal(r.first.split, false);
+  assert.equal(r.first.hl, false, 'first half is the face register: no headline, the caption carries the words');
   assert.equal(r.second.talk[0], '0');
   assert.equal(r.second.box, 'block');
   assert.equal(r.second.proof, '1');

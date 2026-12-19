@@ -175,6 +175,8 @@ function buildScene(beat, ctx, L) {
 
 export default {
   name: 'canvas',
+  // the caption only while the speaker holds the first half of a face: true beat; the proof's headline carries the words
+  showsCaption: (beat, t) => beat.face === true && t < beat.on + (beat.off - beat.on) / 2,
   formats: ['v', 'h'],
 
   async init(ctx) {
@@ -223,7 +225,7 @@ export default {
     ctx.stage.style.background = PAPER;
     const age = t - state.start;
 
-    renderHeadline(ctx.headline, beat, t, { signature: 'canvas', ink: INK, keyInk: 'var(--accent-key-light)', ...L.head });
+    renderHeadline(ctx.headline, beat, t, { signature: 'canvas', ink: INK, keyInk: 'var(--accent-key-light)', leadFromStart: true, leadAt: state.start, ...L.head });
 
     // the line ends at the keyword: measured once per (re)built headline, from layout boxes (no transforms involved)
     if (fresh) {

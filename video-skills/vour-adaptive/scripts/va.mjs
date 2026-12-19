@@ -10,7 +10,7 @@
 //   node va.mjs render <video dir>     build (strict) then HyperFrames render → work/picture.mp4; VA_DRY=1 checks and prints only
 //   node va.mjs finish <video dir>     build (strict) → render → mix_dual.py (out/final.mp4 + out/final-wa.mp4) → checkRender → work/retention.json
 //   node va.mjs selftest [project dir]          lavfi take → new → build → snap every beat midpoint; fails on a uniform still
-//                                               plus one caption moment per register: fails unless the caption looks the same
+//                                               plus one caption moment per register: fails unless talking registers show one caption look and stage registers none
 // render and finish build strictly: a canvas asset missing from comp/ or an sfx file missing from the pack is an error there (build only warns).
 // A video dir holds comp/ (the HyperFrames page; the plan is comp/assets/plan.js, the single source of truth), work/, out/.
 // `new` and `matte` (beat.fg only) are the only commands that rewrite plan.js; `build` and `check` never touch it. The page itself imports
@@ -559,16 +559,21 @@ function compareGraphite(proj, plan, mids, files) {
 
 /**
  * One time per register in the plan inside a caption chunk: the middle of the first chunk's overlap with the first beat
- * of that register that has one. The caption must look the same over every register.
+ * of that register that has one. `show`: whether that register's module shows the caption there (module.showsCaption,
+ * read from the project's own register files): talking registers must show it with one look, stage registers must not.
  */
-function captionTimes(plan) {
+async function captionTimes(proj, plan) {
+  const assets = join(proj, 'comp', 'assets');
+  const { showsCaption } = await import(pathToFileURL(join(assets, 'time.js')).href);
   const out = [];
   for (const reg of unique(plan.beats.map((b) => b.register))) {
+    const module = (await import(pathToFileURL(join(assets, 'registers', `${reg}.js`)).href)).default;
     for (const b of plan.beats.filter((x) => x.register === reg)) {
       const c = (plan.caps ?? []).find((k) => k.on < b.off && k.off > b.on);
       if (!c) continue;
       const a = Math.max(b.on, c.on), z = Math.min(b.off, c.off);
-      out.push({ t: Math.round(((a + z) / 2) * 1000) / 1000, label: `caption on ${reg}`, reg });
+      const t = Math.round(((a + z) / 2) * 1000) / 1000;
+      out.push({ t, label: `caption on ${reg}`, reg, show: showsCaption(module, b, t) });
       break;
     }
   }
@@ -597,7 +602,7 @@ const out = ${JSON.stringify(times)}.map((t) => {
   if (!c || s.display === 'none') return null;
   const b = c.getBoundingClientRect();
   return { fontFamily: s.fontFamily, fontSize: s.fontSize, fontWeight: s.fontWeight, centreX: Math.round(b.left + b.width / 2),
-    centreY: Math.round(b.top + b.height / 2), height: Math.round(b.height), background: s.backgroundColor };
+    centreY: Math.round(b.top + b.height / 2), height: Math.round(b.height), background: s.backgroundColor, color: s.color };
 });
 const p = document.createElement('pre'); p.id = 'va-probe'; p.textContent = JSON.stringify(out); document.body.appendChild(p);
 </script>\n</body>`));
@@ -641,7 +646,7 @@ async function cmdSelftest(dir) {
   const plan = (await import(pathToFileURL(resolvedFile(proj)).href + '?t=' + Date.now())).PLAN;
   const mids = plan.beats.map((b) => ({ t: (b.on + b.off) / 2, label: `beat ${plan.beats.indexOf(b)} ${b.register}` }));
   if (plan.cta) mids.push({ t: (plan.cta.on + plan.cta.off) / 2, label: 'cta' });
-  const caps = captionTimes(plan);
+  const caps = await captionTimes(proj, plan);
   const all = snap(proj, [...mids, ...caps].map((m) => m.t));
   const files = all.slice(0, mids.length);
   const bad = [];
@@ -651,18 +656,25 @@ async function cmdSelftest(dir) {
     if (std < 2) bad.push(`${mids[i].label} at ${stamp(mids[i].t)} s is uniform (luma std ${std.toFixed(2)})`);
   });
   compareGraphite(proj, plan, mids, files);
-  // the persistent caption inside a chunk on every register: shown, at capY, with one font, size and box everywhere
+  // inside a chunk: talking registers show the caption at capY, without a box, with one font, size and colour;
+  // stage registers (their headline carries the words) show none
   const tokens = readFileSync(join(proj, 'comp', 'assets', 'tokens.css'), 'utf8');
   const capY = Number(new RegExp(`--cap-y-${plan.format === 'h' ? 'h' : 'v'}:\\s*([\\d.]+)`).exec(tokens)?.[1]);
   const size = SIZES[plan.format];
   const looks = await probeCaptions(proj, caps.map((c) => c.t), size);
-  const ref = looks.find(Boolean);
+  const ref = looks.find((l, k) => l && caps[k].show);
   caps.forEach((c, k) => {
     const look = looks[k];
-    console.log(`${stamp(c.t).padStart(6)} s  ${c.label.padEnd(18)} ${look ? `caption ${look.fontFamily} ${look.fontSize} at y ${look.centreY}, ${look.height} px tall` : 'no caption'}  ${all[mids.length + k]}`);
+    const what = look ? `caption ${look.fontFamily} ${look.fontSize} at y ${look.centreY}, ${look.height} px tall` : c.show ? 'no caption' : 'no caption (stage register)';
+    console.log(`${stamp(c.t).padStart(6)} s  ${c.label.padEnd(18)} ${what}  ${all[mids.length + k]}`);
+    if (!c.show) {
+      if (look) bad.push(`${c.label} at ${stamp(c.t)} s: a caption is shown on a stage register (its headline carries the words)`);
+      return;
+    }
     if (!look) { bad.push(`${c.label} at ${stamp(c.t)} s: the caption is not shown`); return; }
     if (Math.abs(look.centreY - capY * size[1]) > 2 || Math.abs(look.centreX - size[0] / 2) > 2) bad.push(`${c.label} at ${stamp(c.t)} s: caption centred at ${look.centreX},${look.centreY}, not ${size[0] / 2},${Math.round(capY * size[1])}`);
-    for (const key of ['fontFamily', 'fontSize', 'fontWeight', 'height', 'background']) {
+    if (look.background !== 'rgba(0, 0, 0, 0)') bad.push(`${c.label} at ${stamp(c.t)} s: caption has a background (${look.background})`);
+    for (const key of ['fontFamily', 'fontSize', 'fontWeight', 'color', 'background']) {
       if (look[key] !== ref[key]) bad.push(`${c.label} at ${stamp(c.t)} s: caption ${key} ${look[key]} differs from ${caps[looks.indexOf(ref)].label} (${ref[key]})`);
     }
   });

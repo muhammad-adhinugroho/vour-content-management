@@ -5,7 +5,7 @@ description: >-
   the creator's face) and screen + hands (one camera file of desk, monitor and hands with the voice on it).
   Built for tech content in Indonesian. The agent reads the transcript and picks a register per beat by
   meaning (face, screen, graphite for steps, lightbox for a product, canvas for proof), while one accent,
-  one type system and one persistent word-by-word bottom caption keep it reading as a single film. One
+  one type system and one word-by-word talking-head caption keep it reading as a single film. One
   HyperFrames composition, one render, 9:16 or 16:9, outputs final.mp4 and final-wa.mp4 at -14 LUFS.
   Retention rules are checked before and after render. Use when the user says "vour adaptive",
   "adaptive edit", asks for the Vour Adaptive style, or wants a reel or video edited where the visual
@@ -16,7 +16,7 @@ description: >-
 
 Each beat of the transcript gets a **register**: a way to stage that line. The agent chooses it from the
 meaning (a list, a product, a proof, the speaker alone, the real screen), writes it into the plan, and the
-user can override it. The caption, accent colour and heading font never change, so the video stays one film.
+user can override it. The accent colour, heading font and caption look never change, so the video stays one film.
 
 Everything runs through one CLI: `node ~/.claude/skills/vour-adaptive/scripts/va.mjs <command> <video dir> ...`
 (the skill is symlinked into `~/.claude/skills` by `scripts/relink-skills.mjs`). Reference per register:
@@ -36,7 +36,7 @@ $VA snap   <video dir> 0.5,3,7.5,12           # HyperFrames stills at those seco
 $VA finish <video dir>                        # strict build, render, mix, retention report
 $VA check  <video dir>                        # build without writing + check of out/final.mp4 when it exists
 $VA render <video dir>                        # strict build + render only: work/picture.mp4
-$VA selftest [project dir]                    # synthetic take through new, build, snap; fails on a blank still or a caption that moves
+$VA selftest [project dir]                    # synthetic take through new, build, snap; fails on a blank still or a wrong caption
 ```
 
 1. `new` copies the template into `<dir>/comp`, makes `work/aroll.mp4` and `work/voice.wav` from the take, writes
@@ -58,8 +58,8 @@ $VA selftest [project dir]                    # synthetic take through new, buil
    `hyperframes render`, `mix_dual.py` (`out/final.mp4` + `out/final-wa.mp4`, -14 LUFS) and the measured render
    check, then prints a summary and writes `work/retention.json`. `render` stops after `work/picture.mp4`.
 8. `selftest` builds a synthetic take, runs `new`, `build` and `snap` on every beat, and fails on a blank still. It also
-   snaps one moment inside a caption chunk per register and fails unless the caption shows there with the same font,
-   size and position (read from the page in HyperFrames' Chrome).
+   snaps one moment inside a caption chunk per register and fails unless talking registers show the caption with one
+   font, size, colour and position and no box, and stage registers show none (read from the page in HyperFrames' Chrome).
    Run it after touching the template. `VA_DRY=1` makes `words`, `matte`, `render` and `finish` print the
    command they would run instead of running it.
 
@@ -109,7 +109,7 @@ naming the phase and a replacement.
 - **`lead + keyword` at most 6 words** per beat, and at most 6 words in each caption chunk.
 - **`sfx: 'auto'` on every register change** (every beat whose register differs from the previous one). The file is
   the register default (`reference/registers.md`); a filename from the 71 SFX PACK overrides it.
-- **CTA** is `plan.cta`, a separate object that overlaps the end of the last beat (its pill replaces the caption), a specific action in `cta.text` ("Komentar MCP, aku kirim workflow-nya"), at most 1.5 s.
+- **CTA** is `plan.cta`, a separate object that overlaps the end of the last beat (its accent pill at the bottom replaces the caption, on any register), a specific action in `cta.text` ("Komentar MCP, aku kirim workflow-nya"), at most 1.5 s.
   Never "Follow for more", "like", "subscribe".
 - **Light/dark flips** (3 or more) are a target the checker reports as a warning until `eclipse` lands in phase 2.
   Do not fake them.
@@ -117,7 +117,9 @@ naming the phase and a replacement.
   take is longer, propose a cut-down to the user (which lines to drop) and wait; do not cut it yourself.
   `target: 'long'` or `format: 'h'` has no length rule.
 - Captions: write `caps` from `words.json`, 2 to 5 words per chunk, the keyword marked `'k'`. They should cover at least
-  60 % of the runtime (a warning otherwise, also for empty `caps`).
+  60 % of the runtime (a warning otherwise, also for empty `caps`). Write them for the whole take: the runtime shows them
+  only on talking registers (`face`, `screen`, the speaker half of `canvas` `face: true`); on stage registers the
+  headline carries the words.
 
 ## Retention checks
 
@@ -148,9 +150,14 @@ without `media.screen`, a graphite or lightbox beat without `obj`, a canvas beat
   the accented keyword: `graphite` uses Kaushan Script, `canvas` Playfair Display Italic. The keyword is always in the
   accent: on light stages (`graphite`, `lightbox`, `canvas`) one project-wide shade, `--accent-key-light` (the accent
   darkened toward ink just enough for 3:1 on `#dcdcdc`; unchanged if it already reads); strokes, the caption keyword on
-  its dark pill, the CTA and dark stages use the pure accent.
-- Headline is two-tier: `lead` small, `keyword` about 2 to 3.5 times larger (3.5 is the `tokens.css` default; each register sets its own sizes). The caption sits at the same place with the same
-  size in every register, so keep headlines out of the bottom band.
+  the take, the CTA and dark stages use the pure accent.
+- Caption (talking registers only) is Graphite's talking-head caption: white Plus Jakarta Sans 800 on the chest
+  (`--cap-y-v` 0.60 H, `--cap-y-h` 0.80 H), 1 or 2 balanced lines at one size, no box, a soft shadow; the `'k'` word in
+  Kaushan Script and the accent with a glow made from it. `face` draws no headline (the caption carries the keyword);
+  `screen` keeps its keyword headline.
+- Headline is two-tier: `lead` small, `keyword` about 2 to 3.5 times larger (3.5 is the `tokens.css` default; each register sets its own sizes). On stage
+  registers (`graphite`, `lightbox`, `canvas`) the `lead` is the title, on from the stage's first frame; the keyword
+  arrives on its spoken word. Keep headlines out of the bottom band, where the CTA pill goes.
 - Do not add fonts, colours or caption styling per register; change `tokens.css` or the plan, not a register.
 
 ## Format and 16:9

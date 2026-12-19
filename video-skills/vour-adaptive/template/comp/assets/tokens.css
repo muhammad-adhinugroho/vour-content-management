@@ -14,11 +14,16 @@
   --sig-canvas: 'Playfair';
   --lead-size: 60px;
   --key-size: calc(var(--lead-size) * 3.5);
-  --cap-size: 58px;
-  --cap-y-v: 0.80;
-  --cap-y-h: 0.86;
+  /* talking-head caption (matched by eye to the Graphite export, on the chest); the CTA pill keeps the bottom line */
+  --cap-size: 72px;
+  --cap-y-v: 0.60;
+  --cap-y-h: 0.80;
+  --cta-size: 58px;
+  --cta-y-v: 0.80;
+  --cta-y-h: 0.86;
 }
 .h {
   --lead-size: 52px;
-  --cap-size: 50px;
+  --cap-size: 64px;
+  --cta-size: 50px;
 }

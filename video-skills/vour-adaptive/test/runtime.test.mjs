@@ -82,3 +82,24 @@ test('canvasLayout sizes the proof window from the image aspect, clamped, inside
   const h = canvasLayout(1920, 1080, 16 / 9).proof;
   assert.deepEqual([h.cx, h.cy], [Math.round(0.27 * 1920), Math.round(0.45 * 1080)]);
 });
+
+test('the caption shows only on talking registers (module.showsCaption); canvas only in the face half of face: true', async () => {
+  const { showsCaption } = await import('../template/comp/assets/time.js');
+  const reg = async (name) => (await import(`../template/comp/assets/registers/${name}.js`)).default;
+  const beat = { on: 13, off: 17 };
+  for (const name of ['face', 'screen']) assert.equal(showsCaption(await reg(name), beat, 14), true, name);
+  for (const name of ['graphite', 'lightbox', 'canvas']) assert.equal(showsCaption(await reg(name), beat, 14), false, name);
+  const canvas = await reg('canvas');
+  assert.equal(showsCaption(canvas, { ...beat, face: true }, 14.9), true, 'face half');
+  assert.equal(showsCaption(canvas, { ...beat, face: true }, 15), false, 'proof half');
+  assert.equal(showsCaption(undefined, beat, 14), false);
+});
+
+test('balancedBreak keeps a chunk that fits on one line and splits a long one where the wider line is narrowest', async () => {
+  const { balancedBreak } = await import('../template/comp/assets/caption.js');
+  assert.equal(balancedBreak([200, 150], 20, 700), 0, 'fits: one line');
+  assert.equal(balancedBreak([900], 20, 700), 0, 'one word never splits');
+  assert.equal(balancedBreak([200, 200, 200, 200], 20, 700), 2);
+  assert.equal(balancedBreak([500, 100, 100, 100], 20, 700), 1);
+  assert.equal(balancedBreak([100, 100, 100, 500], 20, 700), 3);
+});

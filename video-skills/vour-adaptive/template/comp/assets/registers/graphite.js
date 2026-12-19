@@ -1,6 +1,6 @@
 // `graphite`: a face-free graph-paper card (ported from library/graphite: gridSVG, swooshSVG, renderCard) with one
-// greyscale 3D object from beat.obj over the grid. Title = beat.lead (small, dark grey) above the grid; subtitle =
-// beat.keyword below it, in the signature face (--sig-graphite) and --accent-key-light. 9:16 uses Graphite's measured reel
+// greyscale 3D object from beat.obj over the grid. Title = beat.lead (small, dark grey) above the grid, on from the
+// card's first frame; subtitle = beat.keyword below it, on its spoken word, in the signature face (--sig-graphite) and --accent-key-light. 9:16 uses Graphite's measured reel
 // layout; 16:9 puts the grid at 60 % of the height with the title above and the subtitle below.
 // Everything drawn is a pure function of t: the DOM is rebuilt on mount and every style is set on every render.
 import { renderHeadline } from '../headline.js';
@@ -13,7 +13,7 @@ export function graphiteLayout(W, H, vertical) {
   const L = vertical
     // measured on the Graphite reel (720x1280) as fractions; the grid sits left of centre, clear of the right-side UI
     ? { G: 0.48 * W, cx: 0.42 * W, cy: 0.405 * H, leadY: 0.238, keyY: 0.588, leadSize: 0.041 * H, keySize: 0.078 * H, maxW: 590 }
-    // 16:9: grid 60 % of the height; title above it, subtitle below, both clear of the caption at 0.86 H
+    // 16:9: grid 60 % of the height; title above it, subtitle below, both clear of the CTA pill at 0.86 H
     : { G: 0.6 * H, cx: 0.5 * W, cy: 0.42 * H, leadY: 0.06, keyY: 0.775, leadSize: 0.06 * H, keySize: 0.085 * H, maxW: 0.8 * W };
   return { ...L, S: Math.round(L.G * 1.32) };
 }
@@ -94,7 +94,7 @@ export default {
     state.streak.style.transform = `translate(${(age * W * 0.018).toFixed(2)}px, ${(age * -W * 0.006).toFixed(2)}px)`;
     state.path.setAttribute('stroke-dashoffset', (1 - eOut((age - 0.08) / 0.6)).toFixed(4));
     renderHeadline(ctx.headline, beat, t, {
-      signature: 'graphite', ink: '#4a4a4a', keyInk: 'var(--accent-key-light)', cx: L.cx, maxW: L.maxW,
+      signature: 'graphite', ink: '#4a4a4a', keyInk: 'var(--accent-key-light)', leadFromStart: true, cx: L.cx, maxW: L.maxW,
       leadY: L.leadY, keyY: L.keyY, leadSize: L.leadSize, keySize: L.keySize,
     });
 

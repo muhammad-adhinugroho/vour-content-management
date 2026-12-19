@@ -80,13 +80,21 @@ html, body { height: 100%; overflow: hidden; background: #000; }
 /* speaker cut-out (va matte): over the 3D layer (same z, later in the DOM), under the headline */
 .fg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 3; opacity: 0; }
 
-/* caption: same font, size and line for every register; dark pill keeps it legible on light and dark stages */
-.cap, .cta { position: absolute; left: 50%; transform: translate(-50%, -50%); width: max-content; white-space: nowrap;
-  font-family: var(--font); font-weight: 800; font-size: var(--cap-size); line-height: 1.1; letter-spacing: -0.02em; display: none; }
-.cap { padding: 0.22em 0.5em; border-radius: 0.4em; background: rgba(12,12,12,0.86); color: #ffffff; }
-.cap .cw { display: inline-block; margin: 0 0.1em; }
-.cap .cw.k { color: var(--accent); }
-.cta { padding: 0.3em 0.7em; border-radius: 0.5em; background: var(--accent); color: var(--accent-ink); }
+/* caption (talking registers only): Graphite's talking-head caption. White heavy sans on the chest, no box, a soft dark
+   shadow; the keyword in the signature script with a glow made from the accent. 1 or 2 centred lines at --cap-y. */
+.cap { position: absolute; left: 50%; transform: translate(-50%, -50%); width: max-content; text-align: center; display: none;
+  font-family: var(--font); font-weight: 800; font-size: var(--cap-size); line-height: 1.04; letter-spacing: -0.035em; color: #ffffff;
+  text-shadow: 0 2px 4px rgba(0,0,0,0.35), 0 6px 26px rgba(0,0,0,0.45); }
+.cap-line { white-space: nowrap; }
+.cap .cw { display: inline-block; margin: 0 0.12em; }
+.cap .cw.k { font-family: var(--sig-graphite); font-weight: 400; font-size: 1.32em; letter-spacing: 0; margin-top: -0.09em;
+  color: var(--accent);
+  text-shadow: 0 0 6px color-mix(in srgb, var(--accent) 95%, transparent), 0 0 22px color-mix(in srgb, var(--accent) 85%, transparent),
+    0 0 48px color-mix(in srgb, var(--accent) 55%, transparent), 0 4px 18px rgba(0,0,0,0.4); }
+/* CTA: the accent pill at --cta-y, on every register */
+.cta { position: absolute; left: 50%; transform: translate(-50%, -50%); width: max-content; white-space: nowrap; display: none;
+  font-family: var(--font); font-weight: 800; font-size: var(--cta-size); line-height: 1.1; letter-spacing: -0.02em;
+  padding: 0.3em 0.7em; border-radius: 0.5em; background: var(--accent); color: var(--accent-ink); }
 </style>
 </head>
 <body>

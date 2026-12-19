@@ -67,15 +67,17 @@ test('selftest exits 0 and writes one PNG per beat midpoint', { skip }, async ()
   for (const b of plan.beats) assert.ok(existsSync(snapAt(mid(b))), `missing snapshot at ${mid(b)} s (${b.register})`);
 });
 
-test('selftest snaps the caption inside a chunk on every register and reads the same caption look', { skip }, async () => {
+test('selftest snaps the caption inside a chunk on every register: one look on talking registers, none on stage ones', { skip }, async () => {
+  const TALKING = new Set(['face', 'screen']);
   for (const [r, p] of [[result, proj], [resultH, projH]]) {
     assert.equal(r.status, 0, r.stdout + r.stderr);
     const plan = await resolved(p);
     for (const reg of new Set(plan.beats.map((b) => b.register))) {
-      assert.match(r.stdout, new RegExp(`caption on ${reg} +caption \\S+ \\d+px at y \\d+`), `${p}: ${reg}`);
+      if (TALKING.has(reg)) assert.match(r.stdout, new RegExp(`caption on ${reg} +caption \\S+ \\d+px at y \\d+`), `${p}: ${reg}`);
+      else assert.match(r.stdout, new RegExp(`caption on ${reg} +no caption \\(stage register\\)`), `${p}: ${reg}`);
     }
-    const looks = new Set([...r.stdout.matchAll(/caption on \w+ +(caption .*?)  /g)].map((m) => m[1]));
-    assert.equal(looks.size, 1, `one caption look across registers: ${[...looks].join(' | ')}`);
+    const looks = new Set([...r.stdout.matchAll(/caption on \w+ +caption (\S+ \d+px at y \d+)/g)].map((m) => m[1]));
+    assert.equal(looks.size, 1, `one caption look across talking registers: ${[...looks].join(' | ')}`);
   }
 });
 
@@ -155,9 +157,8 @@ test('lightbox beat (9:16): white soft-light stage, the 3D object carries more d
   assert.equal(beat.obj, 'terminal');
   const png = snapAt(mid(beat));
   assert.ok(existsSync(png), `missing lightbox snapshot at ${mid(beat)} s`);
-  // the stage's brightness, without the shared text layers (headline 0.15-0.31 H, caption pill 0.76-0.84 H): they are not
-  // the stage, and the dark caption pill sits on this midpoint since the example's caption chunks run to the next beat.
-  // The dark terminal object takes ~15 % of what is left (224.9 measured, unchanged since the register landed).
+  // the stage's brightness, without the headline band (0.15-0.31 H) and the bottom band (0.76-0.84 H, where the CTA pill
+  // goes; stage registers show no caption). The dark terminal object takes ~15 % of what is left (224.9 measured).
   const rows = (y0, y1) => gray(png, `1080:${Math.round((y1 - y0) * 1920)}:0:${Math.round(y0 * 1920)}`);
   const { mean } = stats(Buffer.concat([rows(0, 0.15), rows(0.31, 0.76), rows(0.84, 1)]));
   assert.ok(mean > 220, `lightbox stage mean luma ${mean.toFixed(1)} not above 220`);

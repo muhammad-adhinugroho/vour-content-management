@@ -195,7 +195,7 @@ export default {
     state.cam.style.transform = `scale(${(1 + 0.028 * (1 - eOut(prog(age, 0, Math.max(1, len))))).toFixed(5)})`;
 
     renderHeadline(ctx.headline, beat, t, {
-      ink: '#161616', keyInk: 'var(--accent-key-light)', cx: L.cx, maxW: L.maxW, leadY: L.leadY, keyY: L.keyY, leadSize: L.leadSize, keySize: L.keySize,
+      ink: '#161616', keyInk: 'var(--accent-key-light)', leadFromStart: true, cx: L.cx, maxW: L.maxW, leadY: L.leadY, keyY: L.keyY, leadSize: L.leadSize, keySize: L.keySize,
     });
 
     // glass list cards: house reveal (opacity + blur + slide up), the light running round the edge

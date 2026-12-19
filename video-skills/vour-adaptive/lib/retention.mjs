@@ -114,7 +114,8 @@ export function checkPlan(plan) {
     warnings.push(`face share ${Math.round(faceShare * 100)}% outside 30–50%`);
   }
 
-  // The persistent caption: a warning only, a plan may be captioned after its beats are planned.
+  // The caption track (shown on talking registers; stage headlines carry the words): a warning only, a plan may be
+  // captioned after its beats are planned.
   const capSeconds = (plan.caps ?? []).reduce((a, c) => a + Math.max(0, Math.min(c.off, dur) - Math.max(c.on, 0)), 0);
   const captionCover = dur > 0 ? Math.min(1, capSeconds / dur) : 0;
   if (captionCover < MIN_CAPTION_COVER - EPS) {
