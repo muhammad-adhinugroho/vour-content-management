@@ -320,9 +320,8 @@ test('matte keeps a hand-written plan.js byte-stable apart from the fg field', (
   const d = fresh('m6');
   ok('new', d, '--mode', 'talk', '--format', 'v', '--take', take);
   const planFile = join(d, 'comp', 'assets', 'plan.js');
-  // the template's own JS-literal style (single quotes, one beat per line), with the new project's media path
+  // the template's own JS-literal style (single quotes, one beat per line)
   const tpl = readFileSync(join(HERE, '..', 'template', 'comp', 'assets', 'plan.js'), 'utf8')
-    .replace("take: 'media/take.mp4'", "take: 'assets/media/talk.mp4'")
     .replace("subject: 'none'", "subject: 'cutout'");
   writeFileSync(planFile, tpl);
   const r = matte(d, { VOUR_EDITOR_PY: fakePython() });
@@ -330,6 +329,25 @@ test('matte keeps a hand-written plan.js byte-stable apart from the fg field', (
   assert.doesNotMatch(r.stdout, /rewritten in full/);
   assert.equal(readFileSync(planFile, 'utf8'),
     tpl.replace("keyword: [['sendiri', 9.9]] }", "keyword: [['sendiri', 9.9]], fg: 'assets/media/fg_0.webm' }"));
+});
+
+test('build HTML-escapes the media paths it writes into index.html', () => {
+  const d = fresh('escape');
+  ok('new', d, '--mode', 'talk', '--format', 'v', '--take', take, '--screen', take);
+  editPlan(d, (p) => {
+    p.media.screen = 'assets/media/s "1" & <2>.mp4';
+    p.beats[3].subject = 'cutout';
+    p.beats[3].fg = "assets/media/fg 'a' & \"b\" $1.webm";
+  });
+  const r = run('build', d);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const html = readFileSync(join(d, 'comp', 'index.html'), 'utf8');
+  assert.ok(html.includes('<video id="screen" class="clip" src="assets/media/s &quot;1&quot; &amp; &lt;2&gt;.mp4" '), html);
+  assert.ok(html.includes('<video id="fg-3" class="clip fg" src="assets/media/fg &#39;a&#39; &amp; &quot;b&quot; $1.webm" '), html);
+  editPlan(d, (p) => { p.beats[3].fg = 'assets/media/x.webm" onerror="alert(1)'; p.media.screen = '../screen.mp4'; });
+  const bad = run('build', d);
+  assert.equal(bad.status, 1);
+  assert.match(bad.stderr, /media\.screen must be a path under assets\/media\//);
 });
 
 test('build warns (exit 0) when a canvas asset is missing from comp/', () => {

@@ -9,7 +9,7 @@ import { LIGHTBOX_OBJECTS } from '../lib/lightbox-objects.mjs';
 const clone = (o) => JSON.parse(JSON.stringify(o));
 const mini = (beats, extra = {}) => ({
   format: 'v', mode: 'talk', target: 'reel', accent: '#ff5145', dur: beats.at(-1).off,
-  faceX: 0.5, media: { take: 'media/take.mp4', screen: null },
+  faceX: 0.5, media: { take: 'assets/media/talk.mp4', screen: null },
   beats, caps: [], cta: { on: 0, off: 1, text: 'Komentar MCP' }, ...extra,
 });
 
@@ -43,7 +43,7 @@ test('unknown register is an error', () => {
 test('screen beat in talk mode needs media.screen', () => {
   const p = mini([{ on: 0, off: 2, register: 'screen', keyword: [['x', 0]] }]);
   assert.match(validatePlan(p).errors.join('\n'), /screen beat needs media\.screen/);
-  p.media.screen = 'media/screen.mp4';
+  p.media.screen = 'assets/media/screen.mp4';
   assert.doesNotMatch(validatePlan(p).errors.join('\n'), /screen beat needs media\.screen/);
 });
 
@@ -196,7 +196,7 @@ test('lightbox fg must be a path string', () => {
   const p = clone(PLAN); p.beats[3].fg = 'assets/media/fg_0.webm';
   assert.deepEqual(validatePlan(p).errors, []);
   p.beats[3].fg = 3;
-  assert.match(validatePlan(p).errors.join('\n'), /beat 3: fg must be a path string/);
+  assert.match(validatePlan(p).errors.join('\n'), /beat 3: fg must be a path under assets\/media\//);
 });
 
 test('a lightbox beat in a 16:9 plan is rejected until normalised', () => {
@@ -261,4 +261,23 @@ test('canvas face is true or false', () => {
   for (const f of [true, false]) { p.beats[4].face = f; assert.deepEqual(validatePlan(p).errors, [], String(f)); }
   p.beats[4].face = 'yes';
   assert.match(validatePlan(p).errors.join('\n'), /beat 4: face must be true or false/);
+});
+
+test('media.take, media.screen and beat.fg must be paths under assets/media/ (they are written into index.html)', () => {
+  const BAD = ['media/take.mp4', '/tmp/a.mp4', 'assets/media/', 'assets/media/../../x.mp4', 'https://x.com/a.mp4', 'javascript:alert(1)', '"><script>', 3];
+  for (const bad of BAD) {
+    const t = clone(PLAN); t.media.take = bad;
+    assert.match(validatePlan(t).errors.join('\n'), /media\.take must be a path under assets\/media\//, String(bad));
+    const s = clone(PLAN); s.media.screen = bad;
+    assert.match(validatePlan(s).errors.join('\n'), /media\.screen must be a path under assets\/media\//, String(bad));
+    const f = clone(PLAN); f.beats[3].fg = bad;
+    assert.match(validatePlan(f).errors.join('\n'), /beat 3: fg must be a path under assets\/media\//, String(bad));
+  }
+  // exactly what `va new` and `va matte` write
+  const ok = clone(PLAN);
+  ok.media = { take: 'assets/media/talk.mp4', screen: 'assets/media/screen.mp4' };
+  ok.beats[3].fg = 'assets/media/fg_0.webm';
+  assert.deepEqual(validatePlan(ok).errors, []);
+  ok.media.screen = null;
+  assert.deepEqual(validatePlan(ok).errors, []);
 });

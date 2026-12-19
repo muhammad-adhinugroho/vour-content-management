@@ -135,7 +135,8 @@ measured numbers and writes `work/retention.json`.
 
 Other plan errors that `build` reports: beats overlap or leave a gap, unknown register or object, a `screen` beat
 without `media.screen`, a graphite or lightbox beat without `obj`, a canvas beat without an `asset` under
-`assets/media/`, a `list` with more than 3 items.
+`assets/media/`, a `list` with more than 3 items, a `media.take`, `media.screen` or `fg` path outside `assets/media/`
+(these go into `index.html`; `build` HTML-escapes them), a `talk.mp4` that does not match `plan.format`.
 
 ## Look: one accent, one type system
 

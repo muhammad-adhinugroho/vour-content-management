@@ -228,8 +228,10 @@ async function evaluate(dir, { strict = false } = {}) {
 const SCREEN_VIDEO = /\n?[ \t]*<video id="screen"[^>]*><\/video>/;
 const FG_VIDEO = /\n?[ \t]*<video id="fg-\d+"[^>]*><\/video>/g;
 const sec = (n) => String(Math.round(n * 10000) / 10000);
+/** A value for a double-quoted HTML attribute. */
+const attr = (v) => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#39;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 /** The cut-out clip of lightbox beat i (registers/lightbox.js creates the same element when a page lacks it). */
-const fgClip = (b, i) => `<video id="fg-${i}" class="clip fg" src="${b.fg}" data-start="${sec(b.on)}" data-duration="${sec(b.off - b.on)}" data-track-index="${10 + i}" muted playsinline></video>`;
+const fgClip = (b, i) => `<video id="fg-${i}" class="clip fg" src="${attr(b.fg)}" data-start="${sec(b.on)}" data-duration="${sec(b.off - b.on)}" data-track-index="${10 + i}" muted playsinline></video>`;
 
 function patchIndex(html, plan) {
   const [w, h] = SIZES[plan.format];
@@ -237,12 +239,13 @@ function patchIndex(html, plan) {
   // a separate screen recording only exists in talk mode with media.screen; in screen mode #talk is the camera file
   html = html.replace(SCREEN_VIDEO, '');
   if (plan.mode === 'talk' && plan.media?.screen) {
-    html = html.replace(/(<video id="talk"[^>]*><\/video>)/, `$1\n  <video id="screen" class="clip" src="${plan.media.screen}" data-start="0" data-duration="${dur}" data-track-index="2" muted playsinline></video>`);
+    html = html.replace(/<video id="talk"[^>]*><\/video>/, (m) => `${m}\n  <video id="screen" class="clip" src="${attr(plan.media.screen)}" data-start="0" data-duration="${dur}" data-track-index="2" muted playsinline></video>`);
   }
   // the speaker cut-outs written by `va matte`: one clip per lightbox beat, stacked over the 3D layer (z-order in index.html)
   html = html.replace(FG_VIDEO, '');
   const fgs = plan.beats.map((b, i) => (b.register === 'lightbox' && b.fg ? fgClip(b, i) : null)).filter(Boolean);
-  if (fgs.length) html = html.replace(/(<div id="glwrap">[\s\S]*?<\/div>)/, `$1${fgs.map((v) => `\n  ${v}`).join('')}`);
+  // function replacements: a `$` in a media path must stay literal
+  if (fgs.length) html = html.replace(/<div id="glwrap">[\s\S]*?<\/div>/, (m) => m + fgs.map((v) => `\n  ${v}`).join(''));
   return html
     .replace(/(<div id="root"[^>]*?)data-duration="[^"]*"/, `$1data-duration="${dur}"`)
     .replace(/(<div id="root"[^>]*?)data-width="[^"]*"/, `$1data-width="${w}"`)

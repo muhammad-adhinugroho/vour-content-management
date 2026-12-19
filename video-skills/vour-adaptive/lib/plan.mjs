@@ -83,7 +83,7 @@ function checkLightbox(beat, i, plan, errors) {
     else if (beat.list.length > 3) errors.push(`beat ${i}: list has more than 3 items`);
   }
   if (beat.subject != null && beat.subject !== 'cutout' && beat.subject !== 'none') errors.push(`beat ${i}: subject must be "cutout" or "none"`);
-  if (beat.fg != null && typeof beat.fg !== 'string') errors.push(`beat ${i}: fg must be a path string`);
+  if (beat.fg != null && !isMediaPath(beat.fg)) errors.push(`beat ${i}: fg must be a path under assets/media/ (got ${JSON.stringify(beat.fg)})`);
 }
 
 /** The grey stand-in `va new` installs; a beat swapped to canvas without its own asset points here. */
@@ -114,7 +114,9 @@ export function validatePlan(plan) {
   if (typeof plan.accent !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(plan.accent)) errors.push('accent must be #rrggbb');
   if (!isNum(plan.dur) || plan.dur <= 0) errors.push('dur must be a positive number');
   if (!isNum(plan.faceX)) errors.push('faceX must be a number');
-  if (!plan.media || typeof plan.media.take !== 'string') errors.push('media.take must be a path string');
+  // media paths end up in index.html attributes: only what `va new` writes, relative paths under assets/media/
+  if (!plan.media || !isMediaPath(plan.media.take)) errors.push(`media.take must be a path under assets/media/ (got ${JSON.stringify(plan.media?.take)})`);
+  if (plan.media?.screen != null && !isMediaPath(plan.media.screen)) errors.push(`media.screen must be a path under assets/media/ (got ${JSON.stringify(plan.media.screen)})`);
   if (plan.mode === 'screen' && !plan.media?.screen) errors.push('mode "screen" needs media.screen');
 
   if (!Array.isArray(plan.beats) || plan.beats.length === 0) {

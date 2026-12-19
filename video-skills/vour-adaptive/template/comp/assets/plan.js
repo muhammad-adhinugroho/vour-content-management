@@ -6,7 +6,7 @@ export const PLAN = {
   accent: '#ff5145',
   dur: 20,
   faceX: 0.5,
-  media: { take: 'media/take.mp4', screen: null },
+  media: { take: 'assets/media/talk.mp4', screen: null },
   beats: [
     { on: 0, off: 1.3, register: 'face',
       keyword: [['Berhenti', 0.1], ['scroll', 0.5]] },
