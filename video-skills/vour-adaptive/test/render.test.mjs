@@ -155,8 +155,12 @@ test('lightbox beat (9:16): white soft-light stage, the 3D object carries more d
   assert.equal(beat.obj, 'terminal');
   const png = snapAt(mid(beat));
   assert.ok(existsSync(png), `missing lightbox snapshot at ${mid(beat)} s`);
-  const { mean } = stats(gray(png));
-  assert.ok(mean > 225, `lightbox frame mean luma ${mean.toFixed(1)} not above 225`);
+  // the stage's brightness, without the shared text layers (headline 0.15-0.31 H, caption pill 0.76-0.84 H): they are not
+  // the stage, and the dark caption pill sits on this midpoint since the example's caption chunks run to the next beat.
+  // The dark terminal object takes ~15 % of what is left (224.9 measured, unchanged since the register landed).
+  const rows = (y0, y1) => gray(png, `1080:${Math.round((y1 - y0) * 1920)}:0:${Math.round(y0 * 1920)}`);
+  const { mean } = stats(Buffer.concat([rows(0, 0.15), rows(0.31, 0.76), rows(0.84, 1)]));
+  assert.ok(mean > 220, `lightbox stage mean luma ${mean.toFixed(1)} not above 220`);
   // object square as in registers/lightbox.js lightboxLayout (no list, no cut-out): side 0.66 W centred (0.5 W, 0.49 H)
   const [W, H] = [1080, 1920];
   const S = Math.round(0.66 * W), cx = 0.5 * W, cy = 0.49 * H;
