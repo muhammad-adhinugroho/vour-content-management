@@ -14,9 +14,11 @@ Cocok untuk video pendek yang rapi tentang produk atau ide. Wajah tampil 75–80
 
 ## AI
 
-Gaya bawaan untuk video tanpa wajah: topik AI, tool, repo, dan berita tech dari rekaman suara saja. Kanvas abu-abu terang, satu benda per adegan dengan bayangan panjang ke kanan bawah, dan kalimat yang naik kata demi kata mengikuti suara. Layar asli tampil di papan 3D, produk tampil sebagai logo aslinya, dan hubungan antarproduk digambar dengan garis. Kalau topiknya Claude atau Claude Code, maskotnya ikut berperan: bingung, mengetik, mencari celah, atau memegang sesuatu. Adegan lama dipercepat lalu dipotong saat paling cepat, dan adegan baru meneruskan arahnya sambil melambat.
+Gaya bawaan untuk video tanpa wajah: topik AI dan tech apa pun dari rekaman suara saja, mulai dari berita, cara kerja, tips, perbandingan, kerja dan keseharian, sampai tool dan repo. Gambarnya mengikuti topik: garis waktu untuk berita, percakapan untuk tips, tabel untuk perbandingan, panggilan telepon untuk penipuan, layar asli untuk tool. Kanvas abu-abu terang, satu benda per adegan dengan bayangan panjang ke kanan bawah, dan kalimat yang naik kata demi kata mengikuti suara. Layar asli tampil di papan 3D, produk tampil sebagai logo aslinya, dan hubungan antarproduk digambar dengan garis. Kalau topiknya Claude atau Claude Code, maskotnya ikut berperan: bingung, mengetik, mencari celah, atau memegang sesuatu. Adegan lama dipercepat lalu dipotong saat paling cepat, dan adegan baru meneruskan arahnya sambil melambat.
 
-Lampirkan tangkapan atau rekaman layar bila ada, karena itulah buktinya. Tanpa rekaman suara, videonya tetap bisa disusun dari naskah dengan tempo perkiraan, lalu mengikuti rekaman Anda begitu ditambahkan. Ukuran dan kurvanya ada di `video-skills/Skills-editing-type/library/slab/reference/style.md`.
+Setiap gambar harus menjelaskan kalimatnya, bukan sekadar melambangkan sebuah kata: perbandingan sebelum dan sesudah, percakapan, tabel yang rumusnya dihitung, halaman web yang dirancang bagian demi bagian, atau beberapa hal yang mengelilingi maskot. Dua benda berdampingan, gambar yang terpotong, dan teks yang tertutup ditolak sebelum video dirender. Nama di bagian bawah video diambil dari `video-skills/watermark.txt`.
+
+Lampirkan tangkapan atau rekaman layar bila ada, karena itulah buktinya. Tautan ke repo atau dokumen disimpan sebagai tampilan utuh, potongan selebar ponsel yang barisnya terbaca, dan teksnya, supaya contoh dan angka aslinya bisa dipakai. Tanpa rekaman suara, videonya tetap bisa disusun dari naskah dengan tempo perkiraan, lalu mengikuti rekaman Anda begitu ditambahkan. Ukuran dan kurvanya ada di `video-skills/Skills-editing-type/library/slab/reference/style.md`.
 
 ## Canvas
 

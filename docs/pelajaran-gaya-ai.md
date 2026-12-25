@@ -1,0 +1,102 @@
+# Pelajaran dari gaya AI
+
+Semua masalah yang ditemukan saat gaya AI (`slab`) dipakai untuk video sungguhan pada 25 Desember 2026, sebab aslinya, aturannya, dan pemeriksa yang menjaganya. Baca sebelum mengubah gaya ini atau membuat gaya faceless baru, misalnya Life. Aturan ringkasnya ada di `AGENTS.md` bagian 1.7.
+
+## Pola di balik semuanya
+
+1. **Contoh lebih kuat daripada larangan.** Agen meniru yang ia lihat. Lembar contoh berisi tiga benda berjajar, jadi video penuh benda berjajar, padahal panduannya meminta gambar yang menjelaskan.
+2. **Agen hanya sekuat bahannya.** Tautan disimpan sebagai satu tangkapan layar bagian atas. Bukti terbaik ada di bawahnya dan tidak pernah terlihat, jadi agen mengisi dengan simbol.
+3. **Gambar diam menyembunyikan kesalahan gerak.** Satu gambar per adegan, diambil saat semuanya sudah tenang, tidak menunjukkan kedipan, poin yang jernih terlalu cepat, atau kartu yang muncul lalu hilang.
+4. **"Terlihat bagus" bukan ukuran.** Video pertama dinilai baik, padahal benda mengisi 39% waktunya dan referensi hanya 16%.
+5. **Satu keluhan mewakili satu jenis kesalahan.** Pengguna menunjuk ubin Word. Kesalahan yang sama ada di kartu SOP, ikon setiap bab, dan ubin PDF.
+
+## Gambar dan isi
+
+| Yang terlihat | Sebab aslinya | Aturan | Penjaga |
+|---|---|---|---|
+| Tas dan laptop, roket dan koin: hiasan yang tidak menjelaskan apa pun | Gambar dipilih dari satu kata, bukan dari arti kalimat; lembar contoh mengajarkannya | Tampilkan hal itu sendiri, apa yang dilakukannya, atau apa yang berubah. Dua benda berdampingan dilarang; adegan yang hanya berisi benda diam paling banyak satu dari delapan dan tidak berurutan | `rules()`, `bare()` di `template/plan.js` |
+| Komposisi jauh dari referensi | Tidak pernah diukur | Bandingkan pembagian waktu dengan referensi | `shares()` di `scripts/build.mjs`, tercetak di setiap build |
+| Daftar folder untuk kalimat tentang tipografi | Agen tidak punya bukti lain | Simpan tautan sebagai tampilan utuh, teks selebar ponsel, dan isi lengkapnya | `apps/engine/src/video/attachments.ts` dan tesnya |
+| Beberapa poin tampil sebagai logo berserakan | Tidak ada pelaku | Beberapa hal mengelilingi pelakunya (`hub`) atau menjadi daftar poin di bawah maskot | Panduan, bagian "What to show" |
+| Lonceng untuk "save video ini" | Koleksi belum punya benda yang tepat | Bila tidak ada gambar yang tepat, tambah alatnya; jangan pakai yang mirip | Panduan |
+| 10% sebagai bilah yang langsung terisi | `meter` dipakai untuk angka yang diucapkan | Angka yang diucapkan memakai `counter` | Panduan |
+
+## Yang terpotong, bertumpuk, atau tidak terbaca
+
+| Yang terlihat | Sebab aslinya | Aturan | Penjaga |
+|---|---|---|---|
+| Petir dan buku terpangkas di lingkarannya | Gambar digambar 112% dari bingkainya | Gambar, logo, dan kata selalu utuh | `inspect()` di `template/stage.js` |
+| Logo di belakang tertutup ubin depan | Jarak lebih kecil dari ubinnya | Tidak ada gambar yang menutupi gambar lain atau teks | `inspect()` |
+| Kalimat di tangkapan layar terpenggal di kanan | Halaman ditangkap selebar desktop | Yang dibaca memakai tangkapan selebar ponsel | `read()` di `template/visuals.js` |
+| Zoom ke baris riwayat commit, bukan judul repo | Memilih huruf tertinggi, padahal selisih tinggi hanya derau pembaca teks | Di antara yang hampir sama besar, judul menang | `spotOf()` dan tesnya |
+| Teks lima baris ke bawah | Batasnya 16 kata, bukan baris | Paling banyak tiga baris, daftar empat | `compose()` di `template/type.js` |
+| Watermark bersinggungan dengan kata yang sedang naik | Hanya posisi akhir yang dihitung | Jalur gerak juga dihitung | `inspect()` |
+
+Satu pengecualian yang disengaja: di layar pembuka bab, watermark melintas di atas lingkaran maskot. Referensinya juga begitu.
+
+## Waktu dan gerak
+
+| Yang terlihat | Sebab aslinya | Aturan | Penjaga |
+|---|---|---|---|
+| Ubin Word jernih sebelum disebut | Hanya nama lengkap "Microsoft Word" yang dikenali; yang tidak dikenali dianggap boleh tampil | Tidak ada yang jernih sebelum disebut. Yang tidak dikenali berarti galat, bukan izin | `namedAt()`, `turns()` di `template/slab.js` |
+| Pesan kedua di percakapan muncul satu detik sebelum disebut | Tanpa kata, sembilan jenis gambar memakai waktu cadangan "sebentar setelah potongan" dan tidak memberi tahu siapa pun | Tidak ada waktu cadangan untuk hal yang diungkap: katanya tidak diketahui berarti build berhenti | `due()` di `template/slab.js` |
+| Kata berkedip saat diketik | Baris dihitung ulang di setiap huruf | Susun seluruh teks dulu, lalu tampilkan hurufnya satu per satu | `watch()` di `template/stage.js` |
+| Tanda tanya di kepala maskot dan jumlah bintang repo muncul di awal adegan | `says`, `thinks`, dan `facts` juga punya waktu cadangan | Sama seperti di atas | `due()` |
+| Dua baris di atas gambar: kata baris kedua jatuh menembus baris pertama | Semua kata di atas gambar turun dari atas | Baris kedua masuk dari samping | `watch()` dan tesnya |
+| Teks lama dan baru bertumpuk | Yang lama masih memudar saat yang baru masuk | Yang lama hilang dulu | `watch()` |
+| Kartu "20 tokens", hasil rumus, dan ubin PDF hanya tampil 0,2-0,6 detik | Muncul pada kata terakhir adegan | Poin terakhir berdiri cukup lama; potongan menunggu sebentar | `pointOf()` di `template/plan.js` |
+| Nama bab hilang sebelum terbaca | Kalimat berikutnya langsung menyambung | Sama seperti di atas | `HOLD` di `template/plan.js` |
+
+## Suara dan alat
+
+| Yang terjadi | Sebab aslinya | Aturan | Penjaga |
+|---|---|---|---|
+| Lima detik suara tidak tertulis | Model suara melompati satu bagian; hanya ada peringatan | Bagian bersuara tanpa kata didengar ulang | `unheard()` di `hear.py` |
+| "Claude" menjadi "cloud" | Naskah pengguna tidak dipakai | Ejaan mengikuti naskah; kata yang benar-benar berbeda tetap seperti yang diucapkan | `follow()` di `scripts/voice.py` |
+| Teks adegan tertukar setelah build gagal | Catatan keadaan ditulis sebelum build berhasil | Tulis keadaan hanya bersama hasil yang jadi | Tes "a build that fails leaves nothing behind" |
+| Status aplikasi macet di "Planning the edit" | Aplikasi mengenali satu bentuk perintah, panduan menyarankan bentuk lain | Panduan dan pembacanya diuji bersama | `apps/engine/test/steps.test.ts` |
+| Aplikasi baru memakai kode lama | Mesin lama masih berjalan di port yang sama | Setelah `npm run build`, tutup aplikasi dan mesinnya, baru buka lagi | Aturan 1.7 |
+
+## Model murah
+
+Diuji pada 25 Desember 2026 dengan Gemini Hydrogen, DeepSeek Flash, dan Nemotron Lightning, di salinan proyek. Mereka mengikuti langkah dengan baik, tetapi hanya sekuat pesan yang mereka terima.
+
+| Yang terjadi | Sebab aslinya | Aturan | Penjaga |
+|---|---|---|---|
+| Kalimat yang jelas ada di halaman dianggap tidak ada | Pembaca teks membaca "AI" sebagai "Al", kadang memberi huruf Kiril yang tampak sama | Huruf yang mirip dianggap sama; bila tetap tidak ada, pesan menyebut baris yang paling mirip | `findPhrases()`, `notThere()` di `asset-kit/screen.js` |
+| Model tersesat ke berkas lain setelah satu argumen lupa ditulis | Yang muncul jejak galat Node | Semua tulisan diperiksa dulu; pesannya memuat tulisan yang benar | `misspelt()` di `template/slab.js` |
+| Pilihan yang dikarang tidak berpengaruh dan tidak ada yang tahu | Pilihan asing diabaikan | Pilihan yang tidak dikenal menghentikan build | `misspelt()` |
+| Kata contoh `'kata'` disalin mentah ke adegan | Pesan memakai kata pengganti | Contoh di pesan memakai kata sungguhan dari adegan itu, jadi bisa disalin | `withWord()` di `template/plan.js` |
+| Tujuh kali build untuk satu kalimat yang terlewat | Pesan hanya bilang teksnya berbeda | Pesan menyebut apa yang terlewat, terulang, atau tidak pernah diucapkan | `repair()` di `template/plan.js` |
+| Build diulang untuk setiap kesalahan | Build berhenti di kesalahan pertama | Semua kesalahan disebut sekaligus | `refuse()` di `scripts/build.mjs` |
+| Halaman yang sama mengisi empat adegan tanpa menunjuk apa pun | Tidak ada aturannya | Halaman harus menunjuk kata yang membuktikan kalimatnya, dan titik yang sama tidak diulang | `template/visuals.js`, `rules()` |
+| Kartu kredit, laptop, dan gembok mengisi 44% video | Benda yang "memegang" benda lain dianggap menjelaskan; "terlalu banyak benda" hanya saran | Hanya maskot yang bisa memegang; benda dan maskot paling banyak sepertiga video (referensi paling tinggi 31%) | `bare()`, `rules()` |
+| Logo buram sepanjang 4 detik | `secret` tidak punya batas waktu | Harus ada yang jernih dalam 3,6 detik (referensi paling lama 3,4) | `rules()` |
+| Halaman teks diam 4-5 detik, penonton tidak tahu harus membaca apa | Di halaman selebar ponsel, `focus` tidak menandai apa pun | Halaman yang diam lebih dari 3,5 detik harus punya kata yang ditandai | `rules()` |
+| Dua kartu berisi kalimat yang sama | Isi kartu tidak diperiksa | Setiap kartu mengatakan hal yang khusus | `misspelt()` |
+| Model bekerja di folder yang salah selama 12 menit | "no folder" tidak menjelaskan apa yang kurang | Pesan menyebut letak folder proyek yang benar | `slab.mjs` |
+| Bukti diambil dari daftar "Archived" | Mesin tidak bisa menilainya | Baca judul di atas kata yang ditunjuk | Panduan, "Before you hand it over" |
+| Label diagram terpotong oleh `zoom`, dilaporkan "utuh" | Model tidak melihatnya di gambar kecil | Build menghitungnya dan memberi angka pengganti | `close()` di `template/visuals.js` |
+| Tiga model ditolak dengan "terpotong tepi layar" padahal kartunya sedang melayang masuk | Pemeriksa menilai benda yang masih bergerak | Tepi layar hanya diperiksa untuk benda yang sudah diam | `inspect()` di `template/stage.js` |
+| "10%" tampil di penghitung dan sekali lagi di teks | Hanya saran, jadi dilewati | Yang bisa dipastikan mesin menjadi aturan, bukan saran | `rules()` |
+| Draf otomatis melanggar aturan tiga baris | Draf tidak mengenal aturannya | Draf mulai dari keadaan lolos | `pages()` di `scripts/draft.mjs` |
+
+## Topik di luar repo dan skills
+
+Diuji dengan enam naskah: sejarah AI, cara kerja, tips prompt, perbandingan aplikasi, dunia kerja, dan penipuan suara. Referensinya semua membahas alat, jadi gaya ini tidak punya gambar untuk topik lain.
+
+| Yang terlihat | Sebab aslinya | Aturan | Penjaga |
+|---|---|---|---|
+| Claude dan Gemini menempel di logo ChatGPT untuk "ikut masuk" | Tidak ada gambar untuk urutan waktu | Urutan waktu memakai `timeline`, angka yang berubah memakai `trend` | Panduan, "The topic decides" |
+| Batang peluang 59, 8, dan 4 yang dikarang | Tidak ada gambar untuk cara AI menebak | Angka di grafik harus diucapkan atau ada di lampiran; menebak kata memakai `guess` | `numbersIn()` di `scripts/build.mjs` |
+| "Kata 1", "Kata 2", "Hasil 1" | Contoh kosong dibiarkan | Tulis kata, langkah, atau contoh sungguhan | `misspelt()` |
+| Hati untuk "empati", amplop untuk "keputusan" | Kata abstrak digambar | Kata abstrak ditulis, atau tunjukkan contohnya | `scripts/build.mjs` |
+| Kalender "Minggu Ini 1" | Kalender dipakai untuk kata "minggu" | Kalender hanya untuk tanggal yang disebut | `misspelt()` |
+| Tanda silang: "ChatGPT tidak bisa coding" | Sel tabel diisi supaya terlihat penuh | Silang adalah klaim "tidak bisa": hanya bila diucapkan atau ada di lampiran; selain itu selnya kosong | `scripts/build.mjs` |
+| Kalender 25 Desember untuk "bikin jadwal" | Tanggal dikarang | Tanggal di kalender juga harus disebut | `scripts/build.mjs` |
+| Kepala robot terpotong di sudut layar | `corners` memotong isinya dengan sengaja | `corners` hanya untuk logo atau `'?'` | `scripts/build.mjs` |
+| Satu kartu yang mengulang teks di bawahnya, tiga kali | Tidak ada daftar yang bertahan antaradegan | Semua poin dalam satu daftar yang terus tampil: `done` | `misspelt()` |
+
+## Menambah pelajaran
+
+Tambah satu baris hanya bila sebabnya sudah terbukti dan penjaganya sudah ada. Pemeriksa baru harus menangkap kesalahan aslinya yang dimunculkan kembali, dan tidak menuduh `examples/` serta video yang sudah benar. Kalau tidak bisa diperiksa mesin, tulis sebagai langkah di "Before you hand it over" pada `originals/slab/SKILL.upstream.md`.
