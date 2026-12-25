@@ -99,4 +99,16 @@ describe("material attached to a new edit", () => {
     expect(brief).toContain("The user's notes for this edit:\nFokus ke baris install");
     expect(describeMaterial({ attachments: [], missed: [], notes: "" })).toBe("");
   });
+
+  it("keeps what a page says and what is further down it", async () => {
+    const dir = at("long-page"); mkdirSync(dir);
+    const shot = { buffer: Buffer.from("top"), width: 2048, height: 2560, more: [Buffer.from("two"), Buffer.from("three")], text: "Normal agent: 63 tokens" };
+    const material = await saveMaterial(dir, { files: [], links: ["https://github.com/a/b"], notes: "" }, async () => shot);
+    expect(material.attachments).toEqual([{ file: "github-com-a-b.jpg", kind: "page", width: 2048, height: 2560, url: "https://github.com/a/b", further: ["github-com-a-b-part1.jpg", "github-com-a-b-part2.jpg"], text: "github-com-a-b.txt" }]);
+    expect(readFileSync(path.join(dir, "assets/media/github-com-a-b-part2.jpg"), "utf8")).toBe("three");
+    expect(readFileSync(path.join(dir, "assets/media/github-com-a-b.txt"), "utf8")).toBe("Normal agent: 63 tokens");
+    const brief = describeMaterial(material);
+    expect(brief).toContain("its text in large letters, whole lines, from the beginning on: github-com-a-b-part1.jpg, github-com-a-b-part2.jpg; everything it says: github-com-a-b.txt");
+    expect(brief).toMatch(/examples, comparisons, numbers/);
+  });
 });

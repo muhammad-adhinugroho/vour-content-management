@@ -25,6 +25,12 @@ import type { Browser, Page } from "playwright";
 const BASE_WIDTH = 1024;
 const NAV_TIMEOUT_MS = 20_000;
 const SETTLE_MS = 900;
+/**
+ * Default headless UA advertises HeadlessChrome, which a fair number of sites answer
+ * with a consent wall or a 403 — the capture then "succeeds" onto a blocking page.
+ */
+const USER_AGENT =
+  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 /** Hard ceiling on one page: a site that hangs must not hold up a deck. */
 export const CAPTURE_BUDGET_MS = 35_000;
 
@@ -41,6 +47,47 @@ export interface WebEvidenceMeta {
 export interface WebEvidenceShot {
   buffer: Buffer;
   meta: WebEvidenceMeta;
+  /** The same page as a phone shows it, screen after screen from where its text begins, when `screens` asked for it. */
+  more: Buffer[];
+  /** What the page says, when `text` asked for it. */
+  text: string;
+}
+
+const MAX_TEXT = 60_000;
+/** Narrow enough that a line of text fills a vertical video from edge to edge and still reads. */
+const NARROW = { width: 420, height: 1050 };
+
+/** A page as a phone lays it out: whole lines, large letters. */
+async function captureNarrow(browser: Browser, url: string, screens: number, userAgent: string): Promise<Buffer[]> {
+  const context = await browser.newContext({ viewport: NARROW, deviceScaleFactor: 3, locale: "en-US", userAgent });
+  try {
+    const page = await context.newPage();
+    page.setDefaultTimeout(NAV_TIMEOUT_MS);
+    await page.goto(url, { waitUntil: "domcontentloaded", timeout: NAV_TIMEOUT_MS });
+    await page.waitForLoadState("networkidle", { timeout: 8000 }).catch(() => {});
+    await page.evaluate(() => document.fonts?.ready).catch(() => {});
+    await dismissCookieBanner(page);
+    // bars that stay while the page scrolls would lie over the text of every screen
+    const { from, height } = await page.evaluate(() => {
+      for (const d of document.querySelectorAll<HTMLElement>("body *")) if (["fixed", "sticky"].includes(getComputedStyle(d).position)) d.style.position = "static";
+      // a table or a line of code that is wider than a phone is made smaller, or its last column would be cut off
+      for (const d of document.querySelectorAll<HTMLElement>("table, pre")) {
+        const room = Math.min(d.clientWidth, d.parentElement?.clientWidth ?? d.clientWidth);
+        if (room > 0 && d.scrollWidth > room + 1) d.style.setProperty("zoom", String(Math.max(0.62, (room / d.scrollWidth) * 0.985)));
+      }
+      const body = [...document.querySelectorAll<HTMLElement>("article")].sort((a, b) => b.innerText.length - a.innerText.length)[0];
+      return { from: body ? Math.max(0, body.getBoundingClientRect().top + window.scrollY - 24) : 0, height: document.documentElement.scrollHeight };
+    });
+    const shots: Buffer[] = [];
+    for (let i = 0; i < screens && from + i * NARROW.height < height - NARROW.height * 0.15; i++) {
+      await page.evaluate((y: number) => window.scrollTo(0, y), from + i * (NARROW.height - 60));
+      await page.waitForTimeout(SETTLE_MS / 2);
+      shots.push(await page.screenshot({ type: "jpeg", quality: 88 }));
+    }
+    return shots;
+  } finally {
+    await context.close().catch(() => {});
+  }
 }
 
 /** `"4:5"` -> 0.8. Anything unparseable falls back to the deck's default ratio. */
@@ -236,7 +283,7 @@ export async function captureWebEvidence(
   browser: Browser,
   url: string,
   instruction?: string,
-  opts: { cropRatio?: string } = {}
+  opts: { cropRatio?: string; screens?: number; text?: boolean } = {}
 ): Promise<WebEvidenceShot> {
   const ratio = parseCropRatio(opts.cropRatio);
   const width = BASE_WIDTH;
@@ -246,10 +293,7 @@ export async function captureWebEvidence(
     viewport: { width, height },
     deviceScaleFactor: 2,
     locale: "en-US",
-    // Default headless UA advertises HeadlessChrome, which a fair number of sites answer
-    // with a consent wall or a 403 — the capture then "succeeds" onto a blocking page.
-    userAgent:
-      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    userAgent: USER_AGENT,
   });
 
   try {
@@ -285,8 +329,15 @@ export async function captureWebEvidence(
       clip: { x: 0, y: clipY, width, height },
     });
 
+    const text = opts.text
+      ? await page.evaluate(() => (document.querySelector<HTMLElement>("main, [role=main], article") ?? document.body).innerText).catch(() => "")
+      : "";
+    const more = opts.screens ? await captureNarrow(browser, url, opts.screens, USER_AGENT).catch(() => []) : [];
+
     return {
       buffer,
+      more,
+      text: text.replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim().slice(0, MAX_TEXT),
       meta: {
         url,
         finalUrl: page.url(),

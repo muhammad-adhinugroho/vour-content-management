@@ -49,6 +49,15 @@ describe("describeStep", () => {
     expect(styleCommand("node build.mjs /p")).toBeNull();
   });
 
+  it("follows an agent that wraps the style's tool in a shell function, as the guide shows it", () => {
+    const step = (command: string, description = "") => describeStep("Bash", { command: `SL() { node /s/slab/scripts/slab.mjs "$@"; }; ${command}`, description });
+    expect(["SL fix . a=b", "SL pictures hub", "SL read .", "SL build . 2>&1 | tail -50", "SL look .", "SL final . 2>&1 | tail -15"].map((c) => progressStep(step(c)))).toEqual([2, 1, 2, 4, 4, 5]);
+    expect(step("SL final .", "Render final video with sound")).toMatchObject({ type: "render", label: "Render final video with sound" });
+    expect(progressStep(step("SL kit logos \"build a page\""))).toBe(1);
+    expect(progressStep(step("cat work/words.txt; echo build done"))).toBe(1);
+    expect(progressStep(step("SL final . 2>&1 | tail -8 && SL sheet . | tail -2"))).toBe(5); // the render is what takes the time
+  });
+
   it("follows an agent that chains the style's commands through a variable", () => {
     const L = 'V="/p/edit"; G="/s/graphite/scripts/graphite.mjs"\n';
     const step = (command: string, description: string) => describeStep("Bash", { command, description });

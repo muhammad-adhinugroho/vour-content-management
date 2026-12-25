@@ -31,6 +31,8 @@ const STYLE_COMMANDS: Record<string, [StepDescription["type"], string, number]> 
   voice: ["run", "Transcribing the voice", 2],
   fix: ["run", "Correcting misheard names", 2],
   draft: ["run", "Drafting the scenes", 2],
+  pictures: ["read", "Looking up how scenes are written", 1],
+  read: ["read", "Reading the attached pictures", 2],
   prep: ["run", "Cutting the take", 2],
   cut: ["run", "Cutting the take", 2],
   frame: ["run", "Framing the speaker", 3],
@@ -47,13 +49,16 @@ const STYLE_COMMANDS: Record<string, [StepDescription["type"], string, number]> 
   colour: ["check", "Checking the camera colour", 6],
 };
 
-/** The furthest style command in a shell script, or null. Agents keep the tool in a variable: node "$G" build "$V". */
+/** The furthest style command in a shell script, or null. Agents keep the tool in a variable, node "$G" build "$V", or
+ *  in a function, SL() { node slab.mjs "$@"; }; SL build . */
 export function styleCommand(script: string): (Pick<StepDescription, "type" | "label"> & { step: number }) | null {
   if (!/\b(graphite|lb|slab)\.mjs\b/.test(script)) return null;
   let last: ReturnType<typeof styleCommand> = null;
-  for (const [, tool, name] of script.matchAll(/(?:\b(graphite|lb|slab)\.mjs|\$\{?\w+\}?)["']?\s+([a-z]+)\b/g)) {
+  const wrappers = [...script.matchAll(/\b(\w+)\s*\(\)\s*\{[^}]*\b(?:graphite|lb|slab)\.mjs\b/g)].map(([, name]) => `|\\b${name}`).join("");
+  for (const [, tool, name] of script.matchAll(new RegExp(`(?:\\b(graphite|lb|slab)\\.mjs|\\$\\{?\\w+\\}?${wrappers})["']?\\s+([a-z]+)\\b`, "g"))) {
     if (!Object.hasOwn(STYLE_COMMANDS, name)) continue;
     const [type, label, step] = STYLE_COMMANDS[name];
+    if (last?.step === 5) continue;                       // a render takes nearly all the time of a chain it is in
     if (!last || step >= last.step) last = { type, label: tool ? `${label} (${tool} ${name})` : label, step };
   }
   return last;
