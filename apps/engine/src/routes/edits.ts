@@ -53,7 +53,7 @@ async function getEditRow(id: string) {
 type EditMode = "footage" | "faceless";
 const parseMode = (value: unknown, fallback: EditMode): EditMode =>
   value === "footage" || value === "faceless" ? value : fallback;
-const defaultStyle = (mode: EditMode) => (mode === "faceless" ? "faceless-reel" : "graphite");
+const defaultStyle = (mode: EditMode) => (mode === "faceless" ? "slab" : "graphite");
 
 async function scaffoldOr4xx(c: Context, run: () => ReturnType<typeof scaffoldProjectFromUpload>) {
   try {

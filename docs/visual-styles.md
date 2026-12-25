@@ -12,6 +12,12 @@ Cocok untuk tutorial dan cerita bertahap. Pembicara tampil dengan warna asli, te
 
 Cocok untuk video pendek yang rapi tentang produk atau ide. Wajah tampil 75–80% waktu dengan caption dua kata, dan kata besar atau klip berada di belakang kepala. Lingkaran putih membuka adegan abu-abu terang dengan satu objek yang bergerak sesuai ucapan. Rinciannya ada di `video-skills/Skills-editing-type/library/lightbox/reference/style.md`.
 
+## AI
+
+Gaya bawaan untuk video tanpa wajah: topik AI, tool, repo, dan berita tech dari rekaman suara saja. Kanvas abu-abu terang, satu benda per adegan dengan bayangan panjang ke kanan bawah, dan kalimat yang naik kata demi kata mengikuti suara. Layar asli tampil di papan 3D, produk tampil sebagai logo aslinya, dan hubungan antarproduk digambar dengan garis. Kalau topiknya Claude atau Claude Code, maskotnya ikut berperan: bingung, mengetik, mencari celah, atau memegang sesuatu. Adegan lama dipercepat lalu dipotong saat paling cepat, dan adegan baru meneruskan arahnya sambil melambat.
+
+Lampirkan tangkapan atau rekaman layar bila ada, karena itulah buktinya. Tanpa rekaman suara, videonya tetap bisa disusun dari naskah dengan tempo perkiraan, lalu mengikuti rekaman Anda begitu ditambahkan. Ukuran dan kurvanya ada di `video-skills/Skills-editing-type/library/slab/reference/style.md`.
+
 ## Canvas
 
 Untuk esai visual, tampilkan wajah saat menyatakan gagasan, lalu beri bukti berupa foto, layar, lukisan atau grafik. Pilih satu bentuk utama per gagasan. Paket memakai kertas #eeecf0, tinta #121212, bidang gelap #161818, biru #2148e0 dan garis #1466e0. Gunakan Inter Black untuk kata utama dan Playfair Display italic untuk perubahan nada. Tempatkan kata pendukung kecil pada ruang kosong.

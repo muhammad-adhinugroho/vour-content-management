@@ -21,6 +21,7 @@ describe("describeStep", () => {
     expect(describeStep("shell", { command: 'node "/s/graphite/scripts/graphite.mjs" build "/p/edit" v' })).toMatchObject({ type: "run", label: "Building the page (graphite build)" });
     expect(describeStep("bash", { command: "GRAPHITE_LANG=id node graphite.mjs listen /p --take a.mp4" })).toMatchObject({ type: "run", label: "Transcribing the voice (graphite listen)" });
     expect(describeStep("bash", { command: "node lb.mjs final /p final" })).toMatchObject({ type: "render", label: "Rendering and mixing the final video (lb final)" });
+    expect(describeStep("Bash", { command: 'node "/s/slab/scripts/slab.mjs" voice /p' })).toMatchObject({ type: "run", label: "Transcribing the voice (slab voice)" });
     expect(describeStep("Bash", { command: "npx hyperframes render comp -q delivery" })).toMatchObject({ type: "render", label: "Rendering with HyperFrames" });
     expect(describeStep("Bash", { command: "npx hyperframes snapshot comp --at 1,2" })).toMatchObject({ type: "check", label: "Taking preview snapshots" });
     expect(describeStep("Bash", { command: "python transcribe.py /p --src work/voice.wav" })).toMatchObject({ type: "run", label: "Transcribing the voice" });
@@ -44,6 +45,7 @@ describe("describeStep", () => {
       run("node lb.mjs sheet /p out/final.mp4"),
     ];
     expect(steps.map(progressStep)).toEqual([1, 1, 1, 2, 2, 3, 4, 4, 5, 6]);
+    expect(["new", "voice", "draft", "build", "look", "final", "sheet"].map((c) => progressStep(run(`SL="node /s/slab.mjs"; $SL ${c} /p`)))).toEqual([1, 2, 2, 4, 4, 5, 6]);
     expect(styleCommand("node build.mjs /p")).toBeNull();
   });
 

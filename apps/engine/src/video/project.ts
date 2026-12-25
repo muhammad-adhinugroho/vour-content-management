@@ -273,13 +273,24 @@ function extractSfxBlocks(rootDir: string): TimelineBlock[] {
   const items = Array.isArray(raw) ? raw : Array.isArray(raw.cues) ? raw.cues : [];
   return items.map((c: any, i: number) => ({
     id: `sfx-${i}`,
-    label: path.basename(String(c.file ?? c.sfx ?? "sfx"), path.extname(String(c.file ?? ""))).slice(0, 20),
+    label: path.basename(String(c.file ?? c.sfx ?? c.k ?? "sfx"), path.extname(String(c.file ?? ""))).slice(0, 20),
     start: Number(c.at ?? c.t ?? c.start ?? 0),
     duration: Number(c.max_dur ?? c.dur ?? 0.45),
   }));
 }
 
 function extractScenesBlocks(rootDir: string, entries: CompositionMeta[], totalDur: number): TimelineBlock[] {
+  // Slab's build writes its scenes out: they are tied to words, so their times are not in scenes.js.
+  const built = readJsonSafe<Array<{ id?: unknown; label?: unknown; start?: unknown; end?: unknown }>>(path.join(rootDir, "work", "scenes.json"), []);
+  if (Array.isArray(built) && built.length) {
+    return built.map((s, i) => ({
+      id: `slab-${i}`,
+      label: String(s.label || s.id || "Scene"),
+      start: Number(s.start) || 0,
+      duration: Math.max(0.3, (Number(s.end) || 0) - (Number(s.start) || 0)),
+    }));
+  }
+
   // 1. Graphite PLAN.cards
   const planFile = [
     path.join(rootDir, "comp", "assets", "plan.js"),
@@ -345,13 +356,11 @@ function extractScenesBlocks(rootDir: string, entries: CompositionMeta[], totalD
     : [];
 }
 
+/** Whether what was made from a file is still its picture or sound: an agent renders an edit again after every revision. */
+const isCurrent = (made: string, source: string | undefined) => !source || statSync(made).mtimeMs >= statSync(source).mtimeMs;
+
 async function computeWaveform(rootDir: string, bars = 220): Promise<number[]> {
   const cacheFile = path.join(rootDir, ".final-phase-lite", "waveform.json");
-  if (existsSync(cacheFile)) {
-    const cached = readJsonSafe<number[] | null>(cacheFile, null);
-    if (Array.isArray(cached) && cached.length > 0) return cached;
-  }
-
   const audioCandidates = [
     path.join(rootDir, "work", "final_mix.wav"),
     path.join(rootDir, "work", "mix.wav"),
@@ -361,6 +370,10 @@ async function computeWaveform(rootDir: string, bars = 220): Promise<number[]> {
     path.join(rootDir, "raw", "take.mp4"),
   ];
   const src = audioCandidates.find((p) => existsSync(p));
+  if (existsSync(cacheFile) && isCurrent(cacheFile, src)) {
+    const cached = readJsonSafe<number[] | null>(cacheFile, null);
+    if (Array.isArray(cached) && cached.length > 0) return cached;
+  }
   if (!src) return [];
 
   try {
@@ -397,19 +410,19 @@ async function computeWaveform(rootDir: string, bars = 220): Promise<number[]> {
 
 async function ensureFilmstrip(rootDir: string, videos: VideoFileMeta[], duration: number): Promise<string[]> {
   const stripDir = path.join(rootDir, ".final-phase-lite", "strip");
-  if (existsSync(stripDir)) {
-    const files = readdirSync(stripDir)
-      .filter((f) => f.endsWith(".jpg"))
-      .sort();
-    if (files.length >= 4) return files.map((f) => `.final-phase-lite/strip/${f}`);
-  }
-
   // Prefer existing rendered mp4 or raw footage for fast ffmpeg strip
   const videoSrc =
     videos.find((v) => v.kind === "final")?.path ||
     videos.find((v) => v.kind === "render")?.path ||
     videos.find((v) => v.kind === "raw")?.path ||
     videos[0]?.path;
+
+  if (existsSync(stripDir)) {
+    const files = readdirSync(stripDir)
+      .filter((f) => f.endsWith(".jpg"))
+      .sort();
+    if (files.length >= 4 && isCurrent(path.join(stripDir, files[0]), videoSrc && path.join(rootDir, videoSrc))) return files.map((f) => `.final-phase-lite/strip/${f}`);
+  }
 
   if (!videoSrc || duration <= 0) {
     // Fallback to existing contact sheets if available

@@ -1,0 +1,210 @@
+// comp/scenes.js + work/words.json -> comp/index.html, a HyperFrames composition. node build.mjs <project dir>
+import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { basename, join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { ASSET_KIT, KIT_DIR, MASCOTS, SKILL, die, isMain, objectWords, probe, run } from './env.mjs';
+import { PlanError, makePlan } from '../template/plan.js';
+import { needs, spotOf } from '../template/slab.js';
+import { named } from './draft.mjs';
+import { askPage } from './page.mjs';
+const { BRAND_CATALOG, brandInfo, findBrands } = await import(pathToFileURL(join(ASSET_KIT, 'brands.mjs')).href);
+const { isPicture, logoOf, stageTech } = await import(pathToFileURL(join(ASSET_KIT, 'tech.mjs')).href);
+
+const RUNTIME = ['motion.js', 'plan.js', 'slab.js', 'visuals.js', 'stage.js', 'slab.css'];
+const json = (file, fallback) => (existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : fallback);
+/** Words that point at a product only by the way ("repo", "next"): no advice about a missing logo for these. */
+const LOOSE = new Set(['repo', 'repository', 'open source', 'commit', 'branch', 'container', 'terminal', 'shell', 'next', 'nest', 'cursor', 'cloud code', 'copilot', 'manus', 'react', 'runway', 'swift', 'reels']);
+
+/* ------------------------------------------------------------ marks */
+
+const parts = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+const light = (hex) => { const [r, g, b] = parts(hex); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+const colourful = (hex) => { const p = parts(hex); return Math.max(...p) - Math.min(...p) > 0.25; };
+
+/**
+ * How a logo stands on a white badge, always in the brand's own colours: a coloured drawing as it is, a one-colour mark in
+ * whichever of its two colours is dark enough to read, and a coloured drawing made for a dark tile together with its tile.
+ */
+export function logoOnWhite({ ink, tile, fit }) {
+  if (!ink) return light(tile) > 0.8 ? { tile: false } : { tile: true };
+  if (fit === 1) return { tile: true };
+  return { tile: false, paint: light(ink) < 0.72 ? ink : light(tile) < 0.72 ? tile : '#000000' };
+}
+
+function stageMark(id, comp, tech, objects) {
+  const [, kind, name] = /^(?:(text|icon|logo):)?(.+)$/.exec(id), brand = logoOf(name);
+  if (kind === 'text') return { type: 'text', text: name };
+  if (brand && kind !== 'icon') {
+    const how = logoOnWhite(brand), staged = tech.logos[name], line = [brand.tile, brand.ink].find((c) => c && colourful(c) && light(c) < 0.8);
+    let src = how.tile ? staged.tileSrc : staged.src;
+    if (how.paint && how.paint.toLowerCase() !== brand.ink.toLowerCase()) {
+      src = staged.src.replace('.svg', '-mark.svg');
+      writeFileSync(join(comp, src), readFileSync(join(comp, staged.src), 'utf8').replaceAll(brand.ink, how.paint));
+    }
+    return { type: 'logo', src, tileSrc: staged.tileSrc, tile: how.tile, title: brand.title, ...(line ? { line } : {}) };
+  }
+  if (isPicture(name)) return { type: 'picture', src: tech.pictures[basename(name)].src };
+  return objects[name] && kind !== 'icon' ? { type: 'object', ...objects[name] } : { type: 'icon', id: name };
+}
+
+/* ------------------------------------------------------------ the creator's caption edits */
+
+/** What was changed or deleted in the Studio timeline since the last build, moved onto the new captions. */
+export function keepCaptionEdits(fresh, was, now) {
+  if (!was || !now) return { caps: fresh, kept: 0, lost: [] };
+  const left = new Map(now.map((c) => [c.i, c]));
+  const edits = was.map((from) => ({ from, cap: left.get(from.i) ?? null })).filter(({ from, cap }) => !cap || ['w', 's', 'e'].some((k) => from[k] !== cap[k]));
+  let kept = 0;
+  const caps = fresh.flatMap((cap) => {
+    const n = edits.findIndex(({ from }) => from.w === cap.w && Math.abs(from.s - cap.s) < 1.5);
+    if (n < 0) return [cap];
+    const [{ from, cap: to }] = edits.splice(n, 1);
+    kept++;
+    return to ? [{ ...cap, w: to.w, s: Math.max(0, cap.s + to.s - from.s), e: cap.e + to.e - from.e, last: cap.e + to.e - from.e }] : [];
+  });
+  return { caps, kept, lost: edits.map((e) => e.cap?.w ?? `(deleted) ${e.from.w}`) };
+}
+/** Line icons in a picture although the style has a solid object for the same word. ids: the marks as written. */
+export const flatIcons = (ids, isFlat) => ids.filter((id) => !id.startsWith('icon:') && isFlat(id)).flatMap((id) => {
+  const solid = objectWords().find((o) => id.split('-').some((w) => o.words.includes(w)));
+  return solid ? [`"${id}" is a flat line icon among solid things. The object "${solid.id}" fits better (icon:${id} keeps the icon).`] : [];
+});
+/** What the user attached and is not on screen, or too little: the references show screens 40% of the time. scenes: of the plan. */
+export function attachedAdvice(scenes, files) {
+  const on = (sc) => (sc.show?.file ? [sc.show.file] : (sc.show?.files ?? []).map((f) => f.mark)).some((f) => files.includes(f)), long = (list) => list.reduce((s, sc) => s + sc.end - sc.start, 0);
+  const shown = JSON.stringify(scenes.map((sc) => [sc.show, sc.corners, sc.ghost])), share = Math.round((100 * long(scenes.filter(on))) / long(scenes));
+  const out = files.filter((f) => !shown.includes(JSON.stringify(f))).map((f) => `${f} is attached but no scene shows it.`);
+  if (files.length && !out.length && share < 20) out.push(`the attached material is on screen ${share}% of the time, in the references 40%. Show another part of it where it proves what is said.`);
+  return out;
+}
+/** The objects of this style and the mascots on this computer: {id: {w, h, dir}}, 720 px on the longest side, each with a picture of its shadow. */
+const OBJECTS = join(SKILL, 'assets', 'objects'), SHADOW_ROOM = 170;
+export const objectSizes = () => Object.fromEntries([OBJECTS, MASCOTS].flatMap((dir) => Object.entries(json(join(dir, 'sizes.json'), {})).map(([id, [w, h]]) => [id, { w, h, dir }])));
+const CAPS = /const caps = (\[.*?\]);\n/s;
+
+/* ------------------------------------------------------------ build */
+
+export async function build(dir) {
+  const comp = join(dir, 'comp'), work = join(dir, 'work'), assets = join(comp, 'assets'), scenesFile = join(comp, 'scenes.js');
+  const transcript = json(join(work, 'words.json'), null), words = Array.isArray(transcript) ? transcript : transcript?.words;
+  if (!words?.length) die('no work/words.json yet. Run  slab.mjs voice <dir>  first.');
+  if (!existsSync(scenesFile)) die('no comp/scenes.js yet. Run  slab.mjs draft <dir>  or copy one from examples/.');
+  mkdirSync(assets, { recursive: true });
+  for (const f of RUNTIME) copyFileSync(join(SKILL, 'template', f), join(comp, f));
+  for (const d of ['fonts', 'vendor']) cpSync(join(SKILL, 'assets', d), join(d === 'fonts' ? comp : assets, d), { recursive: true });
+  writeFileSync(join(comp, 'package.json'), JSON.stringify({ name: 'slab-edit', private: true, type: 'module' }));
+
+  const { scenes, handle } = await import(`${pathToFileURL(scenesFile).href}?t=${Date.now()}`).catch((e) => die(`comp/scenes.js cannot be read: ${e.message}`));
+  if (!Array.isArray(scenes)) die('comp/scenes.js must have  export const scenes = [...]');
+
+  // what the scenes name, sorted into logos, pictures, icons and recordings
+  const want = needs(scenes), icons = json(join(KIT_DIR, 'manifest.json'), { icons: {} }).icons;
+  const find = (file) => [join(dir, 'assets', 'media', file), join(dir, file)].find((f) => existsSync(f)) ?? die(`no file ${file} in assets/media. A mark that is only letters is written text:${file}`);
+  const names = want.marks.map((id) => id.replace(/^(icon|logo):/, '')), logos = [], pictures = new Set(), sizes = objectSizes(), things = new Set(want.objects);
+  // small marks in front of a list are line icons; anywhere else an object of the style comes before an icon of the same name
+  const listed = new Set(scenes.flatMap((sc) => [...String(sc.say).matchAll(/^\s*:([\w-]+):\s/gm)].map((m) => m[1])));
+  const isIcon = (id, name) => icons[name] && (id.startsWith('icon:') || listed.has(id) || !sizes[name]);
+  for (const o of want.objects) if (!sizes[o]) die(`no object "${o}"${o.startsWith('clawd') ? ': the mascot\'s poses are in assets/Mascots of the project, or not on this computer' : ''}. There are: ${Object.keys(sizes).join(', ')}`);
+  want.marks.forEach((id, i) => {
+    if (id.startsWith('text:')) return;
+    if (brandInfo(names[i]) && !id.startsWith('icon:')) logos.push(names[i]);
+    else if (isPicture(names[i])) pictures.add(find(names[i]));
+    else if (isIcon(id, names[i])) return;
+    else if (sizes[names[i]] && !id.startsWith('icon:')) things.add(names[i]);
+    else die(`"${id}" is not a logo, an object, an icon or a picture. ${findBrands(names[i]).slice(0, 3).map((b) => `Logo: ${b.id}. `).join('')}Look with  slab.mjs kit logos|objects|icons <words>, or write letters as text:${names[i]}`);
+  });
+  for (const f of want.media) if (isPicture(f)) pictures.add(find(f));
+  if (scenes.some((s) => s.show?.window === 'repo')) logos.push('github');
+  let credits;
+  try { credits = stageTech(comp, { logos, pictures: [...pictures] }, { root: dir, cacheDir: join(work, 'lines') }); } catch (e) { die(e.message); }
+  const { TECH } = await import(`${pathToFileURL(join(assets, 'tech', 'tech-data.js')).href}?t=${Date.now()}`);
+  const wanted = names.filter((n, i) => !want.marks[i].startsWith('text:') && !logos.includes(n) && isIcon(want.marks[i], n));
+  rmSync(join(assets, 'objects'), { recursive: true, force: true }); mkdirSync(join(assets, 'objects'), { recursive: true });
+  const objects = Object.fromEntries([...things].map((id) => {
+    for (const f of [`${id}.webp`, `${id}-cast.webp`]) copyFileSync(join(sizes[id].dir, f), join(assets, 'objects', f));
+    return [id, { w: sizes[id].w, h: sizes[id].h, room: SHADOW_ROOM, src: `assets/objects/${id}.webp`, cast: `assets/objects/${id}-cast.webp` }];
+  }));
+  rmSync(join(assets, 'kit'), { recursive: true, force: true });
+  if (wanted.length) run(process.execPath, [join(ASSET_KIT, 'kit.mjs'), 'stage', comp, '--icons', [...new Set(wanted)].join(',')], { stdio: ['ignore', 'ignore', 'inherit'] });
+
+  const marks = Object.fromEntries([...want.marks, ...(logos.includes('github') ? ['github'] : [])].map((id) => [id, listed.has(id) && wanted.includes(id) ? { type: 'icon', id } : stageMark(id, comp, TECH, objects)]));
+  const media = Object.fromEntries(want.media.map((f) => { const file = find(f), p = probe(file); return [f, { ...p, file, ...(p.video ? {} : TECH.pictures[basename(file)]) }]; }));
+
+  // the plan: the first run finds the times of the captions, the second carries the creator's changes to them
+  const said = new Set(named(words).filter((b) => b.said.length > 4 && !LOOSE.has(b.said)).map((b) => b.id));
+  const brands = Object.fromEntries(BRAND_CATALOG.filter((b) => said.has(b.id) || logos.includes(b.id)).map((b) => [b.id, { title: b.title, words: [b.title, ...b.words], said: said.has(b.id) }]));
+  const voice = join(work, 'voice.wav'), data = { words: words.map(({ w, s, e }) => ({ w, s, e })), dur: existsSync(voice) ? probe(voice).dur + 0.35 : 0, brands };
+  let plan, edits;
+  try {
+    plan = makePlan(scenes, data);
+    const page = existsSync(join(comp, 'index.html')) ? CAPS.exec(readFileSync(join(comp, 'index.html'), 'utf8')) : null;
+    edits = keepCaptionEdits(plan.caps, json(join(work, 'caps.json'), null), page && JSON.parse(page[1]));
+    writeFileSync(join(work, 'caps.json'), JSON.stringify(plan.caps));
+    plan = makePlan(scenes, { ...data, caps: edits.caps });
+  } catch (e) { if (e instanceof PlanError) die(e.message); throw e; }
+
+  const { findPhrases } = await import(pathToFileURL(join(assets, 'tech', 'screen.js')).href);
+  for (const { id, show } of plan.scenes) for (const [key, words] of ['focus', 'select'].flatMap((k) => (show?.[k] ?? []).map(([w]) => [k, w]))) {
+    const wrong = (why) => die(`scene "${id}": ${why}`);
+    if (show.lines && key === 'select') { if (!show.lines.some(([l]) => l.includes(words))) wrong(`"${words}" is not in one line of "${show.title}"`); }
+    else if (show.window && key === 'focus') wrong('focus moves in on a screenshot. In code and terminals, select marks the words.');
+    else if (show.file && media[show.file].video) wrong(`${key} reads a screenshot. In a recording, move in with zoom: [['word', x, y, 2]].`);
+    else if (show.file) { try { spotOf(media[show.file], words, findPhrases); } catch (e) { wrong(e.message); } }
+  }
+
+  // recordings, cut to the seconds they are on screen
+  rmSync(join(assets, 'shots'), { recursive: true, force: true });
+  const clips = plan.scenes.flatMap((sc) => (sc.show?.kind === 'slab' && media[sc.show.file]?.video ? [{ id: `${sc.index}`, sc, file: sc.show.file, ...sc.show }]
+    : sc.show?.kind === 'phones' ? sc.show.files.map((f, k) => ({ id: `${sc.index}-${k}`, sc, file: f.mark, from: f.from, speed: f.speed })).filter((c) => media[c.file].video) : []));
+  const notes = [];
+  for (const c of clips) {
+    const m = media[c.file], long = c.sc.end - c.sc.start, from = c.from ?? 0, speed = c.speed ?? 1, out = join(assets, 'shots', `${c.id}.mp4`);
+    mkdirSync(join(assets, 'shots'), { recursive: true });
+    if (from + long * speed > m.dur + 0.05) notes.push(`scene "${c.sc.id}": ${c.file} ends ${(from + long * speed - m.dur).toFixed(1)} s early, its last frame stays. Start earlier (from) or play slower (speed).`);
+    run('ffmpeg', ['-v', 'error', '-y', '-ss', String(from), '-i', m.file, '-an', '-vf', `setpts=(PTS-STARTPTS)/${speed},fps=30,scale='min(1600,iw)':-2,tpad=stop_mode=clone:stop_duration=${long.toFixed(2)}`, '-t', long.toFixed(3), '-c:v', 'libx264', '-crf', '15', '-g', '15', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', out]);
+  }
+  const videos = clips.map((c, i) => `<div class="rec" id="rec-${c.id}"><video id="clip-${c.id}" class="clip" src="assets/shots/${c.id}.mp4" data-start="${c.sc.start.toFixed(4)}" data-duration="${(c.sc.end - c.sc.start).toFixed(4)}" data-track-index="${2 + i}" muted playsinline></video></div>`).join('\n');
+
+  const page = { words: data.words, dur: data.dur, brands, marks, objects, media: Object.fromEntries(Object.entries(media).map(([f, { file, ...m }]) => [f, m])) };
+  writeFileSync(join(comp, 'index.html'), `<!doctype html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=1080, height=1920"><title>Slab</title>
+<script>window.__hfTimelinesBuilding = true; // the renderer waits until stage.js has loaded fonts and pictures</script>
+<script src="assets/vendor/gsap.min.js"></script>
+<link rel="stylesheet" href="assets/tech/screen.css"><link rel="stylesheet" href="slab.css"></head>
+<body><div id="root" data-composition-id="main" data-start="0" data-duration="${plan.dur.toFixed(4)}" data-width="1080" data-height="1920">
+<div id="media">${videos}</div><div id="scenes"></div><div id="dim"></div></div>
+<script type="module">
+import { start } from './stage.js';
+import * as edit from './scenes.js';
+// one entry per written line; the Studio timeline edits these, and the next build keeps what was changed
+const caps = ${JSON.stringify(edits.caps)};
+start(edit, { ...${JSON.stringify(page).replaceAll('</', '<\\/')}, caps }).then(({ timeline }) => {
+  // last: the renderer may seek the moment the timeline is there
+  window.__timelines = window.__timelines || {};
+  window.__timelines["main"] = timeline;
+  window.__hfTimelinesBuilding = false;
+  window.dispatchEvent(new Event('hf-timelines-built'));
+}).catch((e) => { window.__hfStartupError = String(e?.message ?? e); throw e; });
+</script></body></html>
+`);
+  writeFileSync(join(comp, 'hyperframes.json'), JSON.stringify({ $schema: 'https://hyperframes.heygen.com/schema/hyperframes.json', paths: { blocks: 'compositions', components: 'compositions/components', assets: 'assets' }, media: { autoProxy: true }, authoringSkill: 'general-video' }, null, 1));
+  // for the Studio timeline and the mixer
+  const label = (sc) => sc.pages.flatMap((p) => [...p.above, ...p.below]).flatMap((b) => b.units.flatMap((u) => u.words)).filter((w) => !w.hidden).map((w) => w.text).join(' ').slice(0, 60);
+  writeFileSync(join(work, 'scenes.json'), JSON.stringify(plan.scenes.map((sc) => ({ id: sc.id, label: label(sc) || sc.id, start: sc.start, end: sc.end, cut: sc.cut, show: sc.show?.kind ?? 'text' })), null, 1));
+  writeFileSync(join(work, 'cues.json'), JSON.stringify(plan.cues));
+
+  const attached = json(join(dir, 'assets', 'media', 'attachments.json'), { attachments: [] }).attachments.filter((a) => a.kind !== 'text').map((a) => a.file);
+  const solid = needs(scenes.map((sc) => ({ ...sc, say: '', show: sc.show && { ...sc.show, carry: undefined } }))).marks;      // not the small ones in lists and on lines
+  if (edits.lost?.length) notes.push(`these caption edits had no line to go to and are gone: ${edits.lost.join(' / ')}`);
+  return { plan, credits, kept: edits.kept, notes: [...plan.warnings, ...attachedAdvice(plan.scenes, attached), ...flatIcons(solid, (id) => marks[id].type === 'icon'), ...notes] };
+}
+
+if (isMain(import.meta.url)) {
+  const dir = resolve(process.argv[2] ?? die('usage: node build.mjs <project dir>'));
+  const { plan, credits, kept, notes } = await build(dir), page = await askPage(join(dir, 'comp'));
+  if (page?.error) die(`the page cannot be drawn: ${page.error}`);
+  for (const sc of plan.scenes) console.log(`${sc.start.toFixed(2).padStart(6)}  ${(sc.end - sc.start).toFixed(1).padStart(4)} s  ${sc.cut.padEnd(5)} ${sc.id.padEnd(16)} ${sc.show?.kind ?? 'text'}`);
+  console.log(`built comp/index.html: ${plan.scenes.length} scenes, ${plan.dur.toFixed(1)} s, ${plan.cues.length} sounds${kept ? `, ${kept} caption edits from the timeline kept` : ''}`);
+  for (const n of [...notes, ...(page?.notes ?? [])]) console.log(`! ${n}`);
+  if (credits.length) console.log(`credits for the video's description:\n  ${credits.join('\n  ')}`);
+}

@@ -1,0 +1,83 @@
+@font-face { font-family: 'InterTight'; src: url('fonts/InterTight-Var.woff2') format('woff2'); font-weight: 100 900; }
+:root { --ink: #252525; --canvas: #f2f2f2; }
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { overflow: hidden; background: var(--canvas); }
+#root { position: relative; width: 1080px; height: 1920px; overflow: hidden; background: var(--canvas); color: var(--ink); font-family: 'InterTight', sans-serif; }
+#media { position: absolute; inset: 0; visibility: hidden; overflow: hidden; }
+#scenes, .scene { position: absolute; inset: 0; }
+.scene { transform-origin: 50% 46%; }
+/* the blur cut: the canvas stays light in the middle and greys towards the edges */
+#dim { position: absolute; inset: 0; opacity: 0; pointer-events: none; background: radial-gradient(ellipse 78% 62% at 50% 50%, rgba(0,0,0,0) 0%, rgba(0,0,0,.05) 45%, rgba(0,0,0,.21) 100%); }
+.handle { position: absolute; left: 0; right: 0; top: 1640px; text-align: center; font-size: 46px; font-weight: 600; letter-spacing: -.02em; color: rgba(0,0,0,.2); }
+
+/* text */
+.measure { position: absolute; visibility: hidden; font-size: 100px; white-space: nowrap; }
+.measure .w { position: static; display: inline-block; font-size: 100px; padding: 0; margin: 0; }
+/* room at both sides, or Safari cuts off what leans out of the last letter */
+.w { position: absolute; white-space: pre; line-height: 1; font-weight: 400; letter-spacing: -.036em; padding: 0 .16em; margin-left: -.16em; }
+.w.m { font-weight: 500; }
+.w.b { font-weight: 700; letter-spacing: -.04em; }
+.w.i { font-style: italic; font-weight: 600; }
+.w.title { font-weight: 700; letter-spacing: -.045em; }
+.w.on-label { color: #fff; font-weight: 560; letter-spacing: -.026em; }
+.letter { display: inline-block; transform-origin: 50% 58%; }
+.bullet { position: absolute; } .bullet svg { display: block; width: 100%; height: 100%; }
+.label { position: absolute; background: var(--ink); } .label-in { position: absolute; inset: 0; overflow: hidden; }
+.under { position: absolute; } .under svg { display: block; overflow: visible; }
+
+/* solid things */
+.visual { position: absolute; transform-origin: 50% 50%; }
+.solid { position: absolute; background: #fff; }
+.solid.dark { background: var(--ink); }
+/* its own layer, or the bar of a window comes out on top of the cracks */
+.view { position: absolute; overflow: hidden; border-radius: 17px; background-color: #fff; isolation: isolate; }
+.view.code, .view.terminal { background: #1e1e1e; }
+.page { position: absolute; left: 0; top: 0; transform-origin: 0 0; background-size: 100% 100%; }
+.selected { position: absolute; background: rgba(48, 120, 255, .34); }
+.selected.turned { background: #fff; mix-blend-mode: difference; }
+.picked { position: absolute; background: #fff; color: #1e1e1e; white-space: pre; }
+.rec { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.rec video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; }
+.cracks { position: absolute; inset: 0; overflow: hidden; } .cracks svg { display: block; width: 100%; height: 100%; }
+.wires { position: absolute; left: 0; top: 0; overflow: visible; transform-origin: 50% 50%; }
+.mark { position: absolute; left: 50%; top: 50%; background-size: 100% 100%; overflow: hidden; }
+/* the icon kit shows its canvases itself; here they follow the badge they sit on */
+.mark canvas { display: block; width: 100%; height: 100%; visibility: inherit !important; }
+.mark.letters { display: flex; align-items: center; justify-content: center; font-weight: 700; letter-spacing: -.04em; overflow: visible; white-space: nowrap; }
+.cursor { position: absolute; transform-origin: 18% 8%; } .cursor svg { display: block; width: 100%; height: 100%; }
+.ghost { position: absolute; width: 0; height: 0; opacity: .055; }
+.corner { position: absolute; width: 0; height: 0; } .corner svg { position: absolute; left: -215px; top: -301px; width: 430px; height: 602px; }
+.grid { position: absolute; } .grid svg { display: block; width: 100%; height: 100%; }
+.grid line { stroke: #cdcdcd; stroke-width: 2.4; stroke-dasharray: 5 7; } .grid circle { fill: #c6c6c6; }
+
+/* the objects of this style, each with its shadow in a second picture */
+.thing { position: absolute; transform-origin: 50% 60%; } .thing-turn { position: absolute; inset: 0; transform-origin: 50% 82%; }
+.says { position: absolute; line-height: 1; font-weight: 800; color: var(--ink); -webkit-text-stroke: .13em #fff; paint-order: stroke fill; transform-origin: 40% 90%; filter: drop-shadow(5px 6px 4px rgba(0,0,0,.24)); }
+.tag { position: absolute; left: 28px; top: 0; width: max-content; line-height: 78px; white-space: nowrap; font-size: 42px; font-weight: 600; letter-spacing: -.02em; }
+.thing-cast, .thing-body { position: absolute; left: 0; top: 0; background-size: 100% 100%; } .thing-body { width: 100%; height: 100%; }
+
+/* pictures */
+.step { position: absolute; font-size: 76px; line-height: 88px; font-weight: 500; letter-spacing: -.035em; white-space: nowrap; }
+.carried { position: absolute; background: var(--canvas); border-radius: 18px; }
+.note { position: absolute; top: 58px; right: 44px; } .note-title { font-size: 47px; font-weight: 700; letter-spacing: -.03em; line-height: 1.2; } .note-text { font-size: 39px; line-height: 1.25; letter-spacing: -.02em; color: #6a6a6a; }
+.month { position: absolute; left: 0; right: 0; top: 0; height: 132px; z-index: 20; background: var(--ink); color: #fff; font-size: 62px; font-weight: 600; letter-spacing: -.02em; display: flex; align-items: center; justify-content: center; }
+.sheet { position: absolute; left: 0; right: 0; top: 132px; bottom: 0; background: #fff; transform-origin: 50% 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.day { font-size: 268px; line-height: 1; font-weight: 700; letter-spacing: -.055em; font-variant-numeric: tabular-nums; } .year { font-size: 52px; line-height: 1; font-weight: 500; color: #8a8a8a; letter-spacing: -.01em; }
+.meter-label { position: absolute; left: 50px; top: 40px; font-size: 54px; line-height: 1.1; font-weight: 600; letter-spacing: -.03em; }
+.track { position: absolute; border-radius: 33px; background: #e4e4e4; box-shadow: inset 3px 4px 8px rgba(0,0,0,.16); overflow: hidden; }
+.fill { position: absolute; left: 0; top: 0; bottom: 0; min-width: 66px; border-radius: 33px; background: linear-gradient(180deg, #3b3b3b, #1c1c1c); }
+.number { position: absolute; left: 0; right: 0; text-align: center; font-size: 196px; line-height: 1; font-weight: 700; letter-spacing: -.055em; }
+.price-label { position: absolute; left: 0; right: 0; bottom: 54px; text-align: center; font-size: 50px; font-weight: 500; color: #7c7c7c; letter-spacing: -.02em; }
+.typed { position: absolute; left: 56px; right: 56px; top: 50px; font-size: 56px; line-height: 1.24; font-weight: 500; letter-spacing: -.025em; }
+.send { position: absolute; width: 92px; height: 92px; border-radius: 46px; background: #b9b9b9; } .send svg { display: block; }
+.plus { position: absolute; font-size: 74px; line-height: 60px; font-weight: 300; color: #8a8a8a; }
+.rule { position: absolute; left: 42px; height: 13px; border-radius: 7px; background: #dcdcdc; }
+.fold { position: absolute; right: 0; top: 0; width: 74px; height: 74px; border-radius: 0 34px 0 22px; background: linear-gradient(45deg, #d9d9d9 0 50%, var(--canvas) 51%); }
+.ext { transform-origin: 0 100%; position: absolute; left: 34px; bottom: 36px; padding: 0 22px; border-radius: 16px; background: var(--ink); color: #fff; font-size: 54px; line-height: 78px; font-weight: 700; letter-spacing: -.02em; }
+.bar-number, .bar-name { position: absolute; text-align: center; white-space: nowrap; letter-spacing: -.035em; } .bar-number { font-size: 74px; line-height: 84px; font-weight: 700; } .bar-name { font-size: 48px; line-height: 56px; font-weight: 500; }
+
+/* the asset kit's windows, as dark editors on the slab; a repo card stays white */
+.ks { --ks-font: 'InterTight', sans-serif; --ks-radius: 0; --ks-shadow: none; }
+.ks-code, .ks-terminal { --ks-bg: #1e1e1e; --ks-bar: #1e1e1e; --ks-line: #3a3a3a; --ks-ink: #e6e6e6; --ks-dim: #8d8d8d; --ks-key: #6fb3f2; --ks-str: #e2a478; --ks-num: #a8d29a; }
+.ks-code .ks-bar, .ks-terminal .ks-bar { border-bottom-color: #2c2c2c; }
+.badged .ks-bar { padding-left: 184px; }                         /* the badge sits on this corner */

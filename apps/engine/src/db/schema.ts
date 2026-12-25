@@ -59,7 +59,7 @@ export async function initSchema(db: Client = getDb()): Promise<void> {
       id TEXT PRIMARY KEY,
       title TEXT NOT NULL,
       mode TEXT NOT NULL DEFAULT 'faceless',
-      style_slug TEXT NOT NULL DEFAULT 'faceless-reel',
+      style_slug TEXT NOT NULL DEFAULT 'slab',
       project_dir TEXT NOT NULL UNIQUE,
       status TEXT NOT NULL DEFAULT 'draft',
       duration_sec REAL NOT NULL DEFAULT 0,

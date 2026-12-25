@@ -105,7 +105,7 @@ const kit = await mountKit(KIT, { accent: "#2050ff" });
 const tl = gsap.timeline({ paused: true }); tl.to({}, { duration: 4 }); tl.eventCallback("onUpdate", () => kit.renderAt(tl.time()));
 window.__timelines = { main: tl };
 </script></body></html>`);
-  copyFileSync(join(KIT, '../faceless-reel/assets/vendor/gsap.min.js'), join(d, 'assets/gsap.min.js'));
+  copyFileSync(join(KIT, '../Skills-editing-type/library/slab/assets/vendor/gsap.min.js'), join(d, 'assets/gsap.min.js'));
   execFileSync('npx', ['hyperframes', 'snapshot', '.', '--at', '0.5,1.5,2.01', '--no-end', '--keep', '-o', join(d, 'snap')], { cwd: d, stdio: 'ignore' });
   const mean = (t, crop) => { const b = pixels(join(d, 'snap', `at-${t}s.png`), crop); let s = 0; for (let i = 0; i < b.length; i += 4) s += b[i]; return s / (b.length / 4); };
   assert.ok(mean(0.5, '400:400:340:350') > 250, 'nothing before data-at');

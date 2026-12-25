@@ -26,8 +26,9 @@ const execFileAsync = promisify(execFile);
 export const studioRoutes = new Hono();
 studioRoutes.get("/providers", async c => c.json({providers: await providerCatalog(c.req.query("refresh") === "1")}));
 
-/** Shown first, in this order. */
-const FEATURED = ["graphite", "lightbox"];
+/** Shown first, in this order, each with an example. They are made for one kind of edit: a filmed talk, or a voice alone. */
+const FEATURED: Record<string, "footage" | "faceless"> = { graphite: "footage", lightbox: "footage", slab: "faceless" };
+const featured = Object.keys(FEATURED);
 
 studioRoutes.get("/styles", async (c) => {
   const styles: Array<{ slug: string; title: string; group: string; desc: string; skillDir: string; palette?: string[]; modes?: string[]; previews?: string[]; guide?: string }> = [];
@@ -40,11 +41,10 @@ studioRoutes.get("/styles", async (c) => {
       styles.push({
         slug,
         title: title || slug,
-        group: FEATURED.includes(slug) ? "Featured" : "Base Styles",
+        group: featured.includes(slug) ? "Featured" : "Base Styles",
         desc: desc || "",
         skillDir: path.join(EDITING_LIBRARY_ROOT, "library", slug),
-        // Both stage a filmed talk, so they are not offered for faceless edits.
-        ...(FEATURED.includes(slug) ? { modes: ["footage"] } : {}),
+        ...(featured.includes(slug) ? { modes: [FEATURED[slug]] } : {}),
       });
     }
   }
@@ -63,9 +63,8 @@ studioRoutes.get("/styles", async (c) => {
       desc: "Paper, blue ink and editorial typography. Narrated essays, photo sequences and annotated screens in 9:16 or 16:9."});
   }
 
-  // Add standalone faceless-reel, vour-editor, papercut
+  // Add standalone vour-editor, papercut
   for (const [slug, title, desc] of [
-    ["faceless-reel", "Faceless Reel", "9:16 30fps faceless motion-graphics reel with Three.js GLB, Obviously fonts & 71 SFX Pack."],
     ["vour-editor", "Vour Editor", "16:9 fast documentary found-footage edit synced word-by-word."],
     ["papercut", "Papercut", "Graph-paper collage, halftone stickers, red keywords & synthesized SFX."],
   ]) {
@@ -89,12 +88,12 @@ studioRoutes.get("/styles", async (c) => {
 
   const retired = new Set(["canvas", "storyboard", "eclipse", "amethyst"]);
   const guide = path.join(VCM_ROOT, "docs", "visual-styles.md");
-  const rank = (slug: string) => (FEATURED.indexOf(slug) + 1 || FEATURED.length + 1);
+  const rank = (slug: string) => (featured.indexOf(slug) + 1 || featured.length + 1);
   const offered = styles
     .filter((style) => !retired.has(style.slug))
     .sort((a, b) => rank(a.slug) - rank(b.slug))
     .map((style) => {
-      if (!FEATURED.includes(style.slug)) return style;
+      if (!featured.includes(style.slug)) return style;
       const example = path.join(REFS_DIR, "Styles", `${style.title}.mp4`);
       return { ...style, guide, previews: existsSync(example) ? [example] : [] };
     });

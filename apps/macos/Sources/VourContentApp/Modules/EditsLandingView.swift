@@ -64,7 +64,7 @@ struct EditsLandingView: View {
   }
 
   /// The style to select after the mode changes. Another mode's default never carries over
-  /// (faceless-reel into footage, graphite into faceless); a user pick that is still
+  /// (slab into footage, graphite into faceless); a user pick that is still
   /// offered survives. Empty list means not loaded yet.
   static func styleAfterModeChange(current: String, to mode: String, styles: [JSON]) -> String {
     let fallback = defaultStyle(for: mode)
@@ -77,10 +77,10 @@ struct EditsLandingView: View {
   }
 
   static func defaultStyle(for mode: String) -> String {
-    mode == "faceless" ? "faceless-reel" : "graphite"
+    mode == "faceless" ? "slab" : "graphite"
   }
 
-  /// Chip order follows the engine list (Graphite and Lightbox first); the current pick stays visible.
+  /// Chip order follows the engine list (its featured styles first); the current pick stays visible.
   static func chipOrder(_ styles: [JSON], selected: String) -> [String] {
     var order = [String]()
     for slug in styles.map({ $0.text("slug") }) where !order.contains(slug) { order.append(slug) }

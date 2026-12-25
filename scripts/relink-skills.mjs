@@ -17,8 +17,12 @@ const BASE_STYLES = [
   "gym-edits",
   "lightbox",
   "skylight",
+  "slab",
   "vlog-edits",
 ];
+
+/** Styles another one replaced. Their folders stay for old projects, but no agent should find them by itself. */
+const REPLACED = { "faceless-reel": "slab" };
 
 const targets = new Map();
 for (const s of BASE_STYLES) {
@@ -27,7 +31,6 @@ for (const s of BASE_STYLES) {
 
 // Standalone editors shipped in video-skills/
 targets.set("vour-editor", path.join(VCM_ROOT, "video-skills", "VourEditor", "skill", "vour-editor"));
-targets.set("faceless-reel", path.join(VCM_ROOT, "video-skills", "faceless-reel"));
 
 // Check custom reverse-engineered styles inside library if any exist
 const customFile = path.join(VCM_ROOT, "video-skills", "Skills-editing-type", "profiles", "custom-styles.json");
@@ -72,6 +75,22 @@ for (const rootDir of roots) {
       }
       symlinkSync(target, linkPath, "dir");
       console.log(`LINKED: ${linkPath} -> ${target}`);
+    }
+  }
+  // Only a link into this repository is taken away; a folder or a link of the user's own stays.
+  for (const [name, successor] of Object.entries(REPLACED)) {
+    const linkPath = path.join(rootDir, name);
+    let old = null;
+    try {
+      if (lstatSync(linkPath).isSymbolicLink()) old = path.resolve(path.dirname(linkPath), readlinkSync(linkPath));
+    } catch {}
+    if (!old?.startsWith(VCM_ROOT + path.sep)) continue;
+    if (CHECK_ONLY) {
+      console.error(`REPLACED BY ${successor}: ${linkPath}`);
+      issues++;
+    } else {
+      unlinkSync(linkPath);
+      console.log(`UNLINKED: ${linkPath} (replaced by ${successor})`);
     }
   }
 }

@@ -57,7 +57,7 @@ with TemporaryDirectory() as temp:
     assert 'asked None' in out and f'terms {TERMS}' in out,out
     whole_names(temp,'papercut')
 
-# Vour Editor and Faceless Reel: Parakeet (through HyperFrames) hears European languages only and turns the rest into
+# Vour Editor and Slab: Parakeet (through HyperFrames) hears European languages only and turns the rest into
 # nonsense, so faster-whisper, borrowed from the Graphite or Lightbox install, names the language and hears the rest.
 NPX='''#!/bin/sh
 echo "hyperframes $*" >> "$LOG"

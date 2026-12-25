@@ -221,7 +221,7 @@ topicsRoutes.post("/:id/launch", async (c) => {
     return c.json({ ok: true, target: "carousel", id: carId });
   }
 
-  const styleSlug = String(body.styleSlug || "faceless-reel");
+  const styleSlug = String(body.styleSlug || "slab");
   const scaffolded = await scaffoldProjectFromUpload({
     title: String(topic.title),
     mode: "faceless",

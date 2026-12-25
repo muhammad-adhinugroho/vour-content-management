@@ -82,21 +82,22 @@ describe("@vcm/engine API & integration", () => {
     expect(detail.edit).toMatchObject({styleSlug: "canvas", agent: "codex", modelId: "custom-model"});
   });
 
-  it("offers Graphite and Lightbox first, short style names, and no retired style", async () => {
+  it("offers Graphite, Lightbox and AI first, short style names, and no retired style", async () => {
     const {cpSync} = await import("node:fs");
     const repoRoot = path.resolve(import.meta.dirname, "../../..");
-    for (const rel of ["profiles/styles.txt", "library/graphite", "library/lightbox"]) {
+    for (const rel of ["profiles/styles.txt", "library/graphite", "library/lightbox", "library/slab"]) {
       const file = path.join("video-skills/Skills-editing-type", rel);
       cpSync(path.join(repoRoot, file), path.join(tempDir, file), {recursive:true});
     }
     const {styles} = await (await app.request("/api/studio/styles")).json();
-    expect(styles.slice(0, 2)).toMatchObject([
+    expect(styles.slice(0, 3)).toMatchObject([
       {slug:"graphite", title:"Graphite", group:"Featured", modes:["footage"]},
       {slug:"lightbox", title:"Lightbox", group:"Featured", modes:["footage"]},
+      {slug:"slab", title:"AI", group:"Featured", modes:["faceless"]},
     ]);
     const titles = Object.fromEntries(styles.map((s: {slug: string; title: string}) => [s.slug, s.title]));
     expect(titles).toMatchObject({eyeshine: "Horor", "gym-edits": "Olahraga", skylight: "Podcast", "vlog-edits": "Vlog"});
-    for (const gone of ["vour-adaptive", "canvas", "storyboard", "eclipse", "cortex", "amethyst"]) {
+    for (const gone of ["vour-adaptive", "canvas", "storyboard", "eclipse", "cortex", "amethyst", "faceless-reel"]) {
       expect(titles).not.toHaveProperty(gone);
     }
   });

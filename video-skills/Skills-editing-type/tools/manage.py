@@ -100,8 +100,11 @@ for name,s in styles.items():
     body=src.split('\n---\n',1)[1].lstrip()
     header,body=body.split('\n',1)
     refs=[v for v in videos.values() if name in v['styles']]
+    # a style that brings all its own material has no local list to choose from
+    local=bool(refs) or any(name in (a['primary'],a['alternate']) for a in assets)
     notes=['## Panduan proyek Vour Content Management','',s['guide'],'',
-           'Baca [LOCAL.md](LOCAL.md) di direktori skill untuk memilih aset dan acuan frame. Gunakan saat sesuai brief. Ikuti bahasa rekaman, pilih model multibahasa untuk bahasa Indonesia. Simpan adaptasi di proyek keluaran. Jangan menyertakan watermark atau media referensi sebagai bahan render.','']
+           ('Baca [LOCAL.md](LOCAL.md) di direktori skill untuk memilih aset dan acuan frame. Gunakan saat sesuai brief. ' if local else '')+
+           'Ikuti bahasa rekaman, pilih model multibahasa untuk bahasa Indonesia. Simpan adaptasi di proyek keluaran. Jangan menyertakan watermark atau media referensi sebagai bahan render.','']
     write(folder/'SKILL.md',f"---\nname: {name}\ndescription: {dump(s['description'])}\n---\n\n"+header+'\n\n'+'\n'.join(notes)+body)
     doc=['# '+s['title'],'',s['guide'],'',f'Root proyek `{vcm_root}`. Buka `video-skills/Skills-editing-type/index.html` untuk membandingkan frame.','', '## Acuan opsional']
     for v in refs:
@@ -115,7 +118,7 @@ for name,s in styles.items():
     for role,label in [('primary','Utama'),('alternate','Alternatif')]:
         doc+=['### '+label,'']
         doc.extend(f"- `{a['path']}` · {a['use']} · {a['info']}" for a in assets if a[role]==name)
-    write(folder/'LOCAL.md','\n'.join(doc)+'\n')
+    if local:write(folder/'LOCAL.md','\n'.join(doc)+'\n')
     if '--install' in sys.argv:
         for app in ['.claude','.agents']:
             link=Path.home()/app/'skills'/name

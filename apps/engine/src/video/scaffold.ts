@@ -4,7 +4,7 @@ import { AttachmentError, checkAttachments, describeMaterial, parseLinks, saveMa
 import { constants, readFileSync, copyFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
-import { VCM_ROOT, buildToolEnv, EDITS_DIR, EDITING_LIBRARY_ROOT, CANVAS_DIR, REFS_DIR, FACELESS_REEL_ROOT, STANDALONE_SKILLS, resolveFfmpegBin, resolveFfprobeBin, resolveSkillDir } from "../paths";
+import { VCM_ROOT, buildToolEnv, EDITS_DIR, EDITING_LIBRARY_ROOT, CANVAS_DIR, REFS_DIR, STANDALONE_SKILLS, resolveFfmpegBin, resolveFfprobeBin, resolveSkillDir } from "../paths";
 
 const execFileAsync = promisify(execFile);
 
@@ -161,7 +161,8 @@ function describeFailure(error: unknown): string {
 
 /** The skill guides spell commands as ~/.claude/skills/<name>/..., which only exists after a relink. */
 function describeSkillPaths(slug: string, dir: string | null): string {
-  const dirs = { ...STANDALONE_SKILLS, ...(dir ? { [slug]: dir } : {}) };
+  const { "faceless-reel": _replaced, ...standalone } = STANDALONE_SKILLS;
+  const dirs = { ...standalone, ...(dir ? { [slug]: dir } : {}) };
   const lines = Object.entries(dirs)
     .filter(([, target]) => existsSync(target))
     .map(([name, target]) => `~/.claude/skills/${name} -> ${target}`);
@@ -212,6 +213,7 @@ export async function scaffoldProjectFromUpload(opts: {
   mkdirSync(path.join(projectDir, "assets", "media"), { recursive: true });
 
   const env = buildToolEnv();
+  let voicePath: string | undefined;
   // Not graphite: its `new` copies the example edit, which would show someone else's words until the agent
   // rewrites them. The agent runs it as step 1 of the guide.
   const baseCli = ["lightbox", "eclipse", "amethyst", "skylight", "gym-edits", "vlog-edits"].includes(opts.styleSlug)
@@ -235,19 +237,16 @@ export async function scaffoldProjectFromUpload(opts: {
       }
     }
   } else if (opts.mode === "faceless") {
-    const newReelScript = path.join(FACELESS_REEL_ROOT, "scripts", "new-reel.sh");
-    // Only its own style gets this template: another style builds its own page.
-    if (opts.styleSlug === "faceless-reel" && existsSync(newReelScript)) {
-      await execFileAsync("bash", [newReelScript, projectDir, "25", "clean", id], { env })
-        .catch((error) => console.error(`faceless-reel template failed: ${describeFailure(error)}`));
+    const slabScript = path.join(EDITING_LIBRARY_ROOT, "library", "slab", "scripts", "slab.mjs");
+    // Only its own style gets this empty page: another style builds its own.
+    if (opts.styleSlug === "slab" && existsSync(slabScript)) {
+      await execFileAsync("node", [slabScript, "new", projectDir], { env })
+        .catch((error) => console.error(`slab page failed: ${describeFailure(error)}`));
     }
     if (upload) {
       const ext = path.extname(upload).toLowerCase();
-      if ([".wav", ".mp3", ".m4a"].includes(ext)) {
-        copyFileSync(upload, path.join(projectDir, "assets", "media", `vo${ext}`));
-      } else {
-        copyFileSync(upload, path.join(projectDir, "raw", `source${ext}`));
-      }
+      voicePath = [".wav", ".mp3", ".m4a"].includes(ext) ? path.join("assets", "media", `vo${ext}`) : path.join("raw", `source${ext}`);
+      copyFileSync(upload, path.join(projectDir, voicePath));
     }
     if (opts.scriptText) {
       writeFileSync(path.join(projectDir, "work", "script.md"), opts.scriptText);
@@ -281,7 +280,11 @@ export async function scaffoldProjectFromUpload(opts: {
           speakersWords,
           `Save the finished video as "${path.join(projectDir, "out", "final.mp4")}": the Studio timeline plays that file.`,
         ].join("\n")
-      : `Mode: 100% Faceless 9:16 30fps reel. ${opts.scriptText ? `Script/Topic:\n${opts.scriptText}` : ""}`,
+      : [
+          `Mode: faceless, 9:16, 30 fps. ${voicePath ? `The voice is in "${path.join(projectDir, voicePath)}".` : "There is no recording yet: do what the guide says for an edit without a voice."}`,
+          `Save the finished video as "${path.join(projectDir, "out", "final.mp4")}": the Studio timeline plays that file.`,
+          opts.scriptText ? `Script/Topic:\n${opts.scriptText}` : "",
+        ].filter(Boolean).join("\n"),
     opts.mode === "faceless" && upload ? speakersWords : "",
     describeMaterial(material),
     `Keep the composition HyperFrames-live-preview ready using the local toolchain.`,

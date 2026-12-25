@@ -20,7 +20,7 @@ function words(name: string): string {
   return spaced ? spaced[0].toUpperCase() + spaced.slice(1) : "Working";
 }
 
-/** What each command of the Graphite and Lightbox tools does, and the progress step (1 to 6) it belongs to. */
+/** What each command of the Graphite, Lightbox and Slab tools does, and the progress step (1 to 6) it belongs to. */
 const STYLE_COMMANDS: Record<string, [StepDescription["type"], string, number]> = {
   setup: ["run", "Installing the editing tools", 1],
   doctor: ["check", "Checking the editing tools", 1],
@@ -28,6 +28,9 @@ const STYLE_COMMANDS: Record<string, [StepDescription["type"], string, number]> 
   new: ["run", "Setting up the project", 1],
   listen: ["run", "Transcribing the voice", 2],
   words: ["run", "Transcribing the voice", 2],
+  voice: ["run", "Transcribing the voice", 2],
+  fix: ["run", "Correcting misheard names", 2],
+  draft: ["run", "Drafting the scenes", 2],
   prep: ["run", "Cutting the take", 2],
   cut: ["run", "Cutting the take", 2],
   frame: ["run", "Framing the speaker", 3],
@@ -46,9 +49,9 @@ const STYLE_COMMANDS: Record<string, [StepDescription["type"], string, number]> 
 
 /** The furthest style command in a shell script, or null. Agents keep the tool in a variable: node "$G" build "$V". */
 export function styleCommand(script: string): (Pick<StepDescription, "type" | "label"> & { step: number }) | null {
-  if (!/\b(graphite|lb)\.mjs\b/.test(script)) return null;
+  if (!/\b(graphite|lb|slab)\.mjs\b/.test(script)) return null;
   let last: ReturnType<typeof styleCommand> = null;
-  for (const [, tool, name] of script.matchAll(/(?:\b(graphite|lb)\.mjs|\$\{?\w+\}?)["']?\s+([a-z]+)\b/g)) {
+  for (const [, tool, name] of script.matchAll(/(?:\b(graphite|lb|slab)\.mjs|\$\{?\w+\}?)["']?\s+([a-z]+)\b/g)) {
     if (!Object.hasOwn(STYLE_COMMANDS, name)) continue;
     const [type, label, step] = STYLE_COMMANDS[name];
     if (!last || step >= last.step) last = { type, label: tool ? `${label} (${tool} ${name})` : label, step };

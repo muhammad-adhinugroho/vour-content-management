@@ -15,7 +15,8 @@ export const FACELESS_REEL_ROOT = path.join(SKILLS_ROOT, "faceless-reel");
 export const PAPERCUT_ROOT = path.join(SKILLS_ROOT, "papercut", "papercut", "skill", "papercut");
 export const SFX_PACK_DIR = path.join(VOUR_EDITOR_ROOT, "sfx", "71 SFX PACK");
 
-/** Skills shipped in video-skills/ outside the editing library, by slug. */
+/** Skills shipped in video-skills/ outside the editing library, by slug. `slab` replaced `faceless-reel`: it is only
+ *  here for the projects that were made with it, and no longer offered or linked. */
 export const STANDALONE_SKILLS: Record<string, string> = {
   "faceless-reel": FACELESS_REEL_ROOT,
   "vour-editor": VOUR_EDITOR_ROOT,
