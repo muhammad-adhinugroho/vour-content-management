@@ -1,14 +1,6 @@
 // Three tips from a script, 37 s, nothing attached. The secrets of the second scene are the chapters: each opens with the
 // same pendant, and all of them come back, named, before the closing question.
-import { code, draw, fan, hub, meter, object, pendant, slab, terminal } from './slab.js';
-
-// the small model stands in the middle, then makes room for the large one
-const models = draw((g, ui) => {
-  const small = ui.el(g, 'small', { position: 'absolute', left: 0, top: 0 }), heavy = ui.at('berat');
-  ui.badge(small, 'brain', { x: 190, y: 220, d: 210, t: ui.start - 1 });
-  ui.badge(g, 'claude', { x: 580, y: 220, d: 370, t: heavy });
-  ui.each((t) => { small.style.transform = `translateX(${210 * (t < heavy ? 1 : ui.settle(t - heavy))}px)`; });
-}, { w: 800, h: 430, marks: ['brain', 'claude'], sounds: [['berat', 'land']] });
+import { cards, code, fan, flow, hub, meter, pendant, slab, terminal } from './slab.js';
 
 export const scenes = [
   { id: 'limit', say: `Limit **Claude Code** kalian
@@ -21,7 +13,7 @@ export const scenes = [
   { id: 'ketik', say: `Setiap **ganti tugas,**
                        ketik (slash clear,)`, show: slab(terminal([['$ /clear', 'slash']], 'Claude Code')) },
   { id: 'lama', say: `biar **percakapan lama**
-                      tidak ikut terkirim lagi.`, show: object(['chat', ['trash', 'tidak']], { when: 'tidak', act: 'shake' }) },
+                      tidak ikut terkirim lagi.`, show: flow([['chat', 'percakapan', { label: 'percakapan lama' }], ['trash', 'tidak', { label: 'tidak terkirim' }]]) },
 
   { id: 'dua', say: `Nomor dua,
                      # CLAUDE.md.`, show: pendant('folder', 'claude-code') },
@@ -36,7 +28,7 @@ export const scenes = [
                        yang lebih kecil,
                        ---
                        tugas **berat**
-                       baru pakai **Opus.**`, show: models },
+                       baru pakai **Opus.**`, show: cards([{ mark: 'claude', title: 'Model kecil', text: 'tugas ringan' }, { mark: 'claude', title: 'Opus', text: 'tugas berat' }], { from: 'clawd-think' }) },
 
   { id: 'rangkum', say: `**Clear, CLAUDE.md,**
                          dan pilih model.`, show: hub('claude-code', [['trash', 'Clear'], ['folder', 'CLAUDE.md'], ['brain', 'pilih']], { secret: true }) },

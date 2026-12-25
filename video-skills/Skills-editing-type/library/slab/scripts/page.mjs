@@ -22,8 +22,8 @@ function browser() {
   return search(join(homedir(), '.cache', 'hyperframes', 'chrome'), 5) ?? search(join(homedir(), '.cache', 'puppeteer'), 5);
 }
 
-/** {notes: [...]} or {error: '...'}; null when there is no browser to ask. */
-export async function askPage(comp, seconds = 25) {
+/** {notes: [...], problems: [...]} or {error: '...'}; null when there is no browser to ask. */
+export async function askPage(comp, seconds = 90) {
   const chrome = browser(), root = resolve(comp);
   if (!chrome) return null;
   let answer;
@@ -34,7 +34,7 @@ export async function askPage(comp, seconds = 25) {
     const file = resolve(root, `.${decodeURIComponent(req.url.split('?')[0])}`);
     if (!file.startsWith(root + sep) || !existsSync(file) || !statSync(file).isFile()) { res.writeHead(404); return void res.end(); }
     res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' });
-    if (file === join(root, 'index.html')) res.end(readFileSync(file, 'utf8').replace('</body>', `${ask}</body>`)); else createReadStream(file).pipe(res);
+    if (file === join(root, 'index.html')) res.end(readFileSync(file, 'utf8').replace('<head>', '<head><script>window.__slabInspect = true</script>').replace('</body>', `${ask}</body>`)); else createReadStream(file).pipe(res);
   });
   await new Promise((ok) => { server.listen(0, '127.0.0.1', ok); });
   const profile = mkdtempSync(join(tmpdir(), 'slab-'));

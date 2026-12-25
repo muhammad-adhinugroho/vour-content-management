@@ -34,6 +34,10 @@ Heavy words are 13% larger. Column 850 px. Median 9 words on a screen, 16 at the
 Screens on slabs 40%, diagrams and logos 17%, objects and cards 14%, the close 14%, bare text 10%, chapter names 5%. A picture stays 3.5 s (median; four out of five between 1.7 and 6 s), the words on it change every 2.5 s.
 Screens never stand still: they scroll, play or are moved in on. Code and terminals are filled from the first frame and go on being typed; what is said is selected in them, dark text on white.
 
+## What the pictures say
+Of the 60 scenes with an object or figure none shows two things side by side. The mascot or a logo does what the sentence says: it holds the book, types, winces at a question mark, has three labels stuck on it,
+stands above a list. What it is about is written on plates and cards in real words: prices, notices, file types, answers. Several things stand round their subject on lines, on square tiles that lean a few degrees.
+
 ## Sound
 Speech at 187 words a minute with the pauses taken out. A soft whoosh under every slide, a small pop for every badge, nothing where nothing moves, nothing over the voice. -14 LUFS (the references are
 louder and clip; do not follow them there).

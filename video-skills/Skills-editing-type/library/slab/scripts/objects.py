@@ -2,6 +2,7 @@
 
     python objects.py <sheet.png> <out dir> gift magnifier rocket hourglass     (left to right, top to bottom)
     python objects.py --colour <picture.png> <out dir> clawd-laptop             (a mascot: its colours stay)
+    python objects.py --poses <dir>                                             (every picture of words.txt with its shadow and name -> poses.jpg)
 
 A sheet is a picture with a transparent background (or one flat colour) and objects that do not touch. Each object is
 cut out, trimmed, brought to the greys of the style and saved as <id>.webp, 720 px on its longest side, with <id>-cast.webp: its shadow, the object's own
@@ -78,7 +79,34 @@ def save(path, im, quality=88):
     data.tofile(path)
 
 
+def poses(folder, cell=(250, 272), side=175, columns=8, ground=241):
+    """One look at everything a folder holds, as it stands in a video."""
+    names = [line.split('|')[0].strip() for line in open(os.path.join(folder, 'words.txt'), encoding='utf-8') if '|' in line]
+    rows, k = -(-len(names) // columns), side / SIDE
+    out = np.full((rows * cell[1], columns * cell[0], 3), ground, np.float32)
+
+    def lay(im, x, y, w, h):
+        a = cv2.resize(im[..., 3].astype(np.float32) / 255, (w, h), interpolation=cv2.INTER_AREA)[..., None]
+        flat = cv2.resize(im[..., :3].astype(np.float32) * (im[..., 3:].astype(np.float32) / 255), (w, h), interpolation=cv2.INTER_AREA)
+        on = out[y:y + h, x:x + w]                                             # a shadow may run off the sheet
+        on[:] = on * (1 - a[:on.shape[0], :on.shape[1]]) + flat[:on.shape[0], :on.shape[1]]
+    for i, name in enumerate(names):
+        im, shade = (cv2.imread(os.path.join(folder, f), cv2.IMREAD_UNCHANGED) for f in (f'{name}.webp', f'{name}-cast.webp'))
+        if im is None or shade is None:
+            sys.exit(f'objects: {name} has no picture or no shadow in {folder}')
+        h, w = im.shape[:2]
+        x, y = i % columns * cell[0] + round((cell[0] - w * k) / 2), i // columns * cell[1] + round(122 - h * k / 2)
+        lay(shade, x, y, round((w + ROOM) * k), round((h + ROOM) * k))
+        lay(im, x, y, round(w * k), round(h * k))
+        (tw, _), _ = cv2.getTextSize(name, cv2.FONT_HERSHEY_SIMPLEX, 0.45, 1)
+        cv2.putText(out, name, (i % columns * cell[0] + (cell[0] - tw) // 2, i // columns * cell[1] + 262), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (60, 60, 60), 1, cv2.LINE_AA)
+    cv2.imwrite(os.path.join(folder, 'poses.jpg'), np.clip(out, 0, 255).astype(np.uint8), [cv2.IMWRITE_JPEG_QUALITY, 90])
+    print(f'poses.jpg: {len(names)} pictures')
+
+
 def main():
+    if sys.argv[1:2] == ['--poses'] and len(sys.argv) == 3:
+        return poses(sys.argv[2])
     args = [a for a in sys.argv[1:] if a != '--colour']
     keep = len(args) < len(sys.argv) - 1
     if len(args) < 3:

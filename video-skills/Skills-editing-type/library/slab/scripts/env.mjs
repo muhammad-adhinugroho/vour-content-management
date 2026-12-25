@@ -18,6 +18,9 @@ const wordsIn = (dir) => (existsSync(join(dir, 'words.txt')) ? readFileSync(join
 export const objectWords = () => wordsIn(join(SKILL, 'assets', 'objects'));
 /** The poses of the mascots on this computer, the same way. */
 export const mascotWords = () => wordsIn(MASCOTS);
+/** The creator's name for the bottom of every video: the first line of video-skills/watermark.txt, or nothing. */
+export const watermark = (file = join(VIDEO_SKILLS, 'watermark.txt')) => (existsSync(file) ? readFileSync(file, 'utf8') : '').split('\n').map((l) => l.trim()).find((l) => l && !l.startsWith('#')) ?? '';
+
 /** The version the Studio exports with, so a render here and an export there are the same picture. */
 export const HYPERFRAMES = `hyperframes@${process.env.HF_VERSION || '0.8.181'}`;
 
@@ -29,6 +32,7 @@ export function die(message) { console.error(`slab: ${message}`); process.exit(1
 export function run(cmd, args, options = {}) {
   const r = spawnSync(cmd, args, { stdio: 'inherit', env, ...options });
   if (r.error) die(`could not start ${cmd}: ${r.error.message}`);
+  if (r.status !== 0 && !options.allowFail && cmd === process.execPath) process.exit(r.status);      // our own scripts have said what is wrong: a line about node after it only misleads
   if (r.status !== 0 && !options.allowFail) die(`${cmd} ${args.slice(0, 5).join(' ')} failed`);
   return r;
 }

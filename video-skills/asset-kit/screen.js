@@ -9,13 +9,19 @@ const eIO = (x) => { x = clamp(x); return x < 0.5 ? 4 * x ** 3 : 1 - (-2 * x + 2
 const el = (parent, cls, css = {}, text = '') => { const d = document.createElement('div'); d.className = cls; Object.assign(d.style, css); if (text) d.textContent = text; parent.appendChild(d); return d; };
 const plain = (s) => String(s).toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu, '');
 
+/** Letters a reader of pictures takes for each other: "AI" comes back as "Al", "v1.0" as "vl.O", and now and then a Cyrillic
+ *  letter in the place of the Latin one that looks the same. */
+const TWINS = { '\u0456': 'i', '\u0430': 'a', '\u0435': 'e', '\u043e': 'o', '\u0440': 'p', '\u0441': 'c', '\u0443': 'y', '\u0445': 'x' };
+const alike = (key) => key.replace(/[\u0430-\u045f]/g, (c) => TWINS[c] ?? c).replace(/[l1|]/g, 'i').replace(/0/g, 'o');
+
 /** Every place a phrase stands on a screenshot, in reading order: one box per text line it runs over, in shares of the
  *  picture (0 to 1). page: the output of `kit.mjs lines <picture>`. */
 export function findPhrases(page, phrase) {
   const want = phrase.split(/\s+/).map(plain).filter(Boolean), found = [];
   const words = page.lines.flatMap((l, i) => l.words.map((w) => ({ ...w, line: i, key: plain(w.text) }))).filter((w) => w.key);
-  for (let i = 0; want.length && i + want.length <= words.length; i++) {
-    if (!want.every((w, k) => words[i + k].key === w)) continue;
+  const stands = (same) => { const at = []; for (let i = 0; want.length && i + want.length <= words.length; i++) if (want.every((w, k) => same(words[i + k].key, w))) at.push(i); return at; };
+  const exact = stands((a, b) => a === b);
+  for (const i of exact.length ? exact : stands((a, b) => alike(a) === alike(b))) {
     const boxes = new Map();
     words.slice(i, i + want.length).forEach((w) => {
       const b = boxes.get(w.line), r = w.x + w.w, l = page.lines[w.line];
@@ -25,10 +31,16 @@ export function findPhrases(page, phrase) {
   }
   return found;
 }
+/** What to say when a phrase is not on a picture: the lines that come nearest to it, to be copied word for word, or what stands there at all. */
+export function notThere(page, phrase) {
+  const want = new Set(phrase.split(/\s+/).map(plain).filter((w) => w.length > 1).map(alike));
+  const near = page.lines.map((l) => ({ text: l.text, n: new Set(l.words.map((w) => alike(plain(w.text))).filter((k) => want.has(k))).size })).filter((l) => l.n).sort((a, b) => b.n - a.n).slice(0, 4);
+  return `"${phrase}" is not on this picture. ${near.length ? `Nearest to it, to be copied as they stand: ${near.map((l) => `"${l.text}"`).join(', ')}` : `It reads: ${page.lines.slice(0, 14).map((l) => l.text).join(' / ')}`}`;
+}
 /** The first place a phrase stands. */
 export function findPhrase(page, phrase) {
   const [first] = findPhrases(page, phrase);
-  if (!first) throw new Error(`"${phrase}" is not on this picture. It reads: ${page.lines.slice(0, 14).map((l) => l.text).join(' / ')}`);
+  if (!first) throw new Error(notThere(page, phrase));
   return first;
 }
 

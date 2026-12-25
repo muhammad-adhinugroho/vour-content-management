@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ASSET_KIT } from './env.mjs';
 import { plain } from '../template/plan.js';
+import { linesOf } from '../template/slab.js';
 const { findBrands } = await import(pathToFileURL(join(ASSET_KIT, 'brands.mjs')).href);
 const { logoOf } = await import(pathToFileURL(join(ASSET_KIT, 'tech.mjs')).href);
 const { rankIcons } = await import(pathToFileURL(join(ASSET_KIT, 'catalog.mjs')).href);
@@ -15,7 +16,8 @@ const MONTHS = 'januari februari maret april mei juni juli agustus september okt
 const FILES = new Set(['pdf', 'epub', 'docx', 'csv', 'json', 'png', 'mp4', 'pptx', 'xlsx', 'txt']);
 const FIRST = /^(nomor|number|langkah|step|tool|yang)$/i;
 /** "Nomor satu, clear.": the first two words number a chapter, the rest is its name. */
-const isChapter = (words) => FIRST.test(words[0].w) && words.length > 2 && words.length < 7;
+const COUNT = /^(\d+|satu|dua|tiga|empat|lima|enam|tujuh|delapan|sembilan|sepuluh|pertama|ke(dua|tiga|empat|lima|enam|tujuh|delapan)|one|two|three|four|five|six|seven|eight|nine|ten|first|second|third)\W*$/i;
+const isChapter = (words) => FIRST.test(words[0].w) && COUNT.test(words[1]?.w ?? '') && words.length > 2 && words.length < 9;
 
 /** Groups the words into scenes: a sentence or a clause, at most 11 words or about 4 seconds. */
 export function phrases(words) {
@@ -55,29 +57,31 @@ export function named(words) {
 const js = (s) => `'${String(s).replaceAll('\\', '\\\\').replaceAll("'", "\\'")}'`;
 
 /** What a phrase could show, as code. files: attachments not used yet, in the order the user added them; objects: those not shown yet. */
-function picture(words, brands, files, objects) {
+function picture(words, brands, files, objects, subject) {
   const line = words.map((w) => w.w).join(' '), keys = words.map((w) => plain(w.w));
   const file = files.findIndex((f) => plain(f.file.replace(/\.\w+$/, '')).length > 2 && f.file.toLowerCase().split(/[^a-z0-9]+/).some((part) => part.length > 3 && keys.includes(part)));
   const point = /\b(lihat|liat|cek|buka|hasil\w*|begini|tampil\w*|look|see|open|check|here|result)\b/i.test(line);
   if (files.length && (file >= 0 || point)) {
     const f = files.splice(Math.max(0, file), 1)[0];
-    return { use: 'slab', code: `slab(${js(f.file)}${brands.length ? `, { badges: [${js(brands[0].id)}] }` : ''})` };
+    const opts = [...(f.title ? [`focus: [[${js(f.title)}, ${js(words[0].w.replace(/[^\p{L}\p{N}]+$/u, ''))}]]`] : []), ...(brands.length ? [`badges: [${js(brands[0].id)}]`] : [])];      // points at its title for now
+    return { use: 'slab', code: `slab(${js(f.file)}${opts.length ? `, { ${opts.join(', ')} }` : ''})` };
   }
   const month = keys.findIndex((k) => MONTHS.includes(k)), day = keys[month - 1];
   if (month > 0 && /^\d{1,2}$/.test(day)) {
     const year = keys.slice(month + 1).find((k) => /^20\d\d$/.test(k));
     return { use: 'calendar', code: `calendar(${day}, ${js(words[month].w.replace(/[^\p{L}]/gu, ''))}${year ? `, ${year}` : ''}, { when: ${js(day)} })` };
   }
-  if (brands.length > 1) return { use: brands.length > 3 ? 'ring' : 'cluster', code: `${brands.length > 3 ? 'ring' : 'cluster'}([${brands.slice(0, 7).map((b) => js(b.id)).join(', ')}])` };
-  if (brands.length) return { use: 'tile', code: `tile(${js(brands[0].id)})` };
+  // several products round the one the video is about, or round a robot when that is one of them
+  if (brands.length > 1) return { use: 'hub', code: `hub(${js(!subject || brands.some((b) => b.id === subject) ? 'robot' : subject)}, [${brands.slice(0, 7).map((b) => js(b.id)).join(', ')}])` };
+  if (brands.length) return { use: 'tile', idle: true, code: `tile(${js(brands[0].id)})` };
   const kinds = [...new Set(keys.filter((k) => FILES.has(k)))];
   if (kinds.length) return { use: 'files', code: `files([${kinds.slice(0, 6).map((k) => js(k.toUpperCase())).join(', ')}])` };
   const reset = words.find((w) => /^(reset|kuota|limit|quota)/i.test(w.w));
   if (reset) return { use: 'meter', code: `meter({ from: 0.05, to: 1, when: ${js(plain(reset.w))} })` };
   const telling = keys.filter((k) => k.length > 2 && !SMALL.has(k)), at = objects.findIndex((o) => telling.includes(o.id) || o.words.some((w) => telling.includes(w))), [thing] = at < 0 ? [] : objects.splice(at, 1);
-  if (thing) return { use: 'object', code: `object(${js(thing.id)}, { when: ${js(telling.find((k) => k === thing.id || thing.words.includes(k)))} })` };
+  if (thing) return { use: 'object', idle: true, code: `object(${js(thing.id)}, { when: ${js(telling.find((k) => k === thing.id || thing.words.includes(k)))} })` };
   const icon = rankIcons(telling.filter((k) => k.length > 4))[0];
-  return icon?.score >= 3 ? { use: 'tile', code: `tile(${js(icon.id)})` } : null;
+  return icon?.score >= 3 ? { use: 'tile', idle: true, code: `tile(${js(icon.id)})` } : null;
 }
 
 /** The text of a phrase, its one or two weighty words in bold. */
@@ -89,6 +93,14 @@ function say(words, brands) {
   return isChapter(words) ? `${words.slice(0, 2).map((w) => w.w).join(' ')}\n      # ${words.slice(2).map((w) => w.w).join(' ')}` : text.join(' ');
 }
 
+/** A phrase in pieces of at most three lines, divided after a comma or in its middle: the draft keeps the rules it is judged by. */
+function pages(words) {
+  const text = (list) => list.map((w) => w.w).join(' '), all = text(words).length;
+  if (words.length < 4 || isChapter(words) || linesOf(text(words), 80, 850) <= 3) return [words];
+  const off = (i) => Math.abs(text(words.slice(0, i)).length - all / 2) - (/[,;:]$/.test(words[i - 1].w) ? all / 4 : 0), at = words.slice(2, -1).map((_, i) => i + 2).sort((a, b) => off(a) - off(b))[0];
+  return [...pages(words.slice(0, at)), ...pages(words.slice(at))];
+}
+
 /** A list: which phrases open a chapter, and what stands for each, the product it is about or its number. Null for anything else. */
 function chaptersOf(groups) {
   const at = groups.flatMap((g, i) => (isChapter(g) ? [i] : [])), [subject] = named(groups.flat());
@@ -97,21 +109,25 @@ function chaptersOf(groups) {
   return { subject: js(subject.id), at, marks: marks.map(js) };
 }
 
-/** The source of a scenes.js. attachments: [{file, kind}] of assets/media/attachments.json. objects, mascots: [{id, words}];
+/** The source of a scenes.js. attachments: [{file, kind, title}], the files of assets/media/attachments.json and the largest words on each. objects, mascots: [{id, words}];
  *  the mascot is Claude Code's, so it only comes into a video that is about Claude. */
 export function draftScenes(words, attachments = [], objects = [], mascots = []) {
   const files = attachments.filter((a) => a.kind !== 'text'), left = [...(named(words).some((b) => /^claude/.test(b.id)) ? mascots : []), ...objects], used = new Set(), ids = new Set();
-  const groups = phrases(words), list = chaptersOf(groups);
+  const groups = phrases(words), list = chaptersOf(groups), subject = named(words)[0]?.id, room = Math.ceil(groups.length / 8);
+  let idle = 0, before = false;                                                 // things that only stand there: few, and never two in a row (rules() in plan.js)
   const scenes = groups.map((group, i) => {
     const brands = named(group), n = list?.at.indexOf(i) ?? -1;
-    const show = n >= 0 ? { use: 'pendant', code: `pendant(${list.marks[n]}, ${list.subject})` }
+    let show = n >= 0 ? { use: 'pendant', code: `pendant(${list.marks[n]}, ${list.subject})` }
       : list && i === list.at[0] - 1 && i > 0 ? { use: 'hub', code: `hub(${list.subject}, [${list.marks.join(', ')}], { secret: true })` }
-      : picture(group, brands, files, left);
+      : picture(group, brands, files, left, subject);
+    const empty = show?.idle && (before || idle >= room);
+    if (empty) show = null;
+    before = Boolean(show?.idle); idle += before ? 1 : 0;
     if (show) used.add(show.use);
     const base = plain(group.map((w) => plain(w.w)).filter((k) => k.length > 3 && !SMALL.has(k))[0] ?? '').replace(/^\d+/, '').normalize('NFKD').replace(/[^a-z0-9]/g, '') || `bagian${i + 1}`;
     let id = base; for (let n = 2; ids.has(id); n++) id = `${base}-${n}`;
     ids.add(id);
-    return `  { id: ${js(id)}, say: \`${say(group, brands)}\`${show ? `, show: ${show.code}` : ''} },`;
+    return `  { id: ${js(id)}, say: \`${pages(group).map((p) => say(p, brands)).join('\n      ---\n      ')}\`${show ? `, show: ${show.code}` : ''} },${empty ? '      // what shows this sentence? see "What to show"' : ''}`;
   });
   return `import { ${[...used].sort().join(', ') || 'slab'} } from './slab.js';\n\nexport const scenes = [\n${scenes.join('\n')}\n];\n`;
 }

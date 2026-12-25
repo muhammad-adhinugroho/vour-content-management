@@ -1,0 +1,4 @@
+# Nama yang tampil kecil di bagian bawah setiap video gaya AI. Hanya baris pertama tanpa # yang dipakai.
+# Kosongkan (hapus namanya) untuk video tanpa nama.
+
+adhinugroho

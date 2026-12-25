@@ -1,12 +1,13 @@
 """Prepares the voice an edit is cut to, and the time of every word.
 
-    python voice.py <project dir> <recording> [--language id] [--keep-pauses] --transcribe <transcribe.py>
+    python voice.py <project dir> <recording> [--language id] [--keep-pauses] [--spelling script.md] --transcribe <transcribe.py>
     python voice.py <project dir> --script script.md        no recording yet: words at a natural pace over silence
 
 Writes work/voice.wav (48 kHz mono), work/words.json {"words": [{"w", "s", "e"}]} and work/words.txt to read through.
 The scenes are tied to words, so when a recording replaces a script the edit follows it.
 """
 import argparse, glob, json, os, re, subprocess, sys
+from difflib import SequenceMatcher
 import numpy as np
 import soundfile as sf
 
@@ -89,14 +90,50 @@ def snap(words, x):
     return moved
 
 
+NUMBERS = {w: str(n) for names in ('nol satu dua tiga empat lima enam tujuh delapan sembilan sepuluh', 'zero one two three four five six seven eight nine ten')
+           for n, w in enumerate(names.split())}
+
+
+def written(text):
+    """The words of a script as they are read out: no headings, no list signs, dashes between words are pauses."""
+    text = re.sub(r'(?m)^\s*#.*$', '', text)
+    text = re.sub(r'(?m)^\s*[-*>]\s+', '', re.sub(r'\[([^\]]+)\]\([^)]+\)', r'\1', text))
+    return [w for w in re.sub(r'\s*[\u2013\u2014]\s*', ', ', text).split() if re.search(r'\w', w)]
+
+
+def follow(words, script):
+    """Spells the words that were heard as the user's own script does: "cloud" is Claude, "typografi" is tipografi.
+    What was said stays: a word is only replaced by one that sounds like it, and nothing is added or left out.
+    Returns the words and how many changed, or None when the text is not what is being read (a topic, a description)."""
+    plain = lambda w: NUMBERS.get(re.sub(r'\W', '', w.lower()), re.sub(r'\W', '', w.lower()))
+    heard, want = [plain(w['w']) for w in words], [plain(w) for w in script]
+    match = SequenceMatcher(None, heard, want, autojunk=False)
+    if sum(m.size for m in match.get_matching_blocks()) < 0.6 * len(heard):
+        return None
+    out, changed = [], 0
+    for kind, a, b, c, d in match.get_opcodes():
+        said, text = words[a:b], script[c:d]
+        if kind == 'equal':
+            new = [{**w, 'w': t} for w, t in zip(said, text)]
+        elif kind == 'replace' and SequenceMatcher(None, ''.join(heard[a:b]), ''.join(want[c:d]), autojunk=False).ratio() >= 0.5:
+            size = [len(w) + 1 for w in want[c:d]]                                   # the same time, shared out by length
+            start, span, new = said[0]['s'], said[-1]['e'] - said[0]['s'], []
+            for i, t in enumerate(text):
+                s, e = (start + span * sum(size[:k]) / sum(size) for k in (i, i + 1))
+                new.append({'w': t, 's': round(s, 3), 'e': round(e, 3)})
+            if len(new) == len(said):
+                new = [{**w, 'w': t} for w, t in zip(said, text)]
+        else:
+            new = said
+        changed += sum(1 for w in new if w not in said)
+        out += new
+    return out, changed
+
+
 def paced(text):
     """Times for words nobody has spoken yet: by syllables, with a breath at commas and full stops."""
-    text = re.sub(r'(?m)^\s*#.*$', '', text)                                        # headings are not read out
-    text = re.sub(r'(?m)^\s*[-*>]\s+', '', re.sub(r'\[([^\]]+)\]\([^)]+\)', r'\1', text))
     t, words = 0.15, []
-    for w in text.split():
-        if not re.search(r'\w', w):
-            continue
+    for w in written(text):
         beats = len(re.findall(r'[aiueoyAIUEOY]+', w)) + 2 * len(re.findall(r'\d', w)) or max(1, len(w) // 2)
         long = 0.09 + 0.15 * beats
         words.append({'w': w, 's': round(t, 3), 'e': round(t + long, 3)})
@@ -107,7 +144,7 @@ def paced(text):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('project'); ap.add_argument('recording', nargs='?')
-    ap.add_argument('--language'); ap.add_argument('--script'); ap.add_argument('--transcribe')
+    ap.add_argument('--language'); ap.add_argument('--script'); ap.add_argument('--spelling'); ap.add_argument('--transcribe')
     ap.add_argument('--keep-pauses', action='store_true')
     a = ap.parse_args()
     work = os.path.join(a.project, 'work'); os.makedirs(work, exist_ok=True)
@@ -135,6 +172,11 @@ def main():
         if not words:
             sys.exit('voice: no words were heard in this recording')
         print(f'{snap(words, x)} words moved to where their sound starts')
+        if a.spelling:
+            done = follow(words, written(open(a.spelling, encoding='utf-8').read()))
+            print('the script is not what is being read: the words stay as they were heard' if not done else
+                  f'{done[1]} words spelled as in the script. Where the voice says something else, what was heard stays')
+            words = done[0] if done else words
     json.dump({'words': words}, open(os.path.join(work, 'words.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=0)
     lines, line = [], []
     for w in words:

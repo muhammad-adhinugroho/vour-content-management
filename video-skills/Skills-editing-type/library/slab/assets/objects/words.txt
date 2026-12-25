@@ -66,3 +66,7 @@ hammer | bangun bikin build rakit perbaiki palu
 hacker | hacker peretas serang curi bobol attack anonim
 plane | kirim terkirim send deploy kabur publish
 monitor | layar komputer desktop screen monitor tampilan
+bookmark | bookmark save simpan tandai favorit favorite
+spreadsheet | spreadsheet excel sheet sheets tabel table rumus formula
+palette | palet palette warna color colour desain design kuas tema theme
+checklist | checklist daftar aturan rules sop syarat testing

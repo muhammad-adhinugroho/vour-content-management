@@ -41,7 +41,7 @@ export const dimOut = (before) => clamp((4 - (before * FPS - 1)) / 4);
 export const dimIn = (after) => clamp(1 - (after * FPS) / 5);
 
 /** The old text fades while the new one arrives. */
-export const FADE = 8 / FPS;
+export const FADE = 5 / FPS;
 
 /** The slow rise and fall of everything solid: 13 px each way. */
 export const float = (t, seed = 0, px = 13) => px * Math.sin((t / 6.4 + seed * 0.37) * Math.PI * 2);

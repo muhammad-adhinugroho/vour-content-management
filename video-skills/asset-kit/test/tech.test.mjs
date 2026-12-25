@@ -99,5 +99,6 @@ test('a phrase is found on a screenshot, also across two lines', { skip: process
   const twice = { lines: [{ text: 'Limits', y: 0.1, h: 0.02, words: [{ text: 'Limits', x: 0.1, w: 0.1 }] }, { text: 'Limits', y: 0.3, h: 0.06, words: [{ text: 'Limits', x: 0.1, w: 0.3 }] }] };
   assert.deepEqual(findPhrases(twice, 'limits').map(([b]) => b.h), [0.02, 0.06]);
   assert.deepEqual(findPhrases(twice, 'nothing'), []);
-  assert.throws(() => findPhrase(read, 'runs in the cloud'), /It reads: An open source/);
+  assert.throws(() => findPhrase(read, 'runs in the cloud'), /Nearest to it, to be copied as they stand: "that runs locally on your Mac"/);
+  assert.throws(() => findPhrase(read, 'xyz'), /It reads: An open source/);
 });

@@ -1,5 +1,5 @@
 // "Free reset AI 25 Desember", 21 s on the creator's own voice. The two help pages are screenshots of the public pages.
-import { calendar, cluster, hub, meter, object, prompt, slab } from './slab.js';
+import { calendar, hub, meter, object, prompt, slab } from './slab.js';
 
 export const scenes = [
   { id: 'tanggal', say: `Coba guys, **liat ini,**
@@ -8,7 +8,7 @@ export const scenes = [
                          tahun **2026,**`, show: calendar(25, 'Desember', 2026, { when: '25' }) },
   { id: 'serentak', say: `seluruh **provider AI** [[serentak,]]`, show: hub('robot', ['claude', 'openai', 'gemini'], { secret: true }) },
   { id: 'nama', say: `mulai dari **Claude, ChatGPT,**
-                      dan juga **Gemini**`, show: cluster(['claude', 'openai', 'gemini']) },
+                      dan juga **Gemini**`, show: hub('text:AI', ['claude', 'openai', 'gemini']) },
   { id: 'reset', say: `itu memberikan
                        [[free reset]]
                        pada **hari ini.**`, show: object('gift', { when: 'free' }) },

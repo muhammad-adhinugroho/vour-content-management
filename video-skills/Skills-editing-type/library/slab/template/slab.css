@@ -8,7 +8,8 @@ html, body { overflow: hidden; background: var(--canvas); }
 .scene { transform-origin: 50% 46%; }
 /* the blur cut: the canvas stays light in the middle and greys towards the edges */
 #dim { position: absolute; inset: 0; opacity: 0; pointer-events: none; background: radial-gradient(ellipse 78% 62% at 50% 50%, rgba(0,0,0,0) 0%, rgba(0,0,0,.05) 45%, rgba(0,0,0,.21) 100%); }
-.handle { position: absolute; left: 0; right: 0; top: 1640px; text-align: center; font-size: 46px; font-weight: 600; letter-spacing: -.02em; color: rgba(0,0,0,.2); }
+/* the creator's name: under every picture, and on the white of a chapter's large badge above its logo */
+.handle { position: absolute; left: 50%; top: 1588px; transform: translateX(-50%); white-space: nowrap; font-size: 46px; line-height: 56px; font-weight: 600; letter-spacing: -.02em; color: rgba(0,0,0,.24); }
 
 /* text */
 .measure { position: absolute; visibility: hidden; font-size: 100px; white-space: nowrap; }
@@ -32,6 +33,7 @@ html, body { overflow: hidden; background: var(--canvas); }
 /* its own layer, or the bar of a window comes out on top of the cracks */
 .view { position: absolute; overflow: hidden; border-radius: 17px; background-color: #fff; isolation: isolate; }
 .view.code, .view.terminal { background: #1e1e1e; }
+.fades { position: absolute; inset: 0; overflow: hidden; -webkit-mask-image: linear-gradient(transparent, #000 58px, #000 calc(100% - 58px), transparent); mask-image: linear-gradient(transparent, #000 58px, #000 calc(100% - 58px), transparent); }
 .page { position: absolute; left: 0; top: 0; transform-origin: 0 0; background-size: 100% 100%; }
 .selected { position: absolute; background: rgba(48, 120, 255, .34); }
 .selected.turned { background: #fff; mix-blend-mode: difference; }
@@ -40,7 +42,7 @@ html, body { overflow: hidden; background: var(--canvas); }
 .rec video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; }
 .cracks { position: absolute; inset: 0; overflow: hidden; } .cracks svg { display: block; width: 100%; height: 100%; }
 .wires { position: absolute; left: 0; top: 0; overflow: visible; transform-origin: 50% 50%; }
-.mark { position: absolute; left: 50%; top: 50%; background-size: 100% 100%; overflow: hidden; }
+.mark { position: absolute; left: 50%; top: 50%; background-size: 100% 100%; background-repeat: no-repeat; overflow: hidden; }
 /* the icon kit shows its canvases itself; here they follow the badge they sit on */
 .mark canvas { display: block; width: 100%; height: 100%; visibility: inherit !important; }
 .mark.letters { display: flex; align-items: center; justify-content: center; font-weight: 700; letter-spacing: -.04em; overflow: visible; white-space: nowrap; }
@@ -68,13 +70,42 @@ html, body { overflow: hidden; background: var(--canvas); }
 .fill { position: absolute; left: 0; top: 0; bottom: 0; min-width: 66px; border-radius: 33px; background: linear-gradient(180deg, #3b3b3b, #1c1c1c); }
 .number { position: absolute; left: 0; right: 0; text-align: center; font-size: 196px; line-height: 1; font-weight: 700; letter-spacing: -.055em; }
 .price-label { position: absolute; left: 0; right: 0; bottom: 54px; text-align: center; font-size: 50px; font-weight: 500; color: #7c7c7c; letter-spacing: -.02em; }
-.typed { position: absolute; left: 56px; right: 56px; top: 50px; font-size: 56px; line-height: 1.24; font-weight: 500; letter-spacing: -.025em; }
+.typed { position: absolute; left: 56px; right: 56px; top: 50px; font-size: 56px; line-height: 70px; font-weight: 500; letter-spacing: -.025em; }
+.typed-word { display: inline-block; white-space: pre; } .typed-letter { display: inline-block; white-space: pre; } .caret { position: absolute; left: 0; top: 6px; width: 6px; height: 58px; border-radius: 3px; background: var(--ink); }
+.counter { position: absolute; left: 50%; display: flex; width: max-content; font-weight: 750; letter-spacing: -.05em; transform-origin: 50% 55%; } .counter-char { white-space: pre; line-height: 1; } .counter-strip .counter-char { display: flex; justify-content: center; }
+.counter-slot { position: relative; -webkit-mask-image: linear-gradient(transparent 1%, #000 11%, #000 89%, transparent 99%); mask-image: linear-gradient(transparent 1%, #000 11%, #000 89%, transparent 99%); }
+.counter-slot.still { -webkit-mask-image: none; mask-image: none; }
+.counter-slot > .counter-char { text-align: center; } .counter-label { position: absolute; left: 0; text-align: center; font-size: 58px; line-height: 70px; font-weight: 500; letter-spacing: -.03em; color: #7c7c7c; white-space: nowrap; overflow: hidden; }
 .send { position: absolute; width: 92px; height: 92px; border-radius: 46px; background: #b9b9b9; } .send svg { display: block; }
 .plus { position: absolute; font-size: 74px; line-height: 60px; font-weight: 300; color: #8a8a8a; }
 .rule { position: absolute; left: 42px; height: 13px; border-radius: 7px; background: #dcdcdc; }
 .fold { position: absolute; right: 0; top: 0; width: 74px; height: 74px; border-radius: 0 34px 0 22px; background: linear-gradient(45deg, #d9d9d9 0 50%, var(--canvas) 51%); }
 .ext { transform-origin: 0 100%; position: absolute; left: 34px; bottom: 36px; padding: 0 22px; border-radius: 16px; background: var(--ink); color: #fff; font-size: 54px; line-height: 78px; font-weight: 700; letter-spacing: -.02em; }
 .bar-number, .bar-name { position: absolute; text-align: center; white-space: nowrap; letter-spacing: -.035em; } .bar-number { font-size: 74px; line-height: 84px; font-weight: 700; } .bar-name { font-size: 48px; line-height: 56px; font-weight: 500; }
+
+/* plates with words on them */
+.plate { position: absolute; left: 48px; top: 0; width: max-content; line-height: 124px; white-space: nowrap; font-size: 58px; font-weight: 600; letter-spacing: -.03em; }
+.card-face { position: absolute; inset: 0; } .card-title, .card-text, .side-title { position: absolute; white-space: nowrap; overflow: hidden; }
+.card-title { font-size: 50px; line-height: 62px; font-weight: 700; letter-spacing: -.03em; } .card-text { top: 92px; font-size: 38px; line-height: 48px; color: #6a6a6a; letter-spacing: -.02em; }
+.side-title { top: 36px; font-size: 48px; line-height: 66px; font-weight: 700; letter-spacing: -.03em; } .side-note { position: absolute; right: 46px; top: 36px; font-size: 52px; line-height: 66px; font-weight: 700; letter-spacing: -.04em; white-space: nowrap; transform-origin: 100% 50%; }
+.side-text { position: absolute; left: 46px; right: 46px; top: 116px; font-size: 38px; line-height: 50px; letter-spacing: -.02em; overflow: hidden; color: #4a4a4a; } .side-text .word { display: inline; white-space: pre-wrap; }
+.solid.dark .side-title, .solid.dark .side-note, .solid.dark .side-text, .solid.dark .said { color: #fff; }
+.said { position: absolute; left: 40px; right: 40px; top: 24px; font-size: 44px; line-height: 54px; font-weight: 500; letter-spacing: -.025em; overflow: hidden; }
+.sheet-fx { position: absolute; left: 26px; top: 14px; font-size: 40px; line-height: 56px; font-style: italic; font-weight: 600; color: #8a8a8a; } .sheet-formula { position: absolute; left: 96px; right: 20px; top: 10px; height: 64px; padding-left: 20px; font: 500 38px/64px Menlo, monospace; background: #f3f3f3; border-radius: 10px; white-space: nowrap; }
+.sheet-letter { position: absolute; height: 56px; line-height: 56px; text-align: center; font-size: 32px; font-weight: 500; color: #8a8a8a; background: #f6f6f6; border: solid #dedede; border-width: 1px 0 1px 1px; } .sheet-number { position: absolute; left: 0; display: flex; align-items: center; justify-content: center; font-size: 32px; color: #8a8a8a; background: #f6f6f6; border-bottom: 1px solid #dedede; }
+.cell { position: absolute; padding: 0 20px; font-size: 42px; letter-spacing: -.02em; white-space: nowrap; overflow: hidden; border: solid #dedede; border-width: 0 0 1px 1px; } .cell.strong { font-weight: 700; } .cell.right { text-align: right; font-variant-numeric: tabular-nums; }
+.sheet-range { position: absolute; border: 4px dashed #2f8f56; background: rgba(47,143,86,.12); } .sheet-at { position: absolute; padding: 0 16px; border: 5px solid #2f8f56; background: #fff; font: 500 33px Menlo, monospace; white-space: nowrap; transform-origin: 100% 50%; } .sheet-at.done { font: 700 46px 'InterTight', sans-serif; line-height: 68px !important; letter-spacing: -.03em; text-align: right; color: #1f6d40; }
+.site-title { overflow: hidden; }
+
+/* what came when, a number over time, a table, the next word, a call */
+.line-date { position: absolute; top: 44px; text-align: right; font-size: 46px; line-height: 62px; font-weight: 600; letter-spacing: -.03em; color: #6a6a6a; white-space: nowrap; overflow: hidden; } .full-dot { position: absolute; inset: 9px; border-radius: 50%; background: var(--ink); }
+.trend-label { position: absolute; top: 38px; font-size: 42px; line-height: 54px; font-weight: 500; letter-spacing: -.025em; color: #6a6a6a; white-space: nowrap; overflow: hidden; } .trend-number { position: absolute; left: 50px; top: 92px; font-size: 108px; line-height: 120px; font-weight: 700; letter-spacing: -.05em; font-variant-numeric: tabular-nums; white-space: nowrap; } .trend-name { position: absolute; font-size: 38px; line-height: 50px; font-weight: 500; letter-spacing: -.02em; white-space: nowrap; }
+.compare-title { position: absolute; top: 28px; font-size: 42px; line-height: 60px; font-weight: 600; letter-spacing: -.03em; white-space: nowrap; overflow: hidden; } .compare-cell { position: absolute; top: 28px; text-align: center; font-size: 36px; line-height: 60px; font-weight: 500; letter-spacing: -.02em; white-space: nowrap; overflow: hidden; } .compare-sign { position: absolute; top: 24px; height: 68px; text-align: center; } .compare-sign svg { width: 68px; height: 68px; }
+.guess-text { position: absolute; font-size: 56px; line-height: 80px; font-weight: 500; letter-spacing: -.03em; overflow: hidden; } .guess-slot { display: inline-block; padding: 0 22px; line-height: 68px; border-radius: 16px; border: 4px dashed #b9b9b9; color: transparent; transform-origin: 50% 60%; } .guess-slot.taken { border-color: var(--ink); border-style: solid; background: var(--ink); color: #fff; font-weight: 700; }
+.guess-word { position: absolute; left: 10px; right: 10px; top: 26px; text-align: center; font-size: 46px; line-height: 70px; font-weight: 600; letter-spacing: -.03em; white-space: nowrap; overflow: hidden; } .solid.dark .guess-word { color: #fff; }
+.call-who, .call-ring { position: absolute; width: 184px; height: 184px; border-radius: 50%; } .call-ring { border: 5px solid #8a8a8a; box-sizing: border-box; } .call-who { background: #5a5a5a; color: #fff; text-align: center; font-size: 96px; line-height: 184px; font-weight: 600; }
+.call-name, .call-from { position: absolute; text-align: center; color: #fff; white-space: nowrap; overflow: hidden; letter-spacing: -.03em; } .call-name { font-size: 62px; line-height: 76px; font-weight: 700; } .call-from { font-size: 38px; line-height: 50px; color: #b9b9b9; }
+.call-button { position: absolute; bottom: 78px; width: 120px; height: 120px; border-radius: 50%; } .call-button svg { position: absolute; left: 26px; top: 26px; width: 68px; height: 68px; }
 
 /* the asset kit's windows, as dark editors on the slab; a repo card stays white */
 .ks { --ks-font: 'InterTight', sans-serif; --ks-radius: 0; --ks-shadow: none; }

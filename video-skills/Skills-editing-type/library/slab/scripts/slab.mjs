@@ -6,22 +6,28 @@
 //         [--language id] [--keep-pauses] [--script script.md]   --script: no recording yet, words at a natural pace
 //   fix <dir> "heard=right" ...     corrects misheard names in the transcript, keeps their times
 //   draft <dir>                     a first comp/scenes.js from the transcript and the attachments
+//   pictures [name ...]             every picture a scene can show, how it is written and all its options
+//   read <dir> [picture]            what stands on the attached pictures and where: the words for focus, x and y for zoom
 //   build <dir>                     comp/scenes.js -> comp/index.html, with advice
 //   look <dir> [cuts | 1.2,3.4]     a still of every scene -> work/look.jpg, round every cut -> look-cuts.jpg, at these seconds -> look-times.jpg
 //   final <dir> [name] [--music file] [--music-db -24] [--sfx full|soft|none]   -> out/<name>.mp4 and out/<name>-wa.mp4
 //   render <dir> | mix <dir>        only the picture, only the sound
 //   sheet <dir> [video]             one picture a second -> work/sheet.jpg
 //   kit logos|objects|icons|lines ...   logos a line names, objects and icons for a word, the text on a screenshot
+//   gallery                         for whoever changes the style: every kind of picture through the rules -> reference/scenes.jpg
 //   selftest                        a short sample through every part (prints SELFTEST OK)
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, extname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { ASSET_KIT, HYPERFRAMES, KIT_DIR, SFX_PACK, SKILL, TRANSCRIBE, die, env, hyperframes, isMain, mascotWords, objectWords, probe, python, run } from './env.mjs';
 
-const COMMANDS = ['doctor', 'new', 'voice', 'fix', 'draft', 'build', 'look', 'final', 'render', 'mix', 'sheet', 'kit', 'selftest'];
+/** The reader of pictures, for the commands that need it: a new project can be made without the asset kit. */
+let tech;
+const needTech = async () => { tech ??= await import(pathToFileURL(join(ASSET_KIT, 'tech.mjs')).href); };
+const COMMANDS = ['doctor', 'pictures', 'new', 'voice', 'fix', 'draft', 'read', 'build', 'look', 'final', 'render', 'mix', 'sheet', 'kit', 'gallery', 'selftest'];
 const HERE = join(SKILL, 'scripts'), SOUND = /\.(wav|mp3|m4a|aac|flac|ogg)$/i, MOVIE = /\.(mp4|mov|m4v|webm)$/i;
 const [command, target, ...rest] = process.argv.slice(2);
 const flag = (name) => { const i = rest.indexOf(`--${name}`); return i >= 0 ? rest.splice(i, 2)[1] : undefined; };
@@ -74,7 +80,8 @@ function voice(dir) {
   if (!script && !file) die(`no recording in raw/ or assets/media.${existsSync(join(dir, 'work/script.md')) ? ' To build on the script until there is one:  voice <dir> --script work/script.md' : ''}`);
   const text = script && [resolve(script), join(dir, script)].find((f) => existsSync(f));
   if (script && !text) die(`no file ${script}`);
-  run(py(), [join(HERE, 'voice.py'), dir, ...(text ? ['--script', text] : [file, '--transcribe', TRANSCRIBE]), ...(language ? ['--language', language] : []), ...(keep ? ['--keep-pauses'] : [])]);
+  const spelling = !text && existsSync(join(dir, 'work/script.md')) ? ['--spelling', join(dir, 'work/script.md')] : [];
+  run(py(), [join(HERE, 'voice.py'), dir, ...(text ? ['--script', text] : [file, '--transcribe', TRANSCRIBE, ...spelling]), ...(language ? ['--language', language] : []), ...(keep ? ['--keep-pauses'] : [])]);
 }
 
 /** "klod kod=Claude Code": the times of the words that were heard are shared out over the right ones. */
@@ -148,6 +155,28 @@ function sheet(dir) {
   console.log('work/sheet.jpg: one picture a second');
 }
 
+/** One scene of every kind, built under the same rules as any edit. Agents copy what this picture shows, so it is never made by hand. */
+/** The sheet goes into a public repository and the mascots may not: the robot of this style stands in the place of each. */
+function standIns(dir) {
+  const own = join(SKILL, 'assets', 'objects'), size = json(join(own, 'sizes.json')).robot, ids = [...new Set(readdirSync(join(SKILL, 'examples')).flatMap((n) => readFileSync(join(SKILL, 'examples', n, 'scenes.js'), 'utf8').match(/\bclawd(-[a-z]+)*\b/g) ?? []))];
+  mkdirSync(dir, { recursive: true });
+  for (const id of ids) for (const end of ['', '-cast']) copyFileSync(join(own, `robot${end}.webp`), join(dir, `${id}${end}.webp`));
+  writeFileSync(join(dir, 'sizes.json'), JSON.stringify(Object.fromEntries(ids.map((id) => [id, size])))); writeFileSync(join(dir, 'words.txt'), ids.map((id) => `${id} | claude`).join('\n'));
+  env.VCM_MASCOTS_DIR = dir;
+}
+function gallery(out = join(SKILL, 'reference', 'scenes.jpg')) {
+  const dir = join(tmpdir(), 'slab-gallery'), from = join(SKILL, 'examples', 'gallery');
+  rmSync(dir, { recursive: true, force: true }); create(dir); if (out) standIns(join(dir, 'stand-ins'));
+  for (const [file, to] of [['scenes.js', 'comp'], ['words.json', 'work'], ['page.jpg', 'assets/media']]) copyFileSync(join(from, file), join(dir, to, file));
+  build(dir);
+  if (!out) return;
+  look(dir);
+  const labels = readFileSync(join(from, 'scenes.js'), 'utf8').match(/label: "(?:[^"\\]|\\.)*"/g).map((l) => JSON.parse(l.slice(7)));
+  writeFileSync(join(dir, 'work', 'labels.json'), JSON.stringify(labels));
+  run(py(), [join(HERE, 'gallery.py'), join(dir, 'work', 'look.jpg'), join(dir, 'work', 'labels.json'), out]);
+  console.log(`${out}: ${labels.length} pictures`);
+}
+
 /** A recording that needs no speech model: beeps for a voice, words with known times, and one scene of each main kind. */
 function selftest() {
   if (!doctor()) die('something is missing, see above');
@@ -167,31 +196,68 @@ export const scenes = [
   { id: 'safe', say: \`data kalian # aman ya\`.replace(' # ', '\\n# ') },
 ];
 `);
+  if (mascotWords().length) gallery(null);                                       // it shows the mascot, which is only on the creator's computer
   build(dir); look(dir); mix(dir); render(dir);
   const p = probe(join(dir, 'work/scenes.mp4')), scenes = json(join(dir, 'work/scenes.json')), cues = json(join(dir, 'work/cues.json')), good = p.w === 1080 && p.h === 1920 && Math.abs(p.dur - scenes.at(-1).end) < 0.1 && cues.length > 8;
   if (!good) die(`SELFTEST FAILED: ${JSON.stringify(p)}, ${cues.length} sounds`);
   console.log(`SELFTEST OK  ${scenes.length} scenes, ${p.dur.toFixed(1)} s, ${cues.length} sounds. Look at ${join(dir, 'work/look.jpg')}`);
 }
 
+/** What stands above each helper of template/slab.js, so nobody has to open the code for it. */
+function pictures(only) {
+  const source = readFileSync(join(SKILL, 'template', 'slab.js'), 'utf8').split('/* ----')[0];
+  const all = [...source.matchAll(/\/\*\* ((?:(?!\*\/)[\s\S])*?)\s*\*\/\nexport const (\w+) = /g)].map(([, text, name]) => [name, text.replace(/\n \* ?/g, '\n    ')]);
+  const wrong = only.filter((n) => !all.some(([name]) => name === n));
+  if (wrong.length) die(`no picture ${wrong.join(', ')}. There are: ${all.map(([name]) => name).join(', ')}`);
+  if (!only.length) console.log(source.split('\n').filter((l) => l.startsWith('//')).map((l) => l.slice(3)).join('\n'));
+  for (const [name, text] of all) if (!only.length || only.includes(name)) console.log(`\n${name}\n    ${text}`);
+}
+/** The text on a picture of assets/media, kept in work/lines. */
+const linesOn = (dir, file) => tech.readLines(join(dir, 'assets/media', file), join(dir, 'work', 'lines', `${file}.json`)).lines;
+/** An attachment with the largest words on it: a linked page by its first part in a phone's width, where they read best. */
+function titled(dir, a) {
+  const file = a.further?.[0] ?? a.file;
+  if (a.kind === 'text' || !tech.isPicture(file)) return a;
+  try {
+    const all = linesOn(dir, file).filter((l) => /\p{L}{3}/u.test(l.text) && l.w < 0.93), top = all.sort((x, y) => y.h - x.h)[0];
+    return top ? { ...a, file, title: top.text.replace(/^\P{L}+/u, '') } : a;
+  } catch { return a; }                                                           // not a Mac: the draft stands without it
+}
+function readPictures(dir, only) {
+  const media = join(dir, 'assets/media'), files = (only ? [basename(only)] : existsSync(media) ? readdirSync(media).sort() : []).filter(tech.isPicture);
+  if (!files.length) die('no pictures in assets/media');
+  console.log("focus and select take words exactly as they stand here. zoom takes x and y: the middle of what is shown, from 0 to 1.");
+  for (const f of files) {
+    if (!existsSync(join(media, f))) die(`no picture ${f} in assets/media`);
+    console.log(`\n${f}`);
+    for (const l of linesOn(dir, f)) console.log(`  x ${(l.x + l.w / 2).toFixed(2)}  y ${(l.y + l.h / 2).toFixed(2)}  ${l.text}`);
+  }
+}
+
 if (isMain(import.meta.url)) {
-  const usage = readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(1, 20).map((l) => l.replace(/^\/\/ ?/, '')).join('\n');
+  const usage = readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\nimport ')[0].split('\n').slice(1).map((l) => l.replace(/^\/\/ ?/, '')).join('\n');
   if (command === undefined || /^(help|-h|--help)$/.test(command)) { console.log(usage); process.exit(0); }
   if (!COMMANDS.includes(command)) die(`no command "${command}"\n${usage}`);
-  const dir = target && resolve(target), needsDir = !['doctor', 'selftest', 'kit'].includes(command);
+  const dir = target && resolve(target), needsDir = !['doctor', 'pictures', 'gallery', 'selftest', 'kit'].includes(command);
   if (needsDir && !dir) die(`${command} needs the project folder`);
+  if (needsDir && target.startsWith('-')) die(`the project folder comes right after the command: slab.mjs ${command} <dir> ${[target, ...rest].join(' ')}`);
   if (needsDir && command !== 'new' && !existsSync(dir)) die(`no folder ${dir}`);
+  if (needsDir && ['work', 'comp', 'raw', 'out', 'assets'].includes(basename(dir)) && existsSync(join(dir, '..', 'comp'))) die(`${dir} is a part of a project. Give the project folder itself: ${resolve(dir, '..')}`);
   switch (command) {
     case 'doctor': console.log(doctor() ? 'All set' : 'Fix what is missing first'); break;
+    case 'pictures': pictures([target, ...rest].filter(Boolean)); break;
     case 'new': create(dir, rest[0]); console.log(dir); break;
     case 'voice': voice(dir); break;
     case 'fix': fix(dir); break;
     case 'draft': {
       const file = join(dir, 'comp', 'scenes.js'), attached = join(dir, 'assets/media/attachments.json');
       if (existsSync(file)) die('comp/scenes.js is already there. Move it away first to start over.');
+      await needTech();
       const { draftScenes } = await import('./draft.mjs');
-      mkdirSync(join(dir, 'comp'), { recursive: true }); writeFileSync(file, draftScenes(json(join(dir, 'work/words.json')).words, existsSync(attached) ? json(attached).attachments : [], objectWords(), mascotWords()));
+      mkdirSync(join(dir, 'comp'), { recursive: true }); writeFileSync(file, draftScenes(json(join(dir, 'work/words.json')).words, existsSync(attached) ? json(attached).attachments.map((a) => titled(dir, a)) : [], objectWords(), mascotWords()));
       console.log(readFileSync(file, 'utf8')); break;
     }
+    case 'read': await needTech(); readPictures(dir, rest[0]); break;
     case 'build': build(dir); break;
     case 'look': look(dir, rest[0]); break;
     case 'render': render(dir); console.log('work/scenes.mp4'); break;
@@ -199,6 +265,7 @@ if (isMain(import.meta.url)) {
     case 'final': final(dir); break;
     case 'sheet': sheet(dir); break;
     case 'kit': if (target === 'objects') { listObjects(rest); break; } run(process.execPath, [join(ASSET_KIT, 'kit.mjs'), ...process.argv.slice(3)]); break;
+    case 'gallery': gallery(); break;
     case 'selftest': selftest(); break;
   }
 }
