@@ -3,21 +3,17 @@ import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from './vendor/libs/meshopt_decoder.module.js';
 import { pictureMaterial } from './logo3d.js';
+import { loadPictures, picture } from './pictures.js';
 
-const MODELS = new Map(), PICTURES = new Map();
+const MODELS = new Map();
 
 /** Loads the staged models and pictures; call once before the first frame. models: {id: src}, pictures: [src] */
 export async function loadModels(models, pictures = [], base = '') {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   await Promise.all([
     ...Object.entries(models ?? {}).map(async ([id, src]) => MODELS.set(id, (await loader.loadAsync(base + src)).scene)),
-    ...pictures.map(async (src) => { const im = new Image(); im.src = base + src; await im.decode(); PICTURES.set(src, im); }),
+    loadPictures(pictures, base),
   ]);
-}
-export function picture(src) {
-  const im = PICTURES.get(src);
-  if (!im) throw new Error(`picture "${src}" is not loaded (loaded: ${[...PICTURES.keys()].join(', ') || 'none'})`);
-  return im;
 }
 
 /** A model centred at the origin, its longest side `size` units. paint: one material for the whole model. */

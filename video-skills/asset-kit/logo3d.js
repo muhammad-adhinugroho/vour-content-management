@@ -65,7 +65,7 @@ export function logoTile(id, { size = 2.2, depth = 0.42 } = {}) {
 /** The mark itself as a solid; a white mark takes its tile's colour, so it still reads as the brand. Marks drawn with gradients or masks have no flat shape to cut, so they stay a tile. */
 export function logoSolid(id, { size = 2.4, depth = 0.4 } = {}) {
   const b = logoInfo(id);
-  if (/url\(#|<mask/.test(b.svg)) return logoTile(id, { size, depth });
+  if (/url\(#|<mask|<image/.test(b.svg)) return logoTile(id, { size, depth });
   const g = new THREE.Group(), inner = new THREE.Group();
   const box = new THREE.Box3();
   const unit = Number(/viewBox="[\d.-]+ [\d.-]+ ([\d.]+)/.exec(b.svg)[1]);

@@ -1,7 +1,7 @@
 // Windows for the user's own material, drawn as page elements so small text stays sharp: code, a terminal, a web page or
 // article from a screenshot, a repository card. Shape and timing only: each style sets the --ks-* variables of screen.css.
 // Everything shown comes from an attachment or the speaker's words.
-import { picture } from './device.js';
+import { picture } from './pictures.js';
 
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const eOut = (x) => 1 - (1 - clamp(x)) ** 3;
@@ -9,21 +9,27 @@ const eIO = (x) => { x = clamp(x); return x < 0.5 ? 4 * x ** 3 : 1 - (-2 * x + 2
 const el = (parent, cls, css = {}, text = '') => { const d = document.createElement('div'); d.className = cls; Object.assign(d.style, css); if (text) d.textContent = text; parent.appendChild(d); return d; };
 const plain = (s) => String(s).toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu, '');
 
-/** Where a phrase stands on a screenshot: one box per text line it runs over, in shares of the picture (0 to 1).
- *  page: the output of `kit.mjs lines <picture>`. */
-export function findPhrase(page, phrase) {
-  const want = phrase.split(/\s+/).map(plain).filter(Boolean);
+/** Every place a phrase stands on a screenshot, in reading order: one box per text line it runs over, in shares of the
+ *  picture (0 to 1). page: the output of `kit.mjs lines <picture>`. */
+export function findPhrases(page, phrase) {
+  const want = phrase.split(/\s+/).map(plain).filter(Boolean), found = [];
   const words = page.lines.flatMap((l, i) => l.words.map((w) => ({ ...w, line: i, key: plain(w.text) }))).filter((w) => w.key);
-  for (let i = 0; i + want.length <= words.length; i++) {
+  for (let i = 0; want.length && i + want.length <= words.length; i++) {
     if (!want.every((w, k) => words[i + k].key === w)) continue;
     const boxes = new Map();
     words.slice(i, i + want.length).forEach((w) => {
       const b = boxes.get(w.line), r = w.x + w.w, l = page.lines[w.line];
       boxes.set(w.line, b ? { ...b, w: Math.max(b.x + b.w, r) - b.x } : { x: w.x, y: l.y, w: w.w, h: l.h });
     });
-    return [...boxes.values()];
+    found.push([...boxes.values()]);
   }
-  throw new Error(`"${phrase}" is not on this picture. It reads: ${page.lines.slice(0, 14).map((l) => l.text).join(' / ')}`);
+  return found;
+}
+/** The first place a phrase stands. */
+export function findPhrase(page, phrase) {
+  const [first] = findPhrases(page, phrase);
+  if (!first) throw new Error(`"${phrase}" is not on this picture. It reads: ${page.lines.slice(0, 14).map((l) => l.text).join(' / ')}`);
+  return first;
 }
 
 const WORDS = /\b(import|export|from|const|let|var|function|return|if|else|for|while|await|async|new|class|extends|def|in|not|and|or|None|True|False|true|false|null|try|catch|except|with|as|type|interface|public|private|static|void|fn|use|struct|enum|match|func|package|go|defer|echo|sudo|npm|npx|pnpm|bun|git|pip|brew|docker|curl|cd)\b/;
@@ -44,7 +50,8 @@ function frame(parent, o, kind) {
 }
 
 /** Lines of code or a terminal. lines: [text, seconds] in the order they appear; in a terminal, text that starts with
- *  "$ " is typed as a command and the rest is its output. cps: characters typed a second. */
+ *  "$ " is typed as a command and the rest is its output. cps: characters typed a second. wait: from this second on the
+ *  prompt and the caret stand there, before the first line is typed. */
 function textWindow(parent, o, kind) {
   const { win, body } = frame(parent, o, kind), pad = 34, gutter = kind === 'code' ? 2.6 : 0;
   const rows = o.lines.map(([text, t = 0]) => ({ cmd: kind === 'code' || /^\$ /.test(text), text: kind === 'code' ? text : text.replace(/^\$ /, ''), t }));
@@ -72,12 +79,12 @@ function textWindow(parent, o, kind) {
     },
     update(t) {
       let live = null;
-      rows.forEach((r) => {
-        const a = t - r.t; r.el.style.visibility = a >= 0 ? 'visible' : 'hidden';
-        if (a < 0) return;
-        const n = r.cmd ? Math.min(r.text.length, Math.floor(a * cps) + 1) : r.text.length;
+      rows.forEach((r, i) => {
+        const a = t - r.t, waits = i === 0 && r.cmd && a < 0 && t >= (o.wait ?? Infinity); r.el.style.visibility = a >= 0 || waits ? 'visible' : 'hidden';
+        if (a < 0 && !waits) return;
+        const n = waits ? 0 : r.cmd ? Math.min(r.text.length, Math.floor(a * cps) + 1) : r.text.length;
         r.tx.style.clipPath = `inset(-10% calc(100% - ${n}ch) -10% 0)`; r.el.style.opacity = r.cmd ? 1 : eOut(a / 0.18).toFixed(3);
-        if (r.cmd) live = { r, n, typing: n < r.text.length };
+        if (r.cmd) live = { r, n, typing: !waits && n < r.text.length };
       });
       caret.style.visibility = live && (live.typing || Math.floor(t * 2.2) % 2 === 0) ? 'visible' : 'hidden';
       if (live) { caret.style.left = live.r.el.offsetLeft + live.r.tx.offsetLeft + live.n * size * MONO + 'px'; caret.style.top = live.r.el.offsetTop + size * 0.2 + 'px'; }

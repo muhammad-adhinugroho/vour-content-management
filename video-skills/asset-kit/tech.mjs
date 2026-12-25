@@ -8,8 +8,18 @@ import { brandInfo, findBrands } from './brands.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const MODELS_DIR = process.env.VCM_MODELS_DIR || join(HERE, '..', '..', 'assets', 'Models');
-const MODULES = ['tech.js', 'logo3d.js', 'props.js', 'device.js', 'screen.js', 'screen.css'];
+/** Artwork that is not ours to pass on, kept on this computer only (assets/ is outside git). */
+export const LOGOS_DIR = process.env.VCM_LOGOS_DIR || join(HERE, '..', '..', 'assets', 'Logos');
+const MODULES = ['tech.js', 'logo3d.js', 'props.js', 'device.js', 'pictures.js', 'screen.js', 'screen.css'];
 const DEVICES = { laptop: 'macbook-pro-m3-rigged', phone: 'iphone-pro' };
+
+/** A logo and the file it is drawn from: the brand's own current artwork when it is on this computer, else the kit's drawing.
+ *  Null when there is no such logo, or none on this computer. */
+export function logoOf(id) {
+  const b = brandInfo(id), current = join(LOGOS_DIR, `${id}.svg`), own = join(HERE, 'brands', `${id}.svg`);
+  if (b?.official && existsSync(current)) return { ...b, ink: null, tile: b.official.tile, fit: b.official.fit, file: current };
+  return b?.source && existsSync(own) ? { ...b, file: own } : null;
+}
 
 /** The credit a CC BY model needs in the video's description, read from assets/Models/ATTRIBUTION.md. */
 export function modelCredit(id) {
@@ -35,7 +45,10 @@ export function readLines(picture, cache = null) {
  */
 export function stageTech(pageDir, want = {}, { root = pageDir, cacheDir = null } = {}) {
   const dest = join(pageDir, 'assets', 'tech'), logos = [...new Set(want.logos ?? [])], models = [...new Set((want.models ?? []).map((m) => DEVICES[m] ?? m))];
-  for (const id of logos) if (!brandInfo(id)) throw new Error(`no logo "${id}"; did you mean ${findBrands(id).slice(0, 3).map((b) => b.id).join(', ') || 'another name'}? (kit.mjs logos lists them)`);
+  for (const id of logos) {
+    if (!brandInfo(id)) throw new Error(`no logo "${id}"; did you mean ${findBrands(id).slice(0, 3).map((b) => b.id).join(', ') || 'another name'}? (kit.mjs logos lists them)`);
+    if (!logoOf(id)) throw new Error(`the ${brandInfo(id).title} logo is not on this computer. "node ${join(HERE, 'official.mjs')} --only ${id}" fetches it from its maker (ask the user first; all of them are about 8 MB); until then write the name as text`);
+  }
   for (const id of models) if (!existsSync(join(MODELS_DIR, `${id}.glb`))) throw new Error(`no model ${id}.glb in ${MODELS_DIR}`);
   const files = (want.pictures ?? []).map((p) => resolve(root, p));
   for (const f of files) if (!existsSync(f)) throw new Error(`no picture ${f}`);
@@ -48,7 +61,7 @@ export function stageTech(pageDir, want = {}, { root = pageDir, cacheDir = null 
   cpSync(join(HERE, 'vendor'), join(dest, 'vendor'), { recursive: true });
   const data = { logos: {}, models: {}, pictures: {} };
   for (const id of logos) {
-    const { title, tile, fit } = brandInfo(id), svg = readFileSync(join(HERE, 'brands', `${id}.svg`), 'utf8');
+    const { title, tile, fit, file } = logoOf(id), svg = readFileSync(file, 'utf8');
     writeFileSync(join(dest, 'logos', `${id}.svg`), svg);
     writeFileSync(join(dest, 'logos', `${id}-tile.svg`), tileSvg(svg, tile, fit));
     data.logos[id] = { title, tile, fit, src: `assets/tech/logos/${id}.svg`, tileSrc: `assets/tech/logos/${id}-tile.svg` };

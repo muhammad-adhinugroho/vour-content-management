@@ -6,7 +6,8 @@
 //   node kit.mjs logos [words...]    logos of the products a line names ("klod", "cet gpt" work too), or every id
 //   node kit.mjs props               the 3D objects of props.js and what each one acts out
 //   node kit.mjs lines <picture> [phrase]   the text on a screenshot, or where a phrase stands on it (macOS)
-//   node kit.mjs import-logos --lobe <package dir> --simple <package dir> --devicon <dir>   rewrites brands/*.svg
+//   node kit.mjs import-logos [--lobe <package dir>] [--simple <package dir>] [--devicon <dir>] [--thesvg <repo dir>]   rewrites brands/*.svg
+//   node official.mjs [--only <ids>] [--from <folder>]   current artwork from its makers -> assets/Logos (downloads: ask the user first)
 //   node kit.mjs import --icons <dir> --transitions <dir> --sfx <dir> [--force]    rebuilds the kit from the downloads
 // The media lives in assets/EditKit (EDIT_KIT_DIR), outside git.
 import { spawnSync } from 'node:child_process';
@@ -15,7 +16,7 @@ import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BRAND_CATALOG, cleanSvg, findBrands } from './brands.mjs';
-import { readLines } from './tech.mjs';
+import { logoOf, readLines } from './tech.mjs';
 import { ICON_CATALOG, SFX_CATALOG, TRANSITION_CATALOG, iconSfx, rankIcons, transitionInfo } from './catalog.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -100,7 +101,7 @@ function importPacks() {
 function logos(words) {
   if (!words.length) return console.log(BRAND_CATALOG.map((b) => b.id).join(' '));
   const hits = findBrands(words.join(' '));
-  for (const b of hits) console.log(`${b.id.padEnd(16)} ${b.title}  (heard: ${b.hits.join(', ')})${b.credit ? `  credit: ${b.credit}` : ''}`);
+  for (const b of hits) console.log(`${b.id.padEnd(16)} ${b.title}  (heard: ${b.hits.join(', ')}${b.loose ? '; an everyday word too, so check that the product is meant' : ''})${b.credit ? `  credit: ${b.credit}` : ''}${logoOf(b.id) ? '' : '  NOT on this computer: node official.mjs fetches it'}`);
   if (!hits.length) console.log('no logo for these words; write the name instead of drawing a logo');
 }
 
@@ -119,14 +120,16 @@ function lines(file, phrase) {
 }
 
 function importLogos() {
-  const from = { lobe: opt('lobe') && join(opt('lobe'), 'icons'), simple: opt('simple') && join(opt('simple'), 'icons'), devicon: opt('devicon') };
-  for (const [name, dir] of Object.entries(from)) if (!dir || !existsSync(dir)) die(`no ${name} icons; usage: node kit.mjs import-logos --lobe <package dir> --simple <package dir> --devicon <dir>`);
+  const from = Object.fromEntries([['lobe', 'icons'], ['simple', 'icons'], ['devicon', ''], ['thesvg', 'public/icons']].filter(([name]) => opt(name)).map(([name, sub]) => [name, join(opt(name), sub)]));
+  if (!Object.keys(from).length) die('say where the packages are: node kit.mjs import-logos --lobe <package dir> --simple <package dir> --devicon <dir> --thesvg <repo dir>');
+  for (const [name, dir] of Object.entries(from)) if (!existsSync(dir)) die(`no ${name} icons in ${dir}`);
   mkdirSync(join(HERE, 'brands'), { recursive: true });
-  for (const b of BRAND_CATALOG) {
-    const [kind, file] = b.source.split(':');
-    writeFileSync(join(HERE, 'brands', `${b.id}.svg`), cleanSvg(readFileSync(join(from[kind], `${file}.svg`), 'utf8'), b));
+  const mine = BRAND_CATALOG.filter((b) => b.source && from[b.source.split(':')[0]]), missing = [];
+  for (const b of mine) {
+    const [kind, name] = b.source.split(':'), file = join(from[kind], `${name}.svg`);
+    if (existsSync(file)) writeFileSync(join(HERE, 'brands', `${b.id}.svg`), cleanSvg(readFileSync(file, 'utf8'), b)); else missing.push(b.id);
   }
-  console.log(`${BRAND_CATALOG.length} logos → ${join(HERE, 'brands')}`);
+  console.log(`${mine.length - missing.length} logos → ${join(HERE, 'brands')}${missing.length ? `\nnot in these packages, left as they are: ${missing.join(', ')}` : ''}`);
 }
 
 if (cmd === 'icons') icons(args);
