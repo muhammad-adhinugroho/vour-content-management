@@ -80,10 +80,15 @@ struct AppShellView: View {
       } else if let id = desk.deckID {
         CarouselStudioView(id: id)
       } else {
-        sidebar
-          .padding(.leading, 10)
-          .padding(.top, 10)
-          .padding(.bottom, 10)
+        VStack(spacing: 0) {
+          Color.clear
+            .frame(height: DeskUI.titleInset)
+            .windowDragArea()
+          sidebar
+            .padding(.bottom, 10)
+        }
+        .frame(width: 218)
+        .padding(.leading, 10)
         Group {
           if let failure {
             VStack {
@@ -124,7 +129,7 @@ struct AppShellView: View {
       }
       .padding(.horizontal, 10)
       .frame(maxWidth: .infinity, alignment: .leading)
-      .padding(.top, 30)
+      .padding(.top, 14)
       .padding(.bottom, 16)
       .windowDragArea()
 
@@ -150,7 +155,7 @@ struct AppShellView: View {
     }
     .padding(.horizontal, 10)
     .padding(.bottom, 12)
-    .frame(width: 218)
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
     .background(colors.panel, in: DeskUI.surface)
     .overlay(DeskUI.surface.strokeBorder(colors.border).allowsHitTesting(false))
   }

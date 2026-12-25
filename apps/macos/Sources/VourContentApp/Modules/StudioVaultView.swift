@@ -48,6 +48,7 @@ struct StudioVaultView: View {
               Text(row.text("group")).foregroundStyle(.secondary)
               Text(row.text("title")).font(.headline)
               Text(row.text("desc")).lineLimit(4, reservesSpace: true).help(row.text("desc"))
+              Spacer(minLength: 0)
               HStack {
                 Button("Reveal in Finder") { reveal(row.text("skillDir")) }
                 if !row.text("guide").isEmpty {
@@ -65,7 +66,8 @@ struct StudioVaultView: View {
                   }
                 }
               }
-            }.frame(maxWidth: .infinity, alignment: .leading).insetPanel()
+            }.frame(maxWidth: .infinity, minHeight: 204, maxHeight: .infinity, alignment: .topLeading)
+              .insetPanel()
           } else {
             asset(row)
           }
@@ -111,6 +113,6 @@ struct StudioVaultView: View {
         Button("Quick Look") { preview = url }
         Button("Reveal in Finder") { reveal(url.path) }
       }.controlSize(.small)
-    }.insetPanel()
+    }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top).insetPanel()
   }
 }
