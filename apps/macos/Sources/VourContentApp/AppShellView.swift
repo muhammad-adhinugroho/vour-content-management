@@ -81,7 +81,9 @@ struct AppShellView: View {
         CarouselStudioView(id: id)
       } else {
         sidebar
-        colors.border.frame(width: 1)
+          .padding(.leading, 10)
+          .padding(.top, 10)
+          .padding(.bottom, 10)
         Group {
           if let failure {
             VStack {
@@ -113,41 +115,44 @@ struct AppShellView: View {
   }
 
   private var sidebar: some View {
-    VStack(alignment: .leading, spacing: 4) {
-      HStack(spacing: DeskUI.gap) {
-        VourLogo()
-        Text("Vour Content").font(.title3.bold())
-      }.padding(.horizontal, DeskUI.compact)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.top, DeskUI.titleInset).padding(.bottom, DeskUI.section)
-        .windowDragArea()
+    VStack(alignment: .leading, spacing: 3) {
+      HStack(spacing: 10) {
+        VourLogo(size: 24)
+        Text("Vour Content")
+          .font(.system(size: 15, weight: .semibold))
+          .foregroundStyle(colors.fg)
+      }
+      .padding(.horizontal, 10)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .padding(.top, 30)
+      .padding(.bottom, 16)
+      .windowDragArea()
+
       ForEach(Module.allCases, id: \.self) { item in
         if item == .skills {
-          Spacer()
-          Divider().padding(.vertical, 8)
+          EyebrowLabel("On this computer")
+            .padding(.horizontal, 10)
+            .padding(.top, 16)
+            .padding(.bottom, 6)
         }
-        Button {
+        SidebarRow(item: item, active: item == desk.module) {
           desk.module = item
-        } label: {
-          HStack(spacing: 12) {
-            Image(systemName: item.icon).frame(width: 18)
-            Text(item.rawValue)
-            Spacer()
-          }
-          .padding(.horizontal, DeskUI.gap).frame(height: 38)
-          .foregroundStyle(item == desk.module ? colors.fg : colors.muted)
-          .background(
-            item == desk.module ? colors.elevated : .clear, in: DeskUI.control
-          )
-          .contentShape(Rectangle())
-        }.buttonStyle(VCMPressableButtonStyle())
+        }
       }
-      Chips(["dark", "white"], selection: $theme, labels: ["white": "Light"]).padding(
-        .top, DeskUI.gap
-      ).padding(.leading, DeskUI.compact)
+
+      Spacer(minLength: 8)
+
+      Divider()
+        .overlay(colors.border)
+        .padding(.vertical, 8)
+
+      SidebarThemeToggle(theme: $theme)
     }
-    .padding(.horizontal, DeskUI.panel).padding(.bottom, DeskUI.panel)
-    .frame(width: 228).background(colors.panel)
+    .padding(.horizontal, 10)
+    .padding(.bottom, 12)
+    .frame(width: 218)
+    .background(colors.panel, in: DeskUI.surface)
+    .overlay(DeskUI.surface.strokeBorder(colors.border).allowsHitTesting(false))
   }
 
   @ViewBuilder private var module: some View {
@@ -252,7 +257,85 @@ extension View {
   }
 
   func insetPanel() -> some View {
-    padding(DeskUI.panel).background(.primary.opacity(0.045), in: DeskUI.surface)
+    modifier(InsetPanelModifier())
+  }
+}
+
+private struct SidebarRow: View {
+  let item: Module
+  let active: Bool
+  let action: () -> Void
+  @Environment(\.colorScheme) private var scheme
+  @State private var hovered = false
+
+  var body: some View {
+    let colors: VCMTheme = scheme == .dark ? .dark : .light
+    let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+    Button(action: action) {
+      HStack(spacing: 10) {
+        Image(systemName: item.icon)
+          .font(.system(size: 13.5, weight: active ? .semibold : .regular))
+          .frame(width: 18)
+        Text(item.rawValue)
+          .font(.system(size: 13.5, weight: active ? .semibold : .regular))
+        Spacer()
+      }
+      .padding(.horizontal, 10)
+      .frame(height: 35)
+      .foregroundStyle(active ? colors.onAccent : (hovered ? colors.fg : colors.muted))
+      .background(
+        active
+          ? colors.accent
+          : (hovered ? colors.fg.opacity(0.06) : .clear),
+        in: shape
+      )
+      .contentShape(shape)
+    }
+    .buttonStyle(VCMPressableButtonStyle())
+    .onHover { isHovering in hovered = isHovering }
+    .accessibilityAddTraits(active ? .isSelected : [])
+  }
+}
+
+private struct SidebarThemeToggle: View {
+  @Binding var theme: String
+  @Environment(\.colorScheme) private var scheme
+  @State private var hovered = false
+
+  var body: some View {
+    let colors: VCMTheme = scheme == .dark ? .dark : .light
+    let isDark = theme == "dark"
+    let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+    Button {
+      theme = isDark ? "white" : "dark"
+    } label: {
+      HStack(spacing: 10) {
+        Image(systemName: isDark ? "sun.max" : "moon")
+          .font(.system(size: 13.5, weight: .regular))
+          .frame(width: 18)
+        Text(isDark ? "White mode" : "Dark mode")
+          .font(.system(size: 13.5, weight: .regular))
+        Spacer()
+      }
+      .padding(.horizontal, 10)
+      .frame(height: 34)
+      .foregroundStyle(hovered ? colors.fg : colors.muted)
+      .background(hovered ? colors.fg.opacity(0.06) : .clear, in: shape)
+      .contentShape(shape)
+    }
+    .buttonStyle(VCMPressableButtonStyle())
+    .onHover { isHovering in hovered = isHovering }
+  }
+}
+
+private struct InsetPanelModifier: ViewModifier {
+  @Environment(\.colorScheme) private var scheme
+  func body(content: Content) -> some View {
+    let colors: VCMTheme = scheme == .dark ? .dark : .light
+    content
+      .padding(DeskUI.panel)
+      .background(colors.panel, in: DeskUI.surface)
+      .overlay(DeskUI.surface.strokeBorder(colors.border).allowsHitTesting(false))
   }
 }
 
@@ -270,6 +353,7 @@ struct Chips: View {
   var body: some View {
     ChipLayout {
       ForEach(values, id: \.self) { value in
+        let active = value == selection
         Button {
           selection = value
         } label: {
@@ -278,14 +362,15 @@ struct Chips: View {
               ?? (value.contains(" ")
                 ? value : value.replacingOccurrences(of: "_", with: " ").capitalized)
           )
-          .font(.callout.weight(.medium)).lineLimit(1)
-          .padding(.horizontal, 10).frame(minHeight: DeskUI.controlHeight)
-          .foregroundStyle(value == selection ? palette.onAccent : palette.fg)
+          .font(.system(size: 12.5, weight: active ? .semibold : .medium)).lineLimit(1)
+          .padding(.horizontal, 12).frame(minHeight: 30)
+          .foregroundStyle(active ? palette.onAccent : palette.muted)
           .background(
-            value == selection ? palette.accent : palette.elevated,
-            in: DeskUI.control)
+            active ? palette.accent : palette.card,
+            in: Capsule())
+          .overlay(Capsule().strokeBorder(active ? .clear : palette.border))
         }.buttonStyle(VCMPressableButtonStyle()).accessibilityAddTraits(
-          value == selection ? .isSelected : [])
+          active ? .isSelected : [])
       }
     }
   }

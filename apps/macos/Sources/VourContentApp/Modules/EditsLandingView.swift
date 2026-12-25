@@ -20,15 +20,13 @@ struct EditsLandingView: View {
   @State private var pendingDelete = [JSON]()
   @State private var selecting = false
   @State private var selection = EditSelection()
-  /// Faceless builds from a script and may carry a voiceover; footage and screen need a video file.
+  /// Faceless builds from a script and may carry a voiceover; footage needs a file.
   private var usesScript: Bool { mode == "faceless" }
-  private var needsVideo: Bool { !usesScript }
   private var acceptedTypes: [UTType] { Self.acceptedTypes(for: mode, style: style) }
 
-  /// Screen recordings are video only; footage may also arrive as audio, except for Vour Adaptive,
-  /// which stages the take's picture and so needs a video.
+  /// Footage may arrive as audio, except for the styles that stage the speaker's picture.
   static func acceptedTypes(for mode: String, style: String = "") -> [UTType] {
-    let videoOnly = mode == "screen" || (mode == "footage" && style == "vour-adaptive")
+    let videoOnly = mode == "footage" && ["graphite", "lightbox"].contains(style)
     return videoOnly ? [.movie] : [.movie, .audio]
   }
 
@@ -38,8 +36,8 @@ struct EditsLandingView: View {
   }
 
   /// The style to select after the mode changes. Another mode's default never carries over
-  /// (faceless-reel into footage, vour-adaptive into faceless); a user pick that is still
-  /// offered survives (footage and screen share a default). Empty list means not loaded yet.
+  /// (faceless-reel into footage, graphite into faceless); a user pick that is still
+  /// offered survives. Empty list means not loaded yet.
   static func styleAfterModeChange(current: String, to mode: String, styles: [JSON]) -> String {
     let fallback = defaultStyle(for: mode)
     if styles.isEmpty { return fallback }
@@ -51,10 +49,10 @@ struct EditsLandingView: View {
   }
 
   static func defaultStyle(for mode: String) -> String {
-    mode == "faceless" ? "faceless-reel" : "vour-adaptive"
+    mode == "faceless" ? "faceless-reel" : "graphite"
   }
 
-  /// Chip order follows the engine list (Vour Adaptive first); the current pick stays visible.
+  /// Chip order follows the engine list (Graphite and Lightbox first); the current pick stays visible.
   static func chipOrder(_ styles: [JSON], selected: String) -> [String] {
     var order = [String]()
     for slug in styles.map({ $0.text("slug") }) where !order.contains(slug) { order.append(slug) }
@@ -76,8 +74,7 @@ struct EditsLandingView: View {
     DeskPage(title: "Video edits", session: session) {
       HStack {
         Chips(
-          ["footage", "screen", "faceless"], selection: $mode,
-          labels: ["footage": "From my footage", "screen": "Screen + hands"]
+          ["footage", "faceless"], selection: $mode, labels: ["footage": "From my footage"]
         )
         .onChange(of: mode) { _, next in
           style = Self.styleAfterModeChange(current: style, to: next, styles: styles)
@@ -145,7 +142,7 @@ struct EditsLandingView: View {
             .working(session.busy == .importing, "Importing media").disabled(session.blocked)
             .disabled(
               file == nil
-                && (needsVideo || script.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
+                && (!usesScript || script.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
         }
       }.insetPanel().disabled(session.busy != nil)
       editsHeader
@@ -271,11 +268,9 @@ struct EditsLandingView: View {
           file?.lastPathComponent
             ?? (usesScript
               ? "Drop a voiceover or browse (optional)"
-              : mode == "screen"
-                ? "Drop your screen recording here, or browse"
-                : acceptedTypes == [.movie]
-                  ? "Drop your video here, or browse"
-                  : "Drop video or audio here, or browse"),
+              : acceptedTypes == [.movie]
+                ? "Drop your video here, or browse"
+                : "Drop video or audio here, or browse"),
           systemImage: "square.and.arrow.down"
         )
         .frame(maxWidth: .infinity, minHeight: 80).contentShape(Rectangle())

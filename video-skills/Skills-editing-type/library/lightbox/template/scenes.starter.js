@@ -1,7 +1,6 @@
 /* Starter: copy to comp/scenes.js and write the edit. Every time is a spoken word's time from work/words.json. */
 import { W, H, el, each, rev, text, label, select, pen, tile, cutout, scene, split, faceReturn, dimRoom, bigWord, reelsRow, captions, stack, glass, grid, rings, leaf, loops, cue, prog, eOut, lerp, start } from './lightbox.js';
-import { obj, stopwatch, bulb, hero } from './objects.js';
-// For a spoken coding example use hero(g,{id:'terminal',s:1.1,e:3,beat:1.6}) instead of the stopwatch.
+import { obj, stopwatch, bulb } from './objects.js';
 export function edit(words) {
   stack([{ html: 'Say it', it: true, size: 78, t: 0.1, gap: 48 }, { html: 'once', size: 102, t: 0.7 }], { out: 1.0 });
   const g = scene({ s: 1.1, e: 3.0, inn: 'circle', out: 'blur', ground: 'spot', gopt: { shadow: 'window' } });

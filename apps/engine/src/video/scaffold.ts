@@ -1,9 +1,9 @@
 import { execFile } from "node:child_process";
 import { probeVideoMeta } from "./project";
-import { constants, readFileSync, copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { constants, readFileSync, copyFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
-import { VCM_ROOT, buildToolEnv, EDITS_DIR, EDITING_LIBRARY_ROOT, CANVAS_DIR, REFS_DIR, VOUR_ADAPTIVE_ROOT, resolveFfmpegBin } from "../paths";
+import { VCM_ROOT, buildToolEnv, EDITS_DIR, EDITING_LIBRARY_ROOT, CANVAS_DIR, REFS_DIR, FACELESS_REEL_ROOT, STANDALONE_SKILLS, resolveFfmpegBin, resolveFfprobeBin, resolveSkillDir } from "../paths";
 
 const execFileAsync = promisify(execFile);
 
@@ -149,10 +149,8 @@ async function prepareStoryboard(projectDir: string, filename: string, title: st
   writeFileSync(path.join(comp, "plan.js"), "window.boardPlan = " + JSON.stringify(plan, null, 2) + ";\n");
 }
 
-/** A scaffold step failed in a way the caller should see (the message is safe to return to the client). */
-export class ScaffoldError extends Error {
-  constructor(message: string, readonly status: 400 | 422 = 422) { super(message); }
-}
+/** The upload does not fit the style; the message is safe to return to the client. */
+export class ScaffoldError extends Error {}
 
 function describeFailure(error: unknown): string {
   const stderr = String((error as {stderr?: unknown})?.stderr ?? "").trim();
@@ -160,28 +158,36 @@ function describeFailure(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-async function prepareVourAdaptive(projectDir: string, takeFile: string, mode: "footage" | "screen", env: NodeJS.ProcessEnv) {
-  const script = path.join(VOUR_ADAPTIVE_ROOT, "scripts", "va.mjs");
-  if (!existsSync(script)) throw new ScaffoldError("Vour Adaptive is not installed (video-skills/vour-adaptive is missing).");
-  const args = [script, "new", projectDir, "--mode", mode === "screen" ? "screen" : "talk", "--format", "v", "--take", path.join("raw", takeFile)];
-  // Not swallowed like the legacy CLIs: a project without comp/assets/plan.js is unusable, so the half-built project
-  // dir (created by scaffoldProjectFromUpload for this upload alone) is removed and the failure goes to the client.
-  await execFileAsync("node", args, {env, cwd: projectDir}).catch((error) => {
-    rmSync(projectDir, {recursive: true, force: true});
-    const failure = describeFailure(error);
-    const noVideo = /^Vour Adaptive needs a video take \(no video stream found in .*\)$/m.exec(failure);
-    if (noVideo) throw new ScaffoldError(noVideo[0], 400);
-    throw new ScaffoldError(`Vour Adaptive setup failed: ${failure}`);
-  });
+/** The skill guides spell commands as ~/.claude/skills/<name>/..., which only exists after a relink. */
+function describeSkillPaths(slug: string, dir: string | null): string {
+  const dirs = { ...STANDALONE_SKILLS, ...(dir ? { [slug]: dir } : {}) };
+  const lines = Object.entries(dirs)
+    .filter(([, target]) => existsSync(target))
+    .map(([name, target]) => `~/.claude/skills/${name} -> ${target}`);
+  return lines.length ? `Where a skill guide uses one of these paths, use the folder on the right instead:\n${lines.join("\n")}` : "";
+}
+
+/** Styles built around a filmed speaker: without a picture there is nothing to edit. */
+const TALKING_HEAD: Record<string, string> = { graphite: "Graphite", lightbox: "Lightbox" };
+
+async function hasPicture(file: string): Promise<boolean> {
+  const args = ["-v", "error", "-select_streams", "V", "-show_entries", "stream=index", "-of", "csv=p=0", file];
+  return execFileAsync(resolveFfprobeBin(), args).then(({ stdout }) => stdout.trim() !== "", () => false);
 }
 
 export async function scaffoldProjectFromUpload(opts: {
   title: string;
-  mode: "footage" | "faceless" | "screen";
+  mode: "footage" | "faceless";
   styleSlug: string;
   uploadedFilePath?: string;
   scriptText?: string;
 }): Promise<{ id: string; projectDir: string; initialPrompt: string }> {
+  const upload = opts.uploadedFilePath && existsSync(opts.uploadedFilePath) ? opts.uploadedFilePath : undefined;
+  const talkingHead = opts.mode === "footage" ? TALKING_HEAD[opts.styleSlug] : undefined;
+  if (talkingHead && !(upload && await hasPicture(upload))) {
+    throw new ScaffoldError(`${talkingHead} needs a video of someone talking (MP4 or MOV).`);
+  }
+
   const id = `${slugify(opts.title)}-${Date.now().toString(36).slice(-4)}`;
   const projectDir = path.join(EDITS_DIR, id);
   mkdirSync(path.join(projectDir, "raw"), { recursive: true });
@@ -190,22 +196,20 @@ export async function scaffoldProjectFromUpload(opts: {
   mkdirSync(path.join(projectDir, "assets", "media"), { recursive: true });
 
   const env = buildToolEnv();
-  const baseCli = ["graphite", "lightbox", "cortex", "eclipse", "amethyst", "skylight", "gym-edits", "vlog-edits"].includes(opts.styleSlug)
+  // Not graphite: its `new` copies the example edit, which would show someone else's words until the agent
+  // rewrites them. The agent runs it as step 1 of the guide.
+  const baseCli = ["lightbox", "eclipse", "amethyst", "skylight", "gym-edits", "vlog-edits"].includes(opts.styleSlug)
     ? opts.styleSlug
     : null;
 
-  const adaptive = opts.styleSlug === "vour-adaptive" && (opts.mode === "footage" || opts.mode === "screen");
-  if (adaptive && !(opts.uploadedFilePath && existsSync(opts.uploadedFilePath))) {
-    throw new ScaffoldError("Choose a video for Vour Adaptive.", 400);
-  }
-  if ((opts.mode === "footage" || opts.mode === "screen") && opts.uploadedFilePath && existsSync(opts.uploadedFilePath)) {
-    const ext = path.extname(opts.uploadedFilePath) || ".mp4";
+  if (opts.mode === "footage" && upload) {
+    // The Lightbox commands and the Studio timeline read raw/take.mp4; ffmpeg goes by content, not by name.
+    const ext = talkingHead ? ".mp4" : path.extname(upload) || ".mp4";
     if (opts.styleSlug === "storyboard" && !/^\.(mp4|mov|m4v|webm)$/i.test(ext)) {
       throw new Error("Choose a video for Storyboard.");
     }
-    copyFileSync(opts.uploadedFilePath, path.join(projectDir, "raw", `take${ext}`));
+    copyFileSync(upload, path.join(projectDir, "raw", `take${ext}`));
     if (opts.styleSlug === "storyboard") await prepareStoryboard(projectDir, `take${ext}`, opts.title);
-    if (adaptive) await prepareVourAdaptive(projectDir, `take${ext}`, opts.mode as "footage" | "screen", env);
     if (baseCli) {
       const cliName = baseCli === "lightbox" ? "lb" : baseCli === "skylight" ? "pc" : baseCli === "gym-edits" ? "gym" : baseCli === "vlog-edits" ? "vlog" : baseCli;
       const script = path.join(EDITING_LIBRARY_ROOT, "library", baseCli, "scripts", `${cliName}.mjs`);
@@ -215,16 +219,18 @@ export async function scaffoldProjectFromUpload(opts: {
       }
     }
   } else if (opts.mode === "faceless") {
-    const newReelScript = path.join(process.env.HOME || "", ".claude", "skills", "faceless-reel", "scripts", "new-reel.sh");
-    if (existsSync(newReelScript)) {
-      await execFileAsync("bash", [newReelScript, projectDir, "25", "clean", id], { env }).catch(() => {});
+    const newReelScript = path.join(FACELESS_REEL_ROOT, "scripts", "new-reel.sh");
+    // Only its own style gets this template: another style builds its own page.
+    if (opts.styleSlug === "faceless-reel" && existsSync(newReelScript)) {
+      await execFileAsync("bash", [newReelScript, projectDir, "25", "clean", id], { env })
+        .catch((error) => console.error(`faceless-reel template failed: ${describeFailure(error)}`));
     }
-    if (opts.uploadedFilePath && existsSync(opts.uploadedFilePath)) {
-      const ext = path.extname(opts.uploadedFilePath).toLowerCase();
+    if (upload) {
+      const ext = path.extname(upload).toLowerCase();
       if ([".wav", ".mp3", ".m4a"].includes(ext)) {
-        copyFileSync(opts.uploadedFilePath, path.join(projectDir, "assets", "media", `vo${ext}`));
+        copyFileSync(upload, path.join(projectDir, "assets", "media", `vo${ext}`));
       } else {
-        copyFileSync(opts.uploadedFilePath, path.join(projectDir, "raw", `source${ext}`));
+        copyFileSync(upload, path.join(projectDir, "raw", `source${ext}`));
       }
     }
     if (opts.scriptText) {
@@ -234,30 +240,27 @@ export async function scaffoldProjectFromUpload(opts: {
 
   const canvasDir = CANVAS_DIR;
   const guide = path.join(VCM_ROOT, "docs", "visual-styles.md");
-  const skillPath = [
-    path.join(EDITING_LIBRARY_ROOT, "library", opts.styleSlug, "SKILL.md"),
-    path.join(process.env.HOME || "", ".claude", "skills", opts.styleSlug, "SKILL.md"),
-  ].find((p) => existsSync(p));
+  const skillDir = resolveSkillDir(opts.styleSlug);
+  const skillPath = skillDir && path.join(skillDir, "SKILL.md");
 
-  const adaptiveSkill = path.join(VOUR_ADAPTIVE_ROOT, "SKILL.md");
-  const adaptivePrompt = [
-    `Edit this project in "${projectDir}" using style "vour-adaptive".`,
-    `Read "${adaptiveSkill}" first and follow its pipeline strictly.`,
-    `The user's ${opts.mode === "screen" ? "screen + hands" : "talking-head"} take is at "${path.join(projectDir, "raw")}" (raw/take.*). Mode: ${opts.mode === "screen" ? "screen" : "talk"}. The plan file is "comp/assets/plan.js", already created by \`va new\`.`,
-    `Run \`words\` first, without --language (it detects the speaker's language and writes plan.lang), then write the beats in the plan from the transcript before building; write every caption, title and list card in the detected language, verbatim from the transcript, never translated. Add a CTA only if the speaker says one, in their own words; otherwise set cta to null. Pick each 3D object by what the speaker means (run \`va objects <word>\`); if no object fits, use a text or list card.`,
-    `Keep the composition HyperFrames-live-preview ready using the local toolchain.`,
-  ].join("\n\n");
-  if (adaptive) return { id, projectDir, initialPrompt: adaptivePrompt };
+  const skillPathNote = describeSkillPaths(opts.styleSlug, skillDir);
 
   const initialPrompt = [
     `Edit this project in "${projectDir}" using style "${opts.styleSlug}".`,
-    ["graphite", "lightbox", "canvas", "storyboard"].includes(opts.styleSlug) && existsSync(guide)
+    ["canvas", "storyboard"].includes(opts.styleSlug) && existsSync(guide)
       ? `Use the ${opts.styleSlug} section of "${guide}" for composition and timing.` : "",
     opts.styleSlug === "canvas"
       ? `Canvas design references and components are in "${canvasDir}". Use reference/style.md and reference/devices.md as visual guidance only. Do not run setup or installation prompts.`
       : skillPath ? `Read "${skillPath}" first and follow its pipeline strictly.` : "",
+    `Use only this editing style. Do not take scenes, objects, colours or templates from another one; another skill's folder is only for a tool this guide names.`,
+    skillPathNote,
+    `Work with the tools and models already installed: do not download others. If something is missing, say so in your reply.`,
     opts.mode !== "faceless"
-      ? `The user dropped raw footage at "${path.join(projectDir, "raw")}".`
+      ? [
+          `The user dropped raw footage at "${path.join(projectDir, "raw")}". Keep all work in this project folder.`,
+          `Write every on-screen word in the speaker's language, verbatim from the transcript, never translated. Correct misheard words and names from the context, keeping their times. Add a call to action only if the speaker says one, in their own words.`,
+          `Save the finished video as "${path.join(projectDir, "out", "final.mp4")}": the Studio timeline plays that file.`,
+        ].join("\n")
       : `Mode: 100% Faceless 9:16 30fps reel. ${opts.scriptText ? `Script/Topic:\n${opts.scriptText}` : ""}`,
     `Keep the composition HyperFrames-live-preview ready using the local toolchain.`,
   ]

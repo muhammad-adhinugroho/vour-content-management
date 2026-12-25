@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { buildToolEnv } from "../paths";
 import { eventBus } from "../events/bus";
-import { describeStep } from "./steps";
+import { describeStep, progressStep } from "./steps";
 import { appendChat } from "./chat-log";
 
 export type CliAgentId = "claude" | "codex" | "opencode" | "freebuff" | "antigravity";
@@ -190,24 +190,6 @@ export function stopActiveRun(editId: string): boolean {
   return true;
 }
 
-function inferStepIndex(label: string, detail = ""): number {
-  const text = `${label} ${detail}`.toLowerCase();
-  const va = text.match(/va\.mjs\s+([a-z]+)/)?.[1];
-  if (va) {
-    if (va === "new") return 1;
-    if (va === "words") return 2;
-    if (va === "build" || va === "matte" || va === "reframe") return 4;
-    if (va === "render" || va === "finish") return 5;
-    if (va === "snap" || va === "check" || va === "selftest") return 6;
-  }
-  if (/doctor|env\.sh|status\.py|which |check.*tool|hf --version/.test(text)) return 1;
-  if (/plan|script|transcribe|words\.json|scenes\.js|plan\.js|todo/.test(text)) return 2;
-  if (/assets|models|\.glb|cutout|sfx|copy|curl|yt-dlp|gather|matte/.test(text)) return 3;
-  if (/render|hf render|mix_dual|ffmpeg.*final|delivery/.test(text)) return 5;
-  if (/snapshot|check-captions|hf check|final-sheet|look\.jpg/.test(text)) return 6;
-  return 4;
-}
-
 export async function startAgentRun(opts: {
   modelId?: string;
   editId: string;
@@ -276,7 +258,8 @@ export async function startAgentRun(opts: {
               "--", opts.prompt,
             ];
 
-  const env = buildToolEnv({ FORCE_COLOR: "0" });
+  // Graphite and Lightbox assume English speech unless told; here they detect it.
+  const env = buildToolEnv({ FORCE_COLOR: "0", GRAPHITE_LANG: "auto", LB_LANG: "auto" });
   try {
     const flags = modelArgs(opts.modelId, opts.agent);
     if (opts.agent === "opencode") {
@@ -356,7 +339,7 @@ export async function startAgentRun(opts: {
             finalText += (finalText ? "\n" : "") + part.text.trim();
           } else if (ev.type === "tool_use" || part.type === "tool") {
             const desc = describeStep(String(part.tool || ev.tool || ""), part.state?.input ?? part.input);
-            const nextIdx = Math.max(runState.currentStepIndex, inferStepIndex(desc.label, desc.detail));
+            const nextIdx = Math.max(runState.currentStepIndex, progressStep(desc));
             runState.currentStepIndex = nextIdx;
             runState.stepLabel = PROGRESS_STEPS[nextIdx - 1]?.label ?? desc.label;
             addStep({ id: String(part.id || `oc-${Date.now()}`), kind: "tool", type: desc.type, label: desc.label, detail: desc.detail, phase: nextIdx, ts: Date.now() });
@@ -377,7 +360,7 @@ export async function startAgentRun(opts: {
             const stype = String(su.step_type || "");
             if (stype && stype !== "user_input" && stype !== "agent_response") {
               const desc = describeStep(String(su.tool_name || stype), { command: su.command, path: su.path, file_path: su.path, pattern: su.query });
-              const nextIdx = Math.max(runState.currentStepIndex, inferStepIndex(desc.label, desc.detail));
+              const nextIdx = Math.max(runState.currentStepIndex, progressStep(desc));
               runState.currentStepIndex = nextIdx;
               runState.stepLabel = PROGRESS_STEPS[nextIdx - 1]?.label ?? desc.label;
               addStep({ id: `agy-${su.step_index ?? Date.now()}`, kind: "tool", type: desc.type, label: desc.label, detail: desc.detail, phase: nextIdx, ts: Date.now() });
@@ -401,7 +384,7 @@ export async function startAgentRun(opts: {
           for (const block of ev.message.content) {
             if (block?.type === "tool_use") {
               const desc = describeStep(block.name, block.input);
-              const nextIdx = Math.max(runState.currentStepIndex, inferStepIndex(desc.label, desc.detail));
+              const nextIdx = Math.max(runState.currentStepIndex, progressStep(desc));
               runState.currentStepIndex = nextIdx;
               runState.stepLabel = PROGRESS_STEPS[nextIdx - 1]?.label ?? desc.label;
               addStep({

@@ -14,8 +14,15 @@ struct StudioStage: View {
       ZStack {
         Color.black
         if studio.live {
+          let previewURL: URL = {
+            var comps = URLComponents(
+              url: studio.base.appending(path: "preview/" + studio.id + "/" + studio.entry),
+              resolvingAgainstBaseURL: false)
+            comps?.queryItems = [URLQueryItem(name: "v", value: String(studio.refresh))]
+            return comps?.url ?? studio.base.appending(path: "preview/" + studio.id + "/" + studio.entry)
+          }()
           HyperFramesWebStage(
-            url: studio.base.appending(path: "preview/" + studio.id + "/" + studio.entry),
+            url: previewURL,
             time: studio.sourceTime, fit: aspect.fitMode,
             bridge: presentation ? secondaryBridge : studio.activeBridge, size: size
           )
@@ -45,26 +52,35 @@ struct VideoStudioView: View {
   @Environment(Workstation.self) private var desk
   @Environment(EngineProcessManager.self) private var manager
   @Environment(\.colorScheme) private var scheme
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var loadAttempt = 0
   @State private var confirmDelete = false
+  @State private var showProgress = true
+  @State private var showInspector = true
+  @State private var showFormatPopover = false
+  @State private var showMorePopover = false
   @State private var studio: VideoStudioViewModel
   init(id: String) { _studio = State(initialValue: VideoStudioViewModel(id: id)) }
   private var colors: VCMTheme { scheme == .dark ? .dark : .light }
 
   var body: some View {
-    VStack(spacing: DeskUI.gap) {
-      header.padding(.leading, DeskUI.windowControls)
-      if studio.loadingEdit {
-        EditorSkeleton(video: true)
-      } else if studio.saved == nil {
-        VStack(spacing: DeskUI.gap) {
-          Text(studio.status).textSelection(.enabled)
-          Button("Retry") { loadAttempt += 1 }
-        }.frame(maxWidth: .infinity, maxHeight: .infinity)
-      } else {
-        workspace
+    VStack(spacing: DeskUI.compact) {
+      header
+      Group {
+        if studio.loadingEdit {
+          EditorSkeleton(video: true)
+        } else if studio.saved == nil {
+          VStack(spacing: DeskUI.gap) {
+            Text(studio.status).textSelection(.enabled)
+            Button("Retry") { loadAttempt += 1 }
+          }.frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+          workspace
+        }
       }
-    }.padding(DeskUI.panel).monospacedDigit()
+      .padding(.horizontal, DeskUI.panel)
+      .padding(.bottom, DeskUI.panel)
+    }.monospacedDigit()
       .task(id: loadAttempt) { await studio.load(manager) }
       .onChange(of: studio.nle) { studio.changed() }
       .onDisappear {
@@ -100,7 +116,9 @@ struct VideoStudioView: View {
       }
     }
     HStack(spacing: DeskUI.gap) {
-      progress.studioPane().frame(width: 196)
+      if showProgress {
+        progress.studioPane().frame(width: 196)
+      }
       VStack(spacing: DeskUI.gap) {
         HStack {
           if !studio.entry.isEmpty {
@@ -125,7 +143,9 @@ struct VideoStudioView: View {
         StudioStage(studio: studio)
         NLETimelineView(studio: studio)
       }.studioPane()
-      inspector.studioPane().frame(width: 316)
+      if showInspector {
+        inspector.studioPane().frame(width: 316)
+      }
     }
   }
 
@@ -143,45 +163,168 @@ struct VideoStudioView: View {
     ).studioTextField().frame(width: 60)
   }
 
+  private var aspectLabel: String {
+    let ratio = studio.nle.aspectRatio
+    return ratio.preset == .custom ? "\(ratio.width)×\(ratio.height)" : ratio.preset.rawValue
+  }
+
+  private var isApproved: Bool {
+    studio.detail["edit"]["status"].string == "approved"
+  }
+
+  private func togglePane(_ flag: Binding<Bool>) {
+    if reduceMotion {
+      flag.wrappedValue.toggle()
+    } else {
+      withAnimation(.easeOut(duration: 0.15)) { flag.wrappedValue.toggle() }
+    }
+  }
+
   private var header: some View {
-    HStack(spacing: DeskUI.gap) {
+    HStack(spacing: 4) {
+      Button {
+        togglePane($showProgress)
+      } label: {
+        Image(systemName: "sidebar.left")
+      }
+      .toolbarButton(active: showProgress)
+      .help(showProgress ? "Hide progress sidebar" : "Show progress sidebar")
+      .accessibilityLabel("Toggle progress sidebar")
+
       Button {
         desk.back()
       } label: {
-        Label("Edits", systemImage: "chevron.left")
+        Image(systemName: "arrow.left")
       }
-      VourLogo(size: DeskUI.controlHeight)
-      EditableTitle(title: studio.detail["edit"]["title"].string) { studio.rename(to: $0) }
-      Button {
-        confirmDelete = true
-      } label: {
-        Image(systemName: "trash")
-      }.help("Delete this video").accessibilityLabel("Delete video")
+      .toolbarButton()
+      .help("Back to Edits")
+      .accessibilityLabel("Back to Edits")
+
+      HStack(spacing: DeskUI.compact) {
+        VourLogo(size: 18)
+        EditableTitle(title: studio.detail["edit"]["title"].string) { studio.rename(to: $0) }
+      }
+      .padding(.leading, 4)
+
+      HStack(spacing: 4) {
+        Button {
+          showFormatPopover.toggle()
+        } label: {
+          HStack(spacing: 4) {
+            Text(aspectLabel)
+            if studio.nle.aspectRatio.fitMode == .fit {
+              Text("Fit").foregroundStyle(colors.muted)
+            }
+          }
+        }
+        .toolbarButton(active: showFormatPopover)
+        .disabled(studio.saved == nil)
+        .help(
+          "Canvas format: \(studio.nle.aspectRatio.width) × \(studio.nle.aspectRatio.height) (\(studio.nle.aspectRatio.fitMode.rawValue))"
+        )
+        .accessibilityLabel("Canvas format, \(aspectLabel)")
+        .deskPopover(isPresented: $showFormatPopover) { formatPopover }
+
+        Button {
+          showMorePopover.toggle()
+        } label: {
+          if studio.approving {
+            ProgressView().controlSize(.mini).accessibilityLabel("Approving edit")
+          } else {
+            Image(systemName: "ellipsis")
+              .rotationEffect(.degrees(90))
+          }
+        }
+        .toolbarButton(active: showMorePopover)
+        .help("More actions")
+        .accessibilityLabel("More actions")
+        .deskPopover(isPresented: $showMorePopover) { morePopover }
+
+        Button("Export") { studio.exportDual() }
+          .toolbarButton(prominent: true)
+          .working(studio.exporting, "Exporting")
+          .disabled(studio.saved == nil || studio.exporting || studio.nle.videoClips.isEmpty)
+          .help("Export full and WhatsApp sizes")
+
+        Button {
+          togglePane($showInspector)
+        } label: {
+          Image(systemName: "sidebar.right")
+        }
+        .toolbarButton(active: showInspector)
+        .help(showInspector ? "Hide inspector" : "Show inspector")
+        .accessibilityLabel("Toggle inspector")
+      }
+      .fixedSize(horizontal: true, vertical: false)
+    }
+    .frame(height: DeskUI.toolbarHeight)
+    .padding(.leading, DeskUI.windowControls)
+    .padding(.trailing, DeskUI.panel)
+  }
+
+  private var formatPopover: some View {
+    VStack(alignment: .leading, spacing: DeskUI.gap) {
       HStack {
-        Chips(
-          AspectPreset.allCases.map(\.rawValue),
-          selection: Binding(
-            get: { studio.nle.aspectRatio.preset.rawValue },
-            set: { name in
-              if let preset = AspectPreset(rawValue: name) { studio.nle.applyAspectPreset(preset) }
-            }))
-        if studio.nle.aspectRatio.preset == .custom {
+        Text("Canvas").font(.subheadline.weight(.semibold))
+        Spacer()
+        Text(verbatim: "\(studio.nle.aspectRatio.width) × \(studio.nle.aspectRatio.height)")
+          .font(.caption.monospacedDigit())
+          .foregroundStyle(.secondary)
+      }
+      Chips(
+        AspectPreset.allCases.map(\.rawValue),
+        selection: Binding(
+          get: { studio.nle.aspectRatio.preset.rawValue },
+          set: { name in
+            if let preset = AspectPreset(rawValue: name) { studio.nle.applyAspectPreset(preset) }
+          }))
+      if studio.nle.aspectRatio.preset == .custom {
+        HStack(spacing: DeskUI.compact) {
           dimension(true)
-          Text("×")
+          Text("×").foregroundStyle(.secondary)
           dimension(false)
         }
+      }
+      VStack(alignment: .leading, spacing: 6) {
+        Text("Framing").font(.caption).foregroundStyle(.secondary)
         Chips(
           ["fill", "fit"],
           selection: Binding(
             get: { studio.nle.aspectRatio.fitMode.rawValue },
             set: { value in studio.nle.aspectRatio.fitMode = FitMode(rawValue: value) ?? .fill }))
-        Button("Approve") { studio.approveEdit() }.working(studio.approving, "Approving edit")
-        Button("Export") { studio.exportDual() }.actionButton().working(
-          studio.exporting, "Exporting both sizes"
-        )
-        .disabled(studio.exporting || studio.nle.videoClips.isEmpty)
-      }.fixedSize(horizontal: true, vertical: false).disabled(studio.saved == nil)
+      }
     }
+    .padding(DeskUI.panel)
+    .frame(width: 280)
+  }
+
+  private var morePopover: some View {
+    VStack(alignment: .leading, spacing: 2) {
+      PopoverActionRow(
+        title: isApproved ? "Approved" : "Approve",
+        systemImage: isApproved ? "checkmark.circle.fill" : "checkmark.circle",
+        trailingSymbol: isApproved ? "checkmark" : nil
+      ) {
+        showMorePopover = false
+        studio.approveEdit()
+      }
+      .disabled(studio.saved == nil || studio.approving)
+
+      PopoverActionRow(title: "Show in Finder", systemImage: "folder") {
+        showMorePopover = false
+        NSWorkspace.shared.open(studio.directory)
+      }
+      .disabled(studio.saved == nil)
+
+      Divider().padding(.vertical, 4)
+
+      PopoverActionRow(title: "Delete video…", systemImage: "trash", destructive: true) {
+        showMorePopover = false
+        confirmDelete = true
+      }
+    }
+    .padding(DeskUI.compact)
+    .frame(width: 196)
   }
 
   private var progress: some View {
@@ -296,84 +439,181 @@ struct VideoStudioView: View {
   private func check(_ text: String, _ ok: Bool) -> some View {
     Label(text, systemImage: ok ? "checkmark.circle" : "circle")
   }
-  /// One agent run's steps as compact chat lines: commands, file edits, searches. The raw command on hover.
-  private func stepBlock(_ item: ChatItem) -> some View {
-    VStack(alignment: .leading, spacing: 6) {
-      Text(item.agent.isEmpty ? "Agent" : item.agent.capitalized).font(.caption.weight(.semibold))
-        .foregroundStyle(.secondary)
-      ForEach(Array(item.steps.enumerated()), id: \.offset) { _, step in
-        HStack(alignment: .top, spacing: 8) {
-          Image(systemName: AgentSteps.symbol(for: step["type"].string)).frame(width: 14).foregroundStyle(.secondary)
-          VStack(alignment: .leading, spacing: 2) {
-            Text(step["label"].string).lineLimit(3).fixedSize(horizontal: false, vertical: true)
-            if ["run", "render", "check"].contains(step["type"].string), !step["detail"].string.isEmpty {
-              Text(step["detail"].string).font(.caption.monospaced()).foregroundStyle(.secondary).lineLimit(2)
-            }
-          }
-        }.font(.caption).help(step["detail"].string).textSelection(.enabled)
-      }
-    }.padding(DeskUI.gap).frame(maxWidth: .infinity, alignment: .leading)
-      .background(colors.card, in: DeskUI.control)
+  private func formatTimestamp(_ seconds: Double) -> String {
+    let clamped = max(0, seconds)
+    let minutes = Int(clamped) / 60
+    let remainder = clamped - Double(minutes * 60)
+    return String(format: "%d:%04.1f", minutes, remainder)
   }
 
-  @ViewBuilder private func chatRow(_ item: ChatItem) -> some View {
-    switch item.kind {
-    case .note:
-      let saved = studio.timeline["notes"].array.first { $0["id"].string == item.noteId }
-      VStack(alignment: .leading, spacing: 5) {
-        if let time = item.time {
-          Button(String(format: "%.2fs%@", time, saved.map { " · " + $0["status"].string } ?? "")) {
-            studio.seek(time)
-            studio.marks = (try? saved?["marks"].decode([[[Double]]].self)) ?? []
-          }.font(.caption)
-        }
-        Text(item.text).textSelection(.enabled)
-      }.padding(DeskUI.gap).frame(maxWidth: .infinity, alignment: .leading)
-        .background(colors.panel, in: DeskUI.control)
-        .overlay(DeskUI.control.stroke(colors.border))
-    case .steps:
-      stepBlock(item)
-    case .reply, .failed:
-      VStack(alignment: .leading, spacing: 4) {
-        Label(item.kind == .failed ? "Agent stopped with an error" : (item.agent.isEmpty ? "Agent" : item.agent.capitalized),
-              systemImage: item.kind == .failed ? "exclamationmark.triangle" : "sparkles")
-          .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-        Text(item.text).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
-      }.padding(DeskUI.gap).frame(maxWidth: .infinity, alignment: .leading)
-        .background(colors.card, in: DeskUI.control)
-    case .stopped:
-      Label("Agent stopped", systemImage: "stop.circle").font(.caption).foregroundStyle(.secondary)
+  private var activeAgentLabel: String {
+    let raw = studio.run != .null ? studio.run["agent"].string : ""
+    let slug = raw.isEmpty ? studio.agent : raw
+    switch slug.lowercased() {
+    case "claude", "local-claude": return "Claude"
+    case "codex", "local-codex": return "Codex"
+    case "opencode", "local-opencode": return "OpenCode"
+    case "gemini", "local-gemini": return "Gemini"
+    default: return slug.isEmpty ? "AI" : slug.capitalized
     }
   }
 
-  private var chat: some View {
-    VStack(alignment: .leading, spacing: DeskUI.gap) {
-      ScrollViewReader { proxy in
-      ScrollView {
-        LazyVStack(alignment: .leading, spacing: DeskUI.gap) {
-          ForEach(studio.chatItems) { item in chatRow(item) }
-          if studio.run != .null {
-            HStack(spacing: 6) {
-              ProgressView().controlSize(.mini)
-              Text("Agent is working").font(.caption).foregroundStyle(.secondary)
-            }
+  private var activePhaseLabel: String {
+    let current = studio.run["currentStepIndex"].int
+    if let step = studio.detail["progressSteps"].array.first(where: { $0["step"].int == current }),
+       !step["label"].string.isEmpty {
+      return step["label"].string
+    }
+    if let lastLabel = studio.shownSteps.last?["label"].string, !lastLabel.isEmpty {
+      return lastLabel
+    }
+    return "Applying changes"
+  }
+
+  private var noteItems: [ChatItem] {
+    studio.chatItems.filter { $0.kind == .note }
+  }
+
+  private func changeCard(_ item: ChatItem, isLatest: Bool) -> some View {
+    let saved = studio.timeline["notes"].array.first { $0["id"].string == item.noteId }
+    let status = saved?["status"].string ?? ""
+    let isRunning = isLatest && studio.run != .null && (status == "sent" || status == "queued" || status.isEmpty)
+    let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+    let badgeShape = RoundedRectangle(cornerRadius: 6, style: .continuous)
+
+    return VStack(alignment: .leading, spacing: 10) {
+      if let time = item.time {
+        Button {
+          studio.seek(time)
+          studio.marks = (try? saved?["marks"].decode([[[Double]]].self)) ?? []
+        } label: {
+          HStack(spacing: 5) {
+            Image(systemName: "clock")
+              .font(.system(size: 10.5, weight: .regular))
+            Text(formatTimestamp(time))
+              .font(.system(size: 11.5, weight: .medium).monospacedDigit())
           }
-          Color.clear.frame(height: 1).id("chat-end")
+          .foregroundStyle(colors.muted)
+          .padding(.horizontal, 8)
+          .padding(.vertical, 4)
+          .background(colors.elevated, in: badgeShape)
+          .contentShape(badgeShape)
+        }
+        .buttonStyle(VCMPressableButtonStyle())
+        .help("Jump to \(formatTimestamp(time))")
+      }
+
+      Text(item.text)
+        .font(.system(size: 13.5, weight: .regular))
+        .foregroundStyle(colors.fg)
+        .textSelection(.enabled)
+        .fixedSize(horizontal: false, vertical: true)
+
+      HStack(spacing: 7) {
+        if isRunning {
+          SpinnerRing(size: 13, lineWidth: 1.6)
+          Text("With \(activeAgentLabel)")
+            .font(.system(size: 12, weight: .regular))
+            .foregroundStyle(colors.muted)
+        } else if status == "failed" {
+          Image(systemName: "exclamationmark.triangle")
+            .font(.system(size: 11))
+            .foregroundStyle(colors.bad)
+          Text("Failed")
+            .font(.system(size: 12, weight: .regular))
+            .foregroundStyle(colors.bad)
+        } else if status == "done" {
+          Image(systemName: "checkmark")
+            .font(.system(size: 10.5, weight: .semibold))
+            .foregroundStyle(colors.muted)
+          Text("With \(activeAgentLabel)")
+            .font(.system(size: 12, weight: .regular))
+            .foregroundStyle(colors.muted)
+        } else if status == "sent" || status == "queued" {
+          Image(systemName: "pause.circle")
+            .font(.system(size: 11))
+            .foregroundStyle(colors.muted)
+          Text("Stopped")
+            .font(.system(size: 12, weight: .regular))
+            .foregroundStyle(colors.muted)
         }
       }
-      // follow the conversation: every new note, step or reply scrolls to the newest line
-      .onChange(of: studio.detail["chat"].array.count) { withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo("chat-end", anchor: .bottom) } }
-      .onChange(of: studio.run != .null) { proxy.scrollTo("chat-end", anchor: .bottom) }
-      .onAppear { proxy.scrollTo("chat-end", anchor: .bottom) }
+    }
+    .padding(14)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background(colors.card, in: shape)
+    .overlay(shape.strokeBorder(colors.border).allowsHitTesting(false))
+  }
+
+  private var activeRunCard: some View {
+    let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+    return VStack(alignment: .leading, spacing: 10) {
+      Text(activePhaseLabel)
+        .font(.system(size: 13.5, weight: .regular))
+        .foregroundStyle(colors.fg)
+        .fixedSize(horizontal: false, vertical: true)
+      HStack(spacing: 7) {
+        SpinnerRing(size: 13, lineWidth: 1.6)
+        Text("With \(activeAgentLabel)")
+          .font(.system(size: 12, weight: .regular))
+          .foregroundStyle(colors.muted)
       }
-      Text(String(format: "At %.2fs", studio.time)).font(.caption).foregroundStyle(.secondary)
+    }
+    .padding(14)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background(colors.card, in: shape)
+    .overlay(shape.strokeBorder(colors.border).allowsHitTesting(false))
+  }
+
+  private var chat: some View {
+    let notes = noteItems
+    let hasActiveNote: Bool = {
+      guard studio.run != .null, let last = notes.last else { return false }
+      let status = studio.timeline["notes"].array.first { $0["id"].string == last.noteId }?["status"].string ?? ""
+      return status == "sent" || status == "queued" || status.isEmpty
+    }()
+
+    return VStack(alignment: .leading, spacing: DeskUI.gap) {
+      ScrollViewReader { proxy in
+        ScrollView {
+          LazyVStack(alignment: .leading, spacing: 10) {
+            if notes.isEmpty && studio.run == .null {
+              Text("Circle a frame or describe a change below.")
+                .font(.system(size: 12.5))
+                .foregroundStyle(colors.muted)
+                .padding(.top, 4)
+            }
+            ForEach(Array(notes.enumerated()), id: \.element.id) { index, item in
+              changeCard(item, isLatest: index == notes.count - 1)
+            }
+            if studio.run != .null && !hasActiveNote {
+              activeRunCard
+            }
+            Color.clear.frame(height: 1).id("chat-end")
+          }
+        }
+        .onChange(of: notes.count) {
+          withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo("chat-end", anchor: .bottom) }
+        }
+        .onChange(of: studio.run != .null) { proxy.scrollTo("chat-end", anchor: .bottom) }
+        .onAppear { proxy.scrollTo("chat-end", anchor: .bottom) }
+      }
+      HStack(spacing: 5) {
+        Image(systemName: "clock").font(.system(size: 10.5))
+        Text(formatTimestamp(studio.time)).font(.system(size: 11.5).monospacedDigit())
+      }
+      .foregroundStyle(colors.muted)
       AISelector(provider: $studio.agent, modelID: $studio.modelID, agentOnly: true)
       TextField("Describe the change at this frame", text: $studio.note, axis: .vertical)
         .studioTextField().onSubmit { studio.sendNote(stopAndSend: studio.run != .null) }
         .lineLimit(3...6)
-      Button(studio.run == .null ? "Send note" : "Stop and send") {
+      Button {
         studio.sendNote(stopAndSend: studio.run != .null)
-      }.actionButton().disabled(studio.note.isEmpty).working(studio.sending, "Sending note")
+      } label: {
+        Text(studio.run == .null ? "Send note" : "Stop and send")
+          .frame(maxWidth: .infinity)
+      }
+      .actionButton().disabled(studio.note.isEmpty).working(studio.sending, "Sending note")
     }
   }
   private var mixer: some View {

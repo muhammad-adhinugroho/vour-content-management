@@ -1,4 +1,4 @@
-# Vlog perjalanan
+# Vlog
 
 Tidak ada kecocokan langsung. Gunakan lokasi aktual sebagai pembuka, tempatkan label waktu di area kosong dan gerakkan judul mengikuti ketukan. Batasi ilustrasi pada kartu lokasi.
 

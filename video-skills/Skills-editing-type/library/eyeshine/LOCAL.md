@@ -1,4 +1,4 @@
-# Horor naratif
+# Horor
 
 Tidak ada kecocokan langsung. Pertahankan kamera, kedalaman dan pencahayaan Blender. Gunakan properti GLB hanya jika sesuai naskah. Sebelum menjalankan es.mjs ekspor BLENDER_USER_RESOURCES="$HOME/.cache/eyeshine/blender-user" dan UV_CACHE_DIR="$HOME/.cache/eyeshine/uv" untuk isolasi.
 

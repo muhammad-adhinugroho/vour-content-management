@@ -1,4 +1,4 @@
-// Topic kit for faceless reels: the same acting 3D models as Vour Adaptive (topic3d.js: habits checklist, brain,
+// Topic kit for faceless reels: acting 3D models (topic3d.js: habits checklist, brain,
 // AI neural net, robot, chat, coin, wallet, blockchain blocks, candlestick chart, keyboard with legends that types,
 // laptop, code window, cloud, shield, rocket, plug...) dressed in the reel's preset palette, plus frame slots so a
 // model never leaves the top or bottom of the frame empty.
@@ -21,7 +21,6 @@ export const PALETTES = {
   clean: { accent: "#6d28d9", deep: "#2e1065", light: "#f4f2fb", legend: "#1c1530", dark: false },
   cobalt: { accent: "#2563eb", deep: "#1e3a8a", light: "#e8efff", legend: "#0b1b4d", dark: false },
   eclipse: { accent: "#dc2626", deep: "#5f0d0d", light: "#fdecec", legend: "#3b0909", dark: true },
-  cortex: { accent: "#22c55e", deep: "#14532d", light: "#e9fbef", legend: "#062512", dark: true },
   graphite: { accent: "#9ca3af", deep: "#27272a", light: "#f4f4f5", legend: "#18181b", dark: false },
   shadow: { accent: "#6d28d9", deep: "#2e1065", light: "#f4f2fb", legend: "#1c1530", dark: false },
   popout: { accent: "#f97316", deep: "#7c2d12", light: "#fff3e8", legend: "#431407", dark: true },

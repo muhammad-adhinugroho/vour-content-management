@@ -6,8 +6,12 @@ struct NLETimelineView: View {
   @State private var voice = false
   @State private var music = false
   @State private var search = ""
+  @State private var editingCaptionId: String?
+  @State private var pinchBaseZoom: Double?
+  @State private var scrollPos = ScrollPosition(edge: .leading)
+  @State private var viewportWidth: Double = 600
   private let rows = ["Time", "Video", "Scenes", "Captions", "Voice", "Music & SFX", "Notes"]
-  private let heights: [Double] = [18, 38, 20, 20, 30, 40, 20]
+  private let heights: [Double] = [22, 38, 22, 26, 30, 40, 20]
 
   var body: some View {
     VStack(spacing: 8) {
@@ -17,7 +21,8 @@ struct NLETimelineView: View {
           ForEach(rows.indices, id: \.self) { i in
             HStack(spacing: 4) {
               Text(rows[i])
-              if (i == 3 && studio.transcribing) || (i == 4 && studio.uploading == "voice")
+              if (i == 3 && (studio.transcribing || studio.savingCaption))
+                || (i == 4 && studio.uploading == "voice")
                 || (i == 5 && studio.uploading == "music")
               {
                 ProgressView().controlSize(.mini).accessibilityLabel("Processing " + rows[i])
@@ -26,14 +31,15 @@ struct NLETimelineView: View {
           }
         }.foregroundStyle(.secondary).font(.caption)
         GeometryReader { proxy in
-          let width = proxy.size.width * studio.zoom
+          let viewW = max(1, proxy.size.width)
+          let width = max(viewW, viewW * studio.zoom)
           let scale = width / studio.duration
           ScrollView(.horizontal) {
             VStack(spacing: 3) {
               ruler(width, scale)
               lane(.video, scale, height: 38)
-              blocks("scenes", scale)
-              blocks("captions", scale)
+              blocks("scenes", scale, height: 22)
+              captionsLane(scale)
               lane(.voice, scale, height: 30)
               VStack(spacing: 0) {
                 lane(.music, scale, height: 20)
@@ -55,29 +61,85 @@ struct NLETimelineView: View {
             }
             .frame(width: width)
             .overlay(alignment: .leading) {
-              Rectangle().frame(width: 1.5).offset(x: studio.time * scale).allowsHitTesting(false)
+              Rectangle().fill(Color.primary).frame(width: 1.5)
+                .offset(x: studio.time * scale)
+                .allowsHitTesting(false)
             }.clipped()
           }
-        }.frame(height: 214)
+          .scrollPosition($scrollPos)
+          .simultaneousGesture(
+            MagnifyGesture()
+              .onChanged { value in
+                let base = pinchBaseZoom ?? studio.zoom
+                if pinchBaseZoom == nil { pinchBaseZoom = base }
+                studio.zoom = TimelineZoom.clamp(base * value.magnification)
+              }
+              .onEnded { _ in
+                pinchBaseZoom = nil
+              }
+          )
+          .onAppear { viewportWidth = viewW }
+          .onChange(of: proxy.size.width) { _, newW in
+            viewportWidth = max(1, newW)
+          }
+          .onChange(of: studio.zoom) { _, newZoom in
+            let newWidth = max(viewportWidth, viewportWidth * newZoom)
+            let newScale = newWidth / studio.duration
+            let targetX = max(0, min(newWidth - viewportWidth, studio.time * newScale - viewportWidth * 0.5))
+            scrollPos.scrollTo(x: targetX)
+          }
+        }.frame(height: 226)
       }
     }.buttonStyle(VCMPressableButtonStyle()).monospacedDigit()
   }
 
   private func ruler(_ width: Double, _ scale: Double) -> some View {
-    let ticks = max(1, Int(width / 62))
-    return ZStack(alignment: .leading) {
-      Color.clear
-      ForEach(0..<ticks, id: \.self) { i in
-        let x = Double(i) * width / Double(ticks)
-        Text(String(format: "╷ %.1fs", x / scale)).font(.caption2).offset(x: x)
+    let spec = TimelineZoom.rulerSpec(pixelsPerSecond: scale)
+    let duration = studio.duration
+    return Canvas { context, size in
+      let minorSpacing = spec.minorStep * scale
+      if minorSpacing >= 4 {
+        let minorCount = min(20_000, Int(floor(duration / spec.minorStep)))
+        var minorPath = Path()
+        for i in 0...minorCount {
+          let x = Double(i) * spec.minorStep * scale
+          if x > size.width { break }
+          minorPath.move(to: CGPoint(x: x, y: size.height - 5))
+          minorPath.addLine(to: CGPoint(x: x, y: size.height))
+        }
+        context.stroke(minorPath, with: .color(.primary.opacity(0.24)), lineWidth: 1)
       }
-    }.frame(height: 18).contentShape(Rectangle())
-      .gesture(
-        DragGesture(minimumDistance: 0).onChanged { value in studio.seek(value.location.x / scale) }
-      )
+
+      let majorCount = min(6_000, Int(floor(duration / spec.majorStep)))
+      var majorPath = Path()
+      var lastLabelRight: Double = -100
+      for i in 0...majorCount {
+        let t = Double(i) * spec.majorStep
+        let x = t * scale
+        if x > size.width { break }
+        majorPath.move(to: CGPoint(x: x, y: size.height - 10))
+        majorPath.addLine(to: CGPoint(x: x, y: size.height))
+        if x >= lastLabelRight + 6 {
+          let label = TimelineZoom.formatRulerTime(t, showMilliseconds: spec.showMilliseconds)
+          let text = Text(label)
+            .font(.system(size: 9.5, weight: .medium).monospacedDigit())
+            .foregroundStyle(.secondary)
+          context.draw(text, at: CGPoint(x: x + 3, y: 1), anchor: .topLeading)
+          lastLabelRight = x + (spec.showMilliseconds ? 54 : 36)
+        }
+      }
+      context.stroke(majorPath, with: .color(.primary.opacity(0.55)), lineWidth: 1)
+    }
+    .frame(width: width, height: 22)
+    .contentShape(Rectangle())
+    .gesture(
+      DragGesture(minimumDistance: 0).onChanged { value in
+        studio.seek(value.location.x / scale)
+      }
+    )
   }
 
-  private func blocks(_ key: String, _ scale: Double) -> some View {
+  private func blocks(_ key: String, _ scale: Double, height: Double = 20) -> some View {
     ZStack(alignment: .leading) {
       Color.primary.opacity(0.04)
       ForEach(studio.blocks(key), id: \.self) { block in
@@ -86,11 +148,34 @@ struct NLETimelineView: View {
           studio.seek(start)
         } label: {
           Text(block["label"].string).font(.caption2).lineLimit(1)
-            .frame(width: max(2, block["duration"].double * scale - 1), height: 20)
+            .padding(.horizontal, 4)
+            .frame(width: max(2, block["duration"].double * scale - 1), height: height)
             .background(.primary.opacity(0.12), in: DeskUI.clip)
         }.help(block["label"].string).offset(x: start * scale)
       }
-    }.frame(height: 20)
+    }.frame(height: height)
+  }
+
+  private func captionsLane(_ scale: Double) -> some View {
+    let items = studio.blocks("captions")
+    return ZStack(alignment: .leading) {
+      Color.primary.opacity(0.04)
+        .onTapGesture { point in studio.seek(point.x / scale) }
+      ForEach(Array(items.enumerated()), id: \.offset) { idx, block in
+        let rawId = block["id"].string
+        let captionId = rawId.isEmpty ? "cap-idx-\(idx)" : rawId
+        CaptionLaneBlock(
+          studio: studio,
+          captionId: captionId,
+          editable: !rawId.isEmpty,
+          label: block["label"].string,
+          start: block["start"].double,
+          duration: block["duration"].double,
+          scale: scale,
+          editingCaptionId: $editingCaptionId
+        )
+      }
+    }.frame(height: 26)
   }
 
   private func lane(_ lane: Lane, _ scale: Double, height: Double) -> some View {
@@ -166,10 +251,31 @@ struct NLETimelineView: View {
       } label: {
         Image(systemName: studio.muted ? "speaker.slash" : "speaker.wave.2")
       }
-      icon("minus.magnifyingglass", "Zoom out", "zoomOut")
-      Text("\(Int(studio.zoom))×")
-      icon("plus.magnifyingglass", "Zoom in", "zoomIn")
+      icon("minus.magnifyingglass", "Stretch in (⌘-)", "zoomOut")
+      Slider(
+        value: Binding(
+          get: { TimelineZoom.zoomToSlider(studio.zoom) },
+          set: { value in studio.zoom = TimelineZoom.sliderToZoom(value) }
+        ),
+        in: 0...1
+      )
+      .controlSize(.mini)
+      .frame(width: 84)
+      .help("Stretch timeline out or in (pinch on trackpad)")
+      icon("plus.magnifyingglass", "Stretch out (⌘+)", "zoomIn")
+      Button(zoomLabel) {
+        studio.command("zoomFit")
+      }
+      .font(.caption)
+      .frame(minWidth: 34)
+      .help("Fit full timeline (⌘0)")
     }.frame(height: 24)
+  }
+
+  private var zoomLabel: String {
+    studio.zoom >= 10
+      ? "\(Int(studio.zoom.rounded()))×"
+      : String(format: "%.1f×", studio.zoom)
   }
 
   private var voicePanel: some View {
@@ -326,6 +432,237 @@ private struct TimelineSegment: View {
         fade.addLine(to: CGPoint(x: size.width, y: size.height))
         context.stroke(fade, with: .color(.primary), lineWidth: 1)
       }
+    }
+  }
+}
+
+private struct CaptionLaneBlock: View {
+  @Bindable var studio: VideoStudioViewModel
+  let captionId: String
+  let editable: Bool
+  let label: String
+  let start: Double
+  let duration: Double
+  let scale: Double
+  @Binding var editingCaptionId: String?
+  @State private var hovered = false
+
+  private var blockWidth: Double { max(4, duration * scale - 1) }
+  private var isEditing: Bool { editingCaptionId == captionId }
+  private var isActive: Bool { studio.time >= start && studio.time <= start + duration }
+
+  private var popoverPresented: Binding<Bool> {
+    Binding(
+      get: { editingCaptionId == captionId },
+      set: { open in
+        if !open && editingCaptionId == captionId { editingCaptionId = nil }
+      }
+    )
+  }
+
+  private var helpText: String {
+    let from = TimelineZoom.formatRulerTime(start, showMilliseconds: true)
+    let to = TimelineZoom.formatRulerTime(start + duration, showMilliseconds: true)
+    return editable
+      ? "\(label) (\(from) to \(to)) · Click to edit"
+      : "\(label) (\(from) to \(to))"
+  }
+
+  var body: some View {
+    Button {
+      studio.pause()
+      studio.seek(start + min(duration * 0.35, 0.15))
+      if editable {
+        editingCaptionId = captionId
+      }
+    } label: {
+      Text(label)
+        .font(.system(size: 11, weight: isActive || isEditing ? .semibold : .medium))
+        .lineLimit(1)
+        .truncationMode(.tail)
+        .padding(.horizontal, blockWidth >= 24 ? 5 : 1)
+        .frame(
+          width: blockWidth, height: 26,
+          alignment: blockWidth >= 54 ? .leading : .center
+        )
+        .background(
+          .primary.opacity(isEditing ? 0.24 : (isActive ? 0.19 : (hovered ? 0.16 : 0.12))),
+          in: DeskUI.clip
+        )
+        .overlay(
+          DeskUI.clip.strokeBorder(
+            .primary.opacity(isEditing ? 0.95 : (isActive ? 0.55 : (hovered ? 0.42 : 0.18))),
+            lineWidth: isEditing ? 1.25 : 1
+          )
+        )
+    }
+    .onHover { inside in hovered = inside }
+    .help(helpText)
+    .deskPopover(isPresented: popoverPresented) {
+      CaptionEditorPopover(
+        studio: studio,
+        captionId: captionId,
+        initialLabel: label,
+        initialStart: start,
+        initialDuration: duration,
+        onDismiss: { editingCaptionId = nil }
+      )
+    }
+    .offset(x: start * scale)
+  }
+}
+
+private struct CaptionEditorPopover: View {
+  @Bindable var studio: VideoStudioViewModel
+  let captionId: String
+  let initialLabel: String
+  let initialStart: Double
+  let initialDuration: Double
+  let onDismiss: () -> Void
+
+  @State private var text: String
+  @State private var startValue: Double
+  @State private var endValue: Double
+  @State private var startText: String
+  @State private var endText: String
+  @FocusState private var textFocused: Bool
+
+  init(
+    studio: VideoStudioViewModel,
+    captionId: String,
+    initialLabel: String,
+    initialStart: Double,
+    initialDuration: Double,
+    onDismiss: @escaping () -> Void
+  ) {
+    self.studio = studio
+    self.captionId = captionId
+    self.initialLabel = initialLabel
+    self.initialStart = initialStart
+    self.initialDuration = initialDuration
+    self.onDismiss = onDismiss
+    let end = initialStart + max(0.05, initialDuration)
+    _text = State(initialValue: initialLabel)
+    _startValue = State(initialValue: initialStart)
+    _endValue = State(initialValue: end)
+    _startText = State(initialValue: String(format: "%.3f", initialStart))
+    _endText = State(initialValue: String(format: "%.3f", end))
+  }
+
+  private var cleanedText: String {
+    text.trimmingCharacters(in: .whitespacesAndNewlines)
+  }
+
+  private var parsedStart: Double {
+    Double(startText.replacingOccurrences(of: ",", with: ".")) ?? startValue
+  }
+
+  private var parsedEnd: Double {
+    Double(endText.replacingOccurrences(of: ",", with: ".")) ?? endValue
+  }
+
+  private var validTiming: Bool {
+    parsedStart >= 0 && parsedEnd > parsedStart + 0.02
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: DeskUI.gap) {
+      HStack {
+        Text("Edit caption").font(.system(size: 13, weight: .semibold))
+        Spacer()
+        Text(
+          "\(TimelineZoom.formatRulerTime(max(0, parsedStart), showMilliseconds: true)) to \(TimelineZoom.formatRulerTime(max(0, parsedEnd), showMilliseconds: true))"
+        )
+        .font(.caption2)
+        .foregroundStyle(.secondary)
+        .monospacedDigit()
+      }
+
+      TextField("Caption text", text: $text)
+        .studioTextField()
+        .focused($textFocused)
+        .onSubmit { save() }
+
+      VStack(alignment: .leading, spacing: DeskUI.compact) {
+        timingRow(title: "Start (s)", text: $startText, onNudge: { nudgeStart($0) })
+        timingRow(title: "End (s)", text: $endText, onNudge: { nudgeEnd($0) })
+      }
+
+      Text("Changes update Live Edit right away.")
+        .font(.caption2)
+        .foregroundStyle(.secondary)
+
+      HStack(spacing: DeskUI.compact) {
+        Button {
+          studio.deleteCaption(id: captionId) { onDismiss() }
+        } label: {
+          Label("Delete", systemImage: "trash")
+            .foregroundStyle(VCMTheme.dark.bad)
+        }
+        .disabled(studio.savingCaption)
+
+        Spacer()
+
+        Button("Cancel") { onDismiss() }
+          .keyboardShortcut(.cancelAction)
+
+        Button(studio.savingCaption ? "Saving…" : "Save") {
+          save()
+        }
+        .actionButton()
+        .disabled(studio.savingCaption || cleanedText.isEmpty || !validTiming)
+      }
+    }
+    .controlSize(.small)
+    .padding(DeskUI.panel)
+    .frame(width: 344)
+    .onAppear { textFocused = true }
+  }
+
+  private func timingRow(
+    title: String, text: Binding<String>, onNudge: @escaping (Double) -> Void
+  ) -> some View {
+    HStack(spacing: 6) {
+      Text(title)
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .frame(width: 58, alignment: .leading)
+      Button("-50ms") { onNudge(-0.05) }
+        .help("Shift 50 ms earlier")
+      TextField("0.000", text: text)
+        .studioTextField()
+        .font(.caption.monospacedDigit())
+        .frame(width: 76)
+      Button("+50ms") { onNudge(0.05) }
+        .help("Shift 50 ms later")
+    }
+  }
+
+  private func nudgeStart(_ delta: Double) {
+    let next = max(0, min(parsedEnd - 0.05, parsedStart + delta))
+    startValue = next
+    startText = String(format: "%.3f", next)
+    studio.seek(next)
+  }
+
+  private func nudgeEnd(_ delta: Double) {
+    let next = max(parsedStart + 0.05, min(studio.duration, parsedEnd + delta))
+    endValue = next
+    endText = String(format: "%.3f", next)
+  }
+
+  private func save() {
+    guard !cleanedText.isEmpty, validTiming else { return }
+    let nextStart = max(0, parsedStart)
+    let nextDuration = max(0.05, parsedEnd - nextStart)
+    studio.updateCaption(
+      id: captionId,
+      label: cleanedText,
+      start: nextStart,
+      duration: nextDuration
+    ) {
+      studio.seek(nextStart + min(nextDuration * 0.35, 0.15))
+      onDismiss()
     }
   }
 }

@@ -46,7 +46,7 @@ TH03|Perbandingan dan bukti|graphite eclipse|Ambil hanya panel kanan atas. Buat 
 353 Kartu bukti bertumpuk
 411 Wajah
 465 Logo akhir milik referensi
-TH04|Ikon, angka dan layar dalam layar|lightbox cortex|Batasi animasi ke area di samping mikrofon atau bawah dagu. Tautkan angka ke ucapan, lalu ganti ikon dengan satu panel perangkat. Hindari bingkai pembanding, logo dan nilai contoh milik referensi.
+TH04|Ikon, angka dan layar dalam layar|lightbox|Batasi animasi ke area di samping mikrofon atau bawah dagu. Tautkan angka ke ucapan, lalu ganti ikon dengan satu panel perangkat. Hindari bingkai pembanding, logo dan nilai contoh milik referensi.
 0 Panel pembanding tetap
 80 Tangan dan ikon media pada putih
 92 Wajah kembali
@@ -75,7 +75,7 @@ TH05|Empat folder menjadi satu|graphite amethyst|Gunakan interval 77–170 sebag
 157 Biru di depan
 171 Kembali ke wajah
 235 Penekanan kuning
-TH06|Metafora visual untuk podcast|cortex skylight eclipse|Jembatani klausa dengan ikon kecil yang berkembang menjadi ilustrasi penuh. Kontraskan wajah hangat dengan panel terang. Jeda pertama 5,4 detik untuk tiga ide, kedua 3,8 detik untuk dua ide. Kembali ke wajah pada kata tindakan.
+TH06|Metafora visual untuk podcast|skylight eclipse|Jembatani klausa dengan ikon kecil yang berkembang menjadi ilustrasi penuh. Kontraskan wajah hangat dengan panel terang. Jeda pertama 5,4 detik untuk tiga ide, kedua 3,8 detik untuk dua ide. Kembali ke wajah pada kata tindakan.
 0 Potret hangat
 22 Kata kuning dan ikon putih
 109 Panel daun terang

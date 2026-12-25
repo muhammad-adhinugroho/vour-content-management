@@ -50,6 +50,8 @@ async function openCodeOptions(cwd?: string) {
 async function modelsFor(kind: string): Promise<Option[]> {
   if (kind === "omniroute") return availableModels().map(id => option(id, id, "Configured route"));
   if (kind === "local-claude") return [
+    // By full name: the CLI's "opus" alias may still point at an older Opus.
+    option("claude-opus-5-6", "Opus 5.6", "The newest Opus, for full edits", ["low","medium","high","xhigh","max"]),
     option("sonnet", "Sonnet", "Everyday editing, writing and code", ["low","medium","high"]),
     option("opus", "Opus", "Complex plans and multi-step changes", ["low","medium","high","xhigh","max"]),
     option("haiku", "Haiku", "Short requests and quick revisions"),

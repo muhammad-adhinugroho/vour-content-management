@@ -7,31 +7,31 @@ assets/Cutouts/chess-pieces-floating.png,graphite,eclipse,"Strategi, tantangan",
 assets/Cutouts/hero-astronaut-flower.png,skylight,amethyst,"Eksplorasi, ide baru",736x658
 assets/Cutouts/hero-astronaut-laptop.png,lightbox,skylight,Kerja jarak jauh,736x830
 assets/Cutouts/hero-astronaut-sitting.png,skylight,amethyst,"Eksplorasi, ide baru",736x511
-assets/Cutouts/hero-cyborg-thinker-blue.png,cortex,amethyst,AI dan pikiran,736x957
-assets/Cutouts/prop-brain-realistic.png,cortex,eclipse,Kognisi,500x500
+assets/Cutouts/hero-cyborg-thinker-blue.png,amethyst,graphite,AI dan pikiran,736x957
+assets/Cutouts/prop-brain-realistic.png,eclipse,graphite,Kognisi,500x500
 assets/Cutouts/prop-crown-chrome.png,amethyst,lightbox,"Prioritas, premium",736x688
 assets/Cutouts/prop-crown-ring-chrome.png,amethyst,lightbox,"Prioritas, premium",735x965
 assets/Cutouts/prop-hourglass-halftone.png,eclipse,graphite,Tenggat,682x1024
 assets/Cutouts/prop-hourglass-obsidian.png,eclipse,graphite,Tenggat,736x1227
 assets/Cutouts/prop-hourglass-wood.png,graphite,vlog-edits,Waktu dan durasi,736x1104
-assets/Cutouts/prop-question-mark-black.png,cortex,graphite,Masalah pembuka,736x982
+assets/Cutouts/prop-question-mark-black.png,graphite,eclipse,Masalah pembuka,736x982
 assets/Cutouts/shape-bolt-chrome.png,gym-edits,amethyst,Aksen energi,628x1000
 assets/Cutouts/shape-star4-black.png,eclipse,graphite,Tanda baca grafis,736x736
 assets/Cutouts/shape-star4-chrome.png,amethyst,lightbox,Kilau sudut,736x719
 assets/Cutouts/statue-blindfolded-dark.png,eclipse,eyeshine,"Rahasia, konflik",675x1200
-assets/Cutouts/statue-coding-desk.png,cortex,graphite,"Kerja, fokus dan belajar",1024x1024
+assets/Cutouts/statue-coding-desk.png,graphite,lightbox,"Kerja, fokus dan belajar",1024x1024
 assets/Cutouts/statue-david-cracked-dark.png,eclipse,eyeshine,"Rahasia, konflik",736x1249
-assets/Cutouts/statue-david-cracked-light.png,cortex,eclipse,Perubahan pola pikir,571x970
-assets/Cutouts/statue-greek-vr.png,lightbox,cortex,Teknologi dan kebiasaan,736x878
-assets/Cutouts/statue-half-face-marble.png,cortex,eclipse,Perubahan pola pikir,736x661
-assets/Cutouts/statue-marble-phone.png,lightbox,cortex,Teknologi dan kebiasaan,736x729
-assets/Cutouts/statue-philosopher-laptop.png,cortex,graphite,"Kerja, fokus dan belajar",736x736
-assets/Cutouts/statue-sliced-collage.png,cortex,eclipse,Perubahan pola pikir,581x528
-assets/Cutouts/statue-thinker-laptop.png,cortex,graphite,"Kerja, fokus dan belajar",1024x1024
+assets/Cutouts/statue-david-cracked-light.png,eclipse,amethyst,Perubahan pola pikir,571x970
+assets/Cutouts/statue-greek-vr.png,lightbox,graphite,Teknologi dan kebiasaan,736x878
+assets/Cutouts/statue-half-face-marble.png,eclipse,amethyst,Perubahan pola pikir,736x661
+assets/Cutouts/statue-marble-phone.png,lightbox,graphite,Teknologi dan kebiasaan,736x729
+assets/Cutouts/statue-philosopher-laptop.png,graphite,lightbox,"Kerja, fokus dan belajar",736x736
+assets/Cutouts/statue-sliced-collage.png,eclipse,amethyst,Perubahan pola pikir,581x528
+assets/Cutouts/statue-thinker-laptop.png,graphite,lightbox,"Kerja, fokus dan belajar",1024x1024
 assets/Cutouts/statue-thumbs-up.png,skylight,graphite,Persetujuan narasumber,400x349
-assets/Cutouts/sticker-apollo-bust-halftone.png,eclipse,cortex,Kutipan klasik,736x736
+assets/Cutouts/sticker-apollo-bust-halftone.png,eclipse,amethyst,Kutipan klasik,736x736
 assets/Cutouts/sticker-bible-halftone.png,eclipse,skylight,Refleksi dan perdamaian,736x736
-assets/Cutouts/sticker-brain-halftone.png,cortex,eclipse,Kognisi,736x736
+assets/Cutouts/sticker-brain-halftone.png,eclipse,graphite,Kognisi,736x736
 assets/Cutouts/sticker-clock-halftone.png,eclipse,graphite,Tenggat,736x736
 assets/Cutouts/sticker-dove-halftone.png,eclipse,skylight,Refleksi dan perdamaian,736x736
 assets/Cutouts/sticker-hourglass-halftone.png,eclipse,graphite,Tenggat,736x736
@@ -39,7 +39,7 @@ assets/Cutouts/sticker-megaphone-halftone.png,skylight,eclipse,Pengumuman,736x73
 assets/Background/grid-clean-upscaled.jpg,graphite,lightbox,Bidang kartu,2944x5232
 assets/Background/grid-silver-corner-peel.mp4,amethyst,graphite,Transisi antarbagian,714x1260
 assets/Background/grid-window-shadow.jpg,graphite,lightbox,Bidang kartu,736x1308
-assets/Models/brain.glb,cortex,eclipse,Kognisi,1 mesh
+assets/Models/brain.glb,eclipse,graphite,Kognisi,1 mesh
 assets/Models/camera-lens.glb,lightbox,vlog-edits,Fotografi,2 mesh
 assets/Models/chess-king.glb,graphite,eclipse,"Strategi, tantangan",1 mesh
 assets/Models/chess-knight.glb,graphite,eclipse,"Strategi, tantangan",1 mesh
@@ -49,7 +49,7 @@ assets/Models/clock-wall.glb,graphite,vlog-edits,Waktu dan durasi,4 mesh
 assets/Models/coin-dollar.glb,graphite,lightbox,Harga dan biaya,1 mesh
 assets/Models/column-greek.glb,amethyst,eclipse,Panggung klasik,1 mesh
 assets/Models/desk-lamp-arm.glb,lightbox,graphite,Meja kreator,1 mesh
-assets/Models/gear-cog.glb,graphite,cortex,Cara kerja,4 mesh
+assets/Models/gear-cog.glb,graphite,lightbox,Cara kerja,4 mesh
 assets/Models/headphones.glb,skylight,lightbox,Podcast dan audio,1 mesh
 assets/Models/ipad-pro.glb,lightbox,graphite,Rekaman layar milik proyek,15 mesh
 assets/Models/iphone-pro.glb,lightbox,graphite,Rekaman layar milik proyek,37 mesh
@@ -58,21 +58,21 @@ assets/Models/keyboard-programmer.glb,lightbox,graphite,Meja kreator,9 mesh
 assets/Models/lamp-industrial-hanging.glb,eyeshine,eclipse,Cahaya praktis,1 mesh
 assets/Models/lamp-modern-globe.glb,lightbox,amethyst,Pencahayaan produk,1 mesh
 assets/Models/laptop-macbook.glb,lightbox,graphite,Rekaman layar milik proyek,2 mesh
-assets/Models/lightbulb.glb,cortex,graphite,Penemuan,1 mesh
+assets/Models/lightbulb.glb,graphite,lightbox,Penemuan,1 mesh
 assets/Models/macbook-pro-m3-rigged.glb,lightbox,graphite,Rekaman layar milik proyek,3 mesh
-assets/Models/magnifying.glb,cortex,graphite,Penemuan,4 mesh
+assets/Models/magnifying.glb,graphite,lightbox,Penemuan,4 mesh
 assets/Models/mask-anon.glb,eyeshine,eclipse,Misteri,1 mesh
 assets/Models/monitor-dual.glb,lightbox,graphite,Meja kreator,24 mesh
 assets/Models/monitor-single.glb,lightbox,graphite,Meja kreator,1 mesh
-assets/Models/motherboard-cpu.glb,graphite,cortex,Cara kerja,1 mesh
+assets/Models/motherboard-cpu.glb,graphite,lightbox,Cara kerja,1 mesh
 assets/Models/overlay-star-corners.mp4,amethyst,lightbox,Kilau sudut,720x720
-assets/Models/padlock.glb,graphite,cortex,Privasi,1 mesh
+assets/Models/padlock.glb,graphite,eclipse,Privasi,1 mesh
 assets/Models/rocket.glb,skylight,amethyst,"Eksplorasi, ide baru",1 mesh
-assets/Models/server-rack.glb,graphite,cortex,Cara kerja,17 mesh
+assets/Models/server-rack.glb,graphite,lightbox,Cara kerja,17 mesh
 assets/Models/spot-light.glb,lightbox,amethyst,Pencahayaan produk,1 mesh
 assets/Models/statue-angel.glb,eyeshine,eclipse,Misteri,1 mesh
 assets/Models/statue-gothic.glb,eyeshine,eclipse,Misteri,1 mesh
 assets/Models/statue-marble-bust.glb,amethyst,eclipse,Panggung klasik,1 mesh
 assets/Models/studio-spotlight.glb,lightbox,amethyst,Pencahayaan produk,1 mesh
 assets/Models/watch-chronograph.glb,lightbox,gym-edits,Durasi dan performa,6 mesh
-assets/Models/wrench.glb,graphite,cortex,Cara kerja,1 mesh
+assets/Models/wrench.glb,graphite,lightbox,Cara kerja,1 mesh

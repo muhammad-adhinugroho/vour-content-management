@@ -1,0 +1,34 @@
+# Exclude third-party agent skill mirrors (canonical local skills live in video-skills/)
+.agents/
+.claude/
+.gemini/
+
+# Exclude binary media, sound effects, frame atlases, cutouts, and illustration PNGs
+assets/
+workspace/
+**/71 SFX PACK/
+video-skills/Skills-editing-type/analysis/
+video-skills/Skills-editing-type/originals/
+video-skills/Skills-editing-type/index.html
+video-skills/Skills-editing-type/asset-map.csv
+packages/carousel-engine/src/ds/assets/
+apps/macos/Sources/VourContentApp/Resources/
+
+# Exclude vendored third-party libraries and legacy/archived scratch files
+**/vendor/
+docs/legacy/
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.gif
+*.svg
+*.mp3
+*.wav
+*.mp4
+*.mov
+*.webm
+*.glb
+*.woff2
+*.otf
+*.ttf

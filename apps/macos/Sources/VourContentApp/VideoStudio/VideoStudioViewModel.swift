@@ -57,6 +57,7 @@ final class VideoStudioViewModel {
   var exporting = false
   var sending = false
   var recording = false
+  var savingCaption = false
   var refresh = 0
   let player = AVPlayer()
   let audition = AVPlayer()
@@ -93,9 +94,7 @@ final class VideoStudioViewModel {
 
   var duration: Double { max(0.1, nle.totalDuration) }
   var clock: String {
-    String(
-      format: "%02d:%05.2f / %02d:%05.2f", Int(time) / 60, time.truncatingRemainder(dividingBy: 60),
-      Int(duration) / 60, duration.truncatingRemainder(dividingBy: 60))
+    "\(TimelineZoom.formatTimecodeMs(time)) / \(TimelineZoom.formatTimecodeMs(duration))"
   }
   var scrubber: Binding<Double> { Binding(get: { self.time }, set: { t in self.seek(t) }) }
   var sourceTime: Double? { nle.timelineToSourceTime(min(time, duration - 0.0001))?.sourceTime }
@@ -280,8 +279,9 @@ final class VideoStudioViewModel {
     case "split": splitAtPlayhead()
     case "delete": deleteSelectedClip()
     case "fullscreen": fullscreen.toggle(self)
-    case "zoomIn": zoom = min(6, zoom + 1)
-    case "zoomOut": zoom = max(1, zoom - 1)
+    case "zoomIn": zoom = TimelineZoom.stepIn(from: zoom)
+    case "zoomOut": zoom = TimelineZoom.stepOut(from: zoom)
+    case "zoomFit": zoom = TimelineZoom.minZoom
     default: break
     }
   }
@@ -384,6 +384,45 @@ final class VideoStudioViewModel {
       let result = try await api.post(route + "/transcribe")
       detail = try await api.get(route)
       status = "Transcribed \(result["wordCount"].int) words"
+    }
+  }
+
+  func updateCaption(
+    id captionId: String, label: String, start: Double?, duration: Double?,
+    onSuccess: @escaping @MainActor () -> Void = {}
+  ) {
+    let trimmed = label.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !savingCaption, !trimmed.isEmpty else { return }
+    savingCaption = true
+    perform { [self] in
+      defer { savingCaption = false }
+      let response = try await api.updateCaption(
+        id: id, captionId: captionId, label: trimmed, start: start, duration: duration)
+      if response["timeline"] != .null {
+        detail["timeline"] = response["timeline"]
+      } else {
+        detail = try await api.get(route)
+      }
+      refresh += 1
+      status = ""
+      onSuccess()
+    }
+  }
+
+  func deleteCaption(id captionId: String, onSuccess: @escaping @MainActor () -> Void = {}) {
+    guard !savingCaption else { return }
+    savingCaption = true
+    perform { [self] in
+      defer { savingCaption = false }
+      let response = try await api.deleteCaption(id: id, captionId: captionId)
+      if response["timeline"] != .null {
+        detail["timeline"] = response["timeline"]
+      } else {
+        detail = try await api.get(route)
+      }
+      refresh += 1
+      status = ""
+      onSuccess()
     }
   }
 

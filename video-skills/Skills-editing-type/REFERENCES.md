@@ -100,7 +100,7 @@ Ambil hanya panel kanan atas. Buat kartu diagonal dua warna, tahan angka yang be
 
 [Video](../../workspace/references/Talking%20Head/From%20Klickpin.com-%20Dreamy%20street%20market%20scenes%20for%20people%20who%20love%20practical%20beauty%20with%20easy%20charm%20for%20travel%20lovers-pin-id-865887465891018615.mp4) · [Cuplikan](analysis/TH04.jpg) · [Data frame](analysis/TH04.csv) · 631 frame · 26.292 dtk
 
-lightbox, cortex
+lightbox
 
 Batasi animasi ke area di samping mikrofon atau bawah dagu. Tautkan angka ke ucapan, lalu ganti ikon dengan satu panel perangkat. Hindari bingkai pembanding, logo dan nilai contoh milik referensi.
 
@@ -124,7 +124,6 @@ Batasi animasi ke area di samping mikrofon atau bawah dagu. Tautkan angka ke uca
 
 ### Usulan adaptasi lokal
 
-- f80 · cortex · [statue-marble-phone.png](../../assets/Cutouts/statue-marble-phone.png) · Gunakan patung pengguna ponsel untuk menggambarkan konsumsi media.
 - f464 · lightbox · [iphone-pro.glb](../../assets/Models/iphone-pro.glb) · Pakai mesh Screen. Sisakan ruang bagi tombol asli rekaman.
 
 ## TH05 · Empat folder menjadi satu
@@ -159,7 +158,7 @@ Gunakan interval 77–170 sebagai contoh gerak 94 frame. Pada 24 fps siapkan pan
 
 [Video](../../workspace/references/Talking%20Head/From%20Klickpin.com-%20Peaceful%20seasonal%20outdoor%20scenes%20with%20timeless%20style%20with%20ideas%20people%20actually%20use%20for%20calm%20visual-pin-id-1136666393495072756.mp4) · [Cuplikan](analysis/TH06.jpg) · [Data frame](analysis/TH06.csv) · 609 frame · 20.3 dtk
 
-cortex, skylight, eclipse
+skylight, eclipse
 
 Jembatani klausa dengan ikon kecil yang berkembang menjadi ilustrasi penuh. Kontraskan wajah hangat dengan panel terang. Jeda pertama 5,4 detik untuk tiga ide, kedua 3,8 detik untuk dua ide. Kembali ke wajah pada kata tindakan.
 
@@ -182,9 +181,6 @@ Jembatani klausa dengan ikon kecil yang berkembang menjadi ilustrasi penuh. Kont
 
 ### Usulan adaptasi lokal
 
-- f127 · cortex · [prop-question-mark-black.png](../../assets/Cutouts/prop-question-mark-black.png) · Masukkan tanda tanya sejenak sesudah kata masalah.
-- f190 · cortex · [lightbulb.glb](../../assets/Models/lightbulb.glb) · Saat membahas solusi, gunakan lampu sebagai metafora alternatif.
-- f221 · cortex · [statue-coding-desk.png](../../assets/Cutouts/statue-coding-desk.png) · Tampilkan patung beserta meja untuk topik beban kerja digital.
 - f451 · skylight · [sticker-megaphone-halftone.png](../../assets/Cutouts/sticker-megaphone-halftone.png) · Untuk topik komunikasi tim, gunakan ikon kecil ketika gambar penuh menghilang.
 
 ## TH07 · Demo ponsel tiga putaran

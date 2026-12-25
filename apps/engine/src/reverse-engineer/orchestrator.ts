@@ -22,7 +22,7 @@ export const REVERSE_STEPS = [
   { step: 4, title: "Write the study", desc: "Documents screen time share, colours, type specs, transitions frame by frame, beat map, pacing, and sound." },
   { step: 5, title: "Checkpoint: your OK", desc: "Stops and shows the style summary, signature moves with numbers, base editor, and local plan before building." },
   { step: 6, title: "Build the style", desc: "Builds a reusable skill in library/<style> and symlinks it into Studio (My styles) & agent skills." },
-  { step: 7, title: "Test and score", desc: "Edits a test take, measures the edit, and scores it against the reference study." },
+  { step: 7, title: "Test and score", desc: "Edits a test take, measures the edit, and scores it against the reference study. Skipped without a test take." },
 ] as const;
 
 export interface ReverseJobRecord {
@@ -268,17 +268,18 @@ export async function continueReverseJobFromCheckpoint(jobId: string): Promise<R
     { env }
   );
 
-  // Stage 7: Test and score (use testTakePath or primary reference proxy if none supplied)
-  logs = appendLog(logs, "Stage 7/7: Scoring test output against reference metrics...");
+  // Stage 7: Test and score. Without a test take there is nothing to compare: the reference always matches itself.
+  const testTarget = job.testTakePath && existsSync(job.testTakePath) ? job.testTakePath : null;
+  logs = appendLog(
+    logs,
+    testTarget
+      ? "Stage 7/7: Scoring test output against reference metrics..."
+      : `Stage 7/7: ${job.testTakePath ? "Test take not found" : "No test take supplied"}, style not scored.`
+  );
   await updateJob(jobId, { stage: 7, logs });
 
-  const testTarget =
-    job.testTakePath && existsSync(job.testTakePath)
-      ? job.testTakePath
-      : path.join(job.workDir, "refs", "ref-1.mp4");
-
   let scorecard: any = {};
-  if (existsSync(testTarget)) {
+  if (testTarget) {
     const { stdout } = await execFileAsync(
       resolvePythonBin(),
       [path.join(PY_DIR, "score.py"), "--work-dir", job.workDir, "--test-video", testTarget],

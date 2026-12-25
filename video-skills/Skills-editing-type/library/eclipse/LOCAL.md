@@ -75,33 +75,35 @@ Pilih maksimal satu fokus per beat. Salin aset pilihan ke folder produksi. Perta
 
 ### Utama
 
+- `assets/Cutouts/prop-brain-realistic.png` · Kognisi · 500x500
 - `assets/Cutouts/prop-hourglass-halftone.png` · Tenggat · 682x1024
 - `assets/Cutouts/prop-hourglass-obsidian.png` · Tenggat · 736x1227
 - `assets/Cutouts/shape-star4-black.png` · Tanda baca grafis · 736x736
 - `assets/Cutouts/statue-blindfolded-dark.png` · Rahasia, konflik · 675x1200
 - `assets/Cutouts/statue-david-cracked-dark.png` · Rahasia, konflik · 736x1249
+- `assets/Cutouts/statue-david-cracked-light.png` · Perubahan pola pikir · 571x970
+- `assets/Cutouts/statue-half-face-marble.png` · Perubahan pola pikir · 736x661
+- `assets/Cutouts/statue-sliced-collage.png` · Perubahan pola pikir · 581x528
 - `assets/Cutouts/sticker-apollo-bust-halftone.png` · Kutipan klasik · 736x736
 - `assets/Cutouts/sticker-bible-halftone.png` · Refleksi dan perdamaian · 736x736
+- `assets/Cutouts/sticker-brain-halftone.png` · Kognisi · 736x736
 - `assets/Cutouts/sticker-clock-halftone.png` · Tenggat · 736x736
 - `assets/Cutouts/sticker-dove-halftone.png` · Refleksi dan perdamaian · 736x736
 - `assets/Cutouts/sticker-hourglass-halftone.png` · Tenggat · 736x736
+- `assets/Models/brain.glb` · Kognisi · 1 mesh
 ### Alternatif
 
 - `assets/Cutouts/chess-king-black.png` · Strategi, tantangan · 581x1000
 - `assets/Cutouts/chess-pieces-floating.png` · Strategi, tantangan · 736x736
-- `assets/Cutouts/prop-brain-realistic.png` · Kognisi · 500x500
-- `assets/Cutouts/statue-david-cracked-light.png` · Perubahan pola pikir · 571x970
-- `assets/Cutouts/statue-half-face-marble.png` · Perubahan pola pikir · 736x661
-- `assets/Cutouts/statue-sliced-collage.png` · Perubahan pola pikir · 581x528
-- `assets/Cutouts/sticker-brain-halftone.png` · Kognisi · 736x736
+- `assets/Cutouts/prop-question-mark-black.png` · Masalah pembuka · 736x982
 - `assets/Cutouts/sticker-megaphone-halftone.png` · Pengumuman · 736x736
-- `assets/Models/brain.glb` · Kognisi · 1 mesh
 - `assets/Models/chess-king.glb` · Strategi, tantangan · 1 mesh
 - `assets/Models/chess-knight.glb` · Strategi, tantangan · 1 mesh
 - `assets/Models/chess-set.glb` · Strategi, tantangan · 33 mesh
 - `assets/Models/column-greek.glb` · Panggung klasik · 1 mesh
 - `assets/Models/lamp-industrial-hanging.glb` · Cahaya praktis · 1 mesh
 - `assets/Models/mask-anon.glb` · Misteri · 1 mesh
+- `assets/Models/padlock.glb` · Privasi · 1 mesh
 - `assets/Models/statue-angel.glb` · Misteri · 1 mesh
 - `assets/Models/statue-gothic.glb` · Misteri · 1 mesh
 - `assets/Models/statue-marble-bust.glb` · Panggung klasik · 1 mesh

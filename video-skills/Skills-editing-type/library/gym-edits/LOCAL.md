@@ -1,4 +1,4 @@
-# Montase olahraga
+# Olahraga
 
 Tidak ada kecocokan langsung. Ikuti drop lagu dan kontur atlet. Aksen petir hanya satu ketukan setelah aksi, jauhkan dari wajah dan alat. Jangan tambahkan kartu tutorial.
 

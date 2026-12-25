@@ -1,5 +1,3 @@
-import {fitCaption} from './caption-fit.js';
-import {modelIds,model3D} from './v2-models.js';
 /* Graphite runtime. Every frame is a pure function of t (seconds), driven by one paused GSAP timeline.
    Look and timing: reference/style.md (measured frame by frame on a viral After Effects reels edit):
    talking shots with white sans + red glow script words, hard cuts to light-grey graph-paper cards that carry
@@ -7,7 +5,6 @@ import {modelIds,model3D} from './v2-models.js';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { makeFolders } from './folders.js';
 import { PLAN } from './plan.js';
 
 const root = document.getElementById('root');
@@ -15,7 +12,7 @@ const W = +root.dataset.width, H = +root.dataset.height, DUR = +root.dataset.dur
 const VERT = H > W;
 // layout: measured on the reel (720x1280) as fractions, recomposed for 16:9
 const L = VERT
-  ? { G: .48*W, cy:.405*H,t1:.19*H,t2:.238*H,tS:.041*H,sub:.588*H,subS:.036*H,subH:.046*H,cap:.56*H,capS:.042*H }
+  ? { G: 0.79 * W, cy: 0.50 * H, t1: 0.192 * H, t2: 0.237 * H, tS: 0.05 * H, sub: 0.79 * H, subS: 0.05 * H, subH: 0.085 * H, cap: 0.70 * H, capS: 0.056 * H }
   : { G: 0.6 * H, cy: 0.535 * H, t1: 0.07 * H, t2: 0.152 * H, tS: 0.072 * H, sub: 0.912 * H, subS: 0.066 * H, subH: 0.105 * H, cap: 0.80 * H, capS: 0.08 * H };
 const S = Math.round(L.G * 1.32);           // the 3D layer: a square over the grid
 
@@ -34,7 +31,7 @@ const cardsEl = document.getElementById('cards');
 const capsEl = document.getElementById('caps');
 
 function gridSVG() {
-  const G = L.G, x0 = (VERT?.42:.5)*W-G/2, y0 = L.cy - G / 2, n = 20, M = 4, ext = G * 0.022;
+  const G = L.G, x0 = (W - G) / 2, y0 = L.cy - G / 2, n = 20, M = 4, ext = G * 0.022;
   let s = `<svg class="grid" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`;
   for (let i = 0; i <= n; i++) {
     const p = (i / n) * G;
@@ -82,7 +79,7 @@ const CARDS = PLAN.cards.map((c, k) => {
   if (two) h += `<div class="tl" style="top:${(L.t2 - L.tS * 0.55).toFixed(1)}px;font-size:${L.tS.toFixed(1)}px">${wordsHTML(c.title2, 'tw')}</div>`;
   if (c.sub) {
     const hand = c.subStyle === 'hand';
-    const fs = c.subSize && VERT ? c.subSize : hand ? L.subH : (c.subBig ? L.subS * 1.35 : L.subS);
+    const fs = hand ? L.subH : (c.subBig ? L.subS * 1.35 : L.subS);
     h += `<div class="sub" style="top:${(L.sub - fs * 0.55).toFixed(1)}px;font-size:${fs.toFixed(1)}px">${wordsHTML(c.sub, hand ? 'hw' : 'tw')}</div>`;
   }
   h += '</div>';
@@ -96,7 +93,6 @@ const CARDS = PLAN.cards.map((c, k) => {
 const CAPS = PLAN.caps.map((g) => {
   const el = document.createElement('div');
   el.className = 'cap';
-  el.dataset.align=g.align || 'center';
   let h = '';
   g.lines.forEach((line, i) => {
     const dx = (g.dx && g.dx[i]) || 0;
@@ -104,37 +100,20 @@ const CAPS = PLAN.caps.map((g) => {
     line.forEach(([w, , st]) => {
       const sty = st || 's';
       const k = { s: 1, r: 1.32, w: 1.22, R: 1.75 }[sty];
-      const mt = sty === 'r' || sty === 'w' ? -0.09 : 0;
-      h += `<span class="cw ${sty}" style="font-size:${(L.capS * (g.sizeScale??1) * k).toFixed(1)}px;margin-top:${mt}em">${w}</span>`;
+      const mt = sty === 'r' || sty === 'w' ? -0.22 : 0;
+      h += `<span class="cw ${sty}" style="font-size:${(L.capS * k).toFixed(1)}px;margin-top:${mt}em">${w}</span>`;
     });
     h += '</div>';
   });
   el.innerHTML = h;
   el.style.top = (L.cap - L.capS * 0.5 * g.lines.length).toFixed(1) + 'px';
-  el.style.fontSize = (L.capS*(g.sizeScale??1)).toFixed(1) + 'px';
+  el.style.fontSize = L.capS.toFixed(1) + 'px';
   capsEl.appendChild(el);
   const spans = el.querySelectorAll('.cw');
   const words = g.lines.flat().map((w, i) => ({ el: spans[i], t: w[1], st: w[2] || 's' }));
   return { ...g, el, words };
 });
 
-function placeCaption(g) {
-  const {el,words}=g;
-  el.style.display='block';
-  const xs=words.map(({el:w})=>w.parentElement.offsetLeft+w.offsetLeft);
-  const left=Math.min(...xs);
-  const right=Math.max(...words.map(({el:w},i)=>xs[i]+w.offsetWidth));
-  const target=g.anchor ?? ({left:.41,right:.59}[g.align] ?? .5);
-  const {x,y,scale}=fitCaption({
-    on:g.on,off:g.off,avoid:(VERT?PLAN.avoid:PLAN.avoidH)??[],frameW:W,frameH:H,width:right-left,height:el.offsetHeight,x:target,
-    y:g.centerY!=null ? H*g.centerY : VERT ? (g.cy ?? L.cap) : L.cap
-  });
-  el.style.transformOrigin='0 0';
-  el.style.top=(y-scale*el.offsetHeight/2)+'px';
-  el.style.transform='translateX('+(x-scale*(left+right)/2)+'px) scale('+scale+')';
-  el.style.display='none';
-  if(scale<.8) console.warn('Split long caption at',g.on);
-}
 function renderCaption(g, t) {
   g.words.forEach((w) => {
     const a = t - w.t;
@@ -178,7 +157,7 @@ function renderCard(c, t) {
 /* ------------------------------------------------------------------ 3D objects (three.js) */
 const glwrap = document.getElementById('glwrap');
 const canvas = document.getElementById('gl');
-glwrap.style.left = ((VERT?.42:.5)*W-S/2).toFixed(1) + 'px';
+glwrap.style.left = ((W - S) / 2).toFixed(1) + 'px';
 glwrap.style.top = (L.cy - S / 2).toFixed(1) + 'px';
 glwrap.style.width = S + 'px';
 glwrap.style.height = S + 'px';
@@ -530,25 +509,11 @@ const OBJ = {};
 let ready = false;
 async function build() {
   await Promise.all([document.fonts.load(F(800, 50)), document.fonts.load(F(700, 50)), document.fonts.load('50px Kaushan'), document.fonts.load('50px Brush')]);
-  CAPS.forEach(placeCaption);
-  if(VERT)for(const card of CARDS){
-    card.el.style.display='block';
-    for(const row of card.el.querySelectorAll('.tl,.sub')){
-      row.style.width='max-content';
-      const scale=Math.min(1,590/row.offsetWidth);
-      Object.assign(row.style,{left:'42%',right:'auto',transform:'translateX(-50%) scale('+scale+')'});
-    }
-    card.el.style.display='none';
-  }
   const wrap = (inner, k) => { const o = new THREE.Group(); o.add(inner); o.scale.setScalar(k); o.userData.anim = inner.userData.anim; o.userData.inner = inner; return o; };
   const LB = PLAN.labels || {};
-  for(const id of new Set(PLAN.cards.map(c=>c.obj))) {
-    if(modelIds.includes(id)) OBJ[id]=wrap(model3D(id,M),({circle:1.03,globe:1.15,habits:1.04})[id]??1);
-  }
   OBJ.tag = wrap(makeTag(...(LB.tag || ['$$$', 'PRICE'])), 1.3);
   OBJ.calendar = wrap(makeCalendar(), 1.02);
   OBJ.phone = wrap(makePhone(), 1.42);
-  if (PLAN.cards.some(c=>c.obj==='folders')) OBJ.folders = wrap(makeFolders(), 1.12);
   OBJ.tiles = wrap(makeTiles(), 1.18);
   OBJ.clock = wrap(makeClock(PLAN.clockRing), 1.14);
   OBJ.card = wrap(makeCard(), 1.15);
@@ -578,19 +543,18 @@ function renderAt(t) {
     glwrap.style.transform = `scale(${active.push.toFixed(5)})`;
     const o = OBJ[active.obj];
     o.visible = true;
-    o.userData.anim(t - active.on, active.off - active.on, active.beat==null?undefined:active.beat-active.on);
+    o.userData.anim(t - active.on);
     renderer.render(scene, camera);
   } else {
     glwrap.style.display = 'none';
   }
 }
 
-const proxy = { current:0, set time(value){ this.current=value; renderAt(value); }, get time(){return this.current;} };
+const proxy = { t: 0 };
 window.__graphite = { renderAt, PLAN };
 build().then(() => {
   const tl = gsap.timeline({ paused: true });
-  tl.to(proxy, { time: DUR, duration: DUR, ease: 'none' }, 0);
-  window.__timelines ??= {};
+  tl.to(proxy, { t: DUR, duration: DUR, ease: 'none', onUpdate: () => renderAt(proxy.t) }, 0);
   window.__timelines['main'] = tl;
   renderAt(0);
 });

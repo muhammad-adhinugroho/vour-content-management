@@ -1,6 +1,6 @@
 # Topic assets (AI, crypto, tech, self-growth)
 
-Acting 3D models from `assets/topic-kit.js` (shared with vour-adaptive: `topic3d.js`), dressed in the reel's preset palette. Each one acts out what it is. Pick by what the voiceover means; never a plain-text slide when a model below shows the idea.
+Acting 3D models from `assets/topic-kit.js` (models: `topic3d.js`), dressed in the reel's preset palette. Each one acts out what it is. Pick by what the voiceover means; never a plain-text slide when a model below shows the idea.
 
 ```js
 import { topic, place } from "./topic-kit.js";

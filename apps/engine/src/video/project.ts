@@ -14,6 +14,7 @@ import {
 import path from "node:path";
 import { promisify } from "node:util";
 import { buildToolEnv, resolveFfmpegBin, resolveFfprobeBin } from "../paths";
+import { extractCaptionBlocks } from "./captions";
 
 const execFileAsync = promisify(execFile);
 
@@ -188,7 +189,7 @@ function extractWordsBlocks(rootDir: string): TimelineBlock[] {
     path.join(rootDir, "work", "tx", "words.json"),
   ];
   for (const file of candidates) {
-    const data = readJsonSafe<{ words?: Array<{ w?: string; word?: string; s?: number; start?: number; e?: number; end?: number }> }>(file, {});
+    const data = readJsonSafe<{ words?: Array<{ w?: string; word?: string; s?: number; start?: number; t?: number; e?: number; end?: number }> }>(file, {});
     const list = Array.isArray(data) ? data : Array.isArray(data.words) ? data.words : [];
     if (!list.length) continue;
 
@@ -197,7 +198,7 @@ function extractWordsBlocks(rootDir: string): TimelineBlock[] {
     let current: { words: string[]; start: number; end: number } | null = null;
     for (const w of list) {
       const txt = (w.w ?? w.word ?? "").trim();
-      const s = Number(w.s ?? w.start ?? 0);
+      const s = Number(w.s ?? w.start ?? w.t ?? 0); // Graphite writes t
       const e = Number(w.e ?? w.end ?? s + 0.25);
       if (!txt) continue;
       if (!current) {
@@ -300,30 +301,21 @@ function extractScenesBlocks(rootDir: string, entries: CompositionMeta[], totalD
     if (blocks.length) return blocks;
   }
 
-  // 2. Lightbox scenes.js (`scene({s,e,...})`) or glass cards
+  // 2. Lightbox scenes.js: full-screen scenes, glass cards and the big words behind the head
   const scenesJs = path.join(rootDir, "comp", "scenes.js");
   if (existsSync(scenesJs)) {
     const src = readFileSync(scenesJs, "utf8");
     const blocks: TimelineBlock[] = [];
-    const glassRe = /\[\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*\[([^\]]+)\]/g;
-    let gm: RegExpExecArray | null;
-    while ((gm = glassRe.exec(src))) {
-      blocks.push({
-        id: `lb-card-${blocks.length}`,
-        label: `Card ${blocks.length + 1}`,
-        start: Number(gm[1]),
-        duration: Math.max(0.3, Number(gm[2]) - Number(gm[1])),
-      });
+    const add = (label: string, start: string, end: string) =>
+      blocks.push({ id: `lb-${blocks.length}`, label, start: Number(start), duration: Math.max(0.3, Number(end) - Number(start)) });
+    // `const s = 3, e = 5.1, g = scene({ s, e, ...` or `scene({ s: 3, e: 5.1, ...`
+    const scene = /\bs\s*=\s*([\d.]+)\s*,\s*e\s*=\s*([\d.]+)[^;]{0,160}?\bscene\(\{\s*s\s*,|\bscene\(\{\s*s:\s*([\d.]+)\s*,\s*e:\s*([\d.]+)/g;
+    for (const m of src.matchAll(scene)) {
+      const body = src.slice(m.index + m[0].length).split(/\bscene\(/)[0];
+      add(body.match(/\btext\(g,\s*'([^'<]+)'/)?.[1] ?? "Scene", m[1] ?? m[3], m[2] ?? m[4]);
     }
-    const spotMatch = /s\s*=\s*([\d.]+)\s*,\s*e\s*=\s*([\d.]+)\s*,\s*g\s*=\s*scene\(/.exec(src);
-    if (spotMatch) {
-      blocks.push({
-        id: `lb-spotlight`,
-        label: "3D Spotlight",
-        start: Number(spotMatch[1]),
-        duration: Math.max(0.5, Number(spotMatch[2]) - Number(spotMatch[1])),
-      });
-    }
+    for (const m of src.matchAll(/\bglass\(\{\s*s:\s*([\d.]+)\s*,\s*e:\s*([\d.]+)/g)) add("Glass card", m[1], m[2]);
+    for (const m of src.matchAll(/\bbigWord\('([^']+)',\s*\{\s*s:\s*([\d.]+)\s*,\s*e:\s*([\d.]+)/g)) add(m[1], m[2], m[3]);
     if (blocks.length) return blocks.sort((a, b) => a.start - b.start);
   }
 
@@ -486,7 +478,7 @@ export async function buildTimelineData(rootDir: string): Promise<EditTimelinePa
     width,
     height,
     scenes: extractScenesBlocks(rootDir, entries, duration),
-    captions: extractWordsBlocks(rootDir),
+    captions: extractCaptionBlocks(rootDir),
     captionsOnTimeline: readJsonSafe<{timebase?:string}>(path.join(rootDir,"work","words.json"), {})?.timebase === "timeline",
     sfx: extractSfxBlocks(rootDir),
     waveform,

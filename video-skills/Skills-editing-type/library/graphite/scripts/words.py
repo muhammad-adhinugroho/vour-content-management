@@ -10,13 +10,14 @@ import numpy as np, soundfile as sf
 P = os.path.abspath(sys.argv[1])
 def opt(n, d):
     return sys.argv[sys.argv.index('--' + n) + 1] if '--' + n in sys.argv else d
-lang = os.environ.get('EDIT_LANG', 'en')
-model = opt('model', 'small.en' if lang=='en' else 'small')
+lang = os.environ.get('GRAPHITE_LANG', 'en')   # 'auto' detects the spoken language
+model = opt('model', 'small.en' if lang == 'en' else 'small')
 WAV = os.path.join(P, opt('wav', 'work/voice16k.wav'))
 NAME = opt('name', 'words')
 from faster_whisper import WhisperModel
 m = WhisperModel(model, device='cpu', compute_type='int8')
-segs, _ = m.transcribe(WAV, word_timestamps=True, language=lang, vad_filter=False)
+segs, info = m.transcribe(WAV, word_timestamps=True, language=None if lang == 'auto' else lang, vad_filter=False)
+print(f'language: {info.language}')
 words = [{'w': w.word.strip(), 't': round(w.start, 3), 'e': round(w.end, 3)} for s in segs for w in s.words]
 json.dump(words, open(os.path.join(P, f'work/{NAME}.json'), 'w', encoding='utf-8'), indent=0, ensure_ascii=False)
 open(os.path.join(P, f'work/{NAME}.txt'), 'w', encoding='utf-8').write(' '.join(f"{w['w']}@{w['t']:.2f}" for w in words) + '\n')

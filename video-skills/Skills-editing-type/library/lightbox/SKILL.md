@@ -1,32 +1,13 @@
 ---
 name: lightbox
-description: "Lightbox V2. White product spotlight, 3D hero objects and compact captions. Demo ponsel, produk, antarmuka dan step-by-step dalam video vertikal."
+description: "Real-colour talking head with two-word captions and things behind the head; a white circle opens light-grey scenes with one real object. Produk, ide dan cerita pendek 9:16."
 ---
 
 # Lightbox
 
-## Lightbox V2
-
-Petakan zona subjek untuk setiap take dan jalankan scripts/check-captions.py sesuai [pemeriksaan wajib](reference/context.md) sebelum ekspor. Koreksi konflik sebelum render.
-
-Baca [panduan konteks dan katalog 3D](reference/context.md) sebelum membuat scenes.js. Gunakan ritme dan warna asli Lightbox. Rancang gerak berdasarkan kata fokus. Pertahankan dominasi wajah, kartu kaca untuk daftar, aksen merah tunggal, serta model berwarna hitam, putih dan krom. Ikuti [contoh V2](examples/v2/scenes.js) untuk struktur adegan dan [CSS kartu](examples/v2/edit.css). Ganti semua waktu, kata dan motif sesuai sumber.
-
-- Import `hero` dari `./objects.js`. Panggil di dalam scene. `s`, `e`, `t` dan `beat` memakai detik absolut. `t` adalah saat objek masuk, default sama dengan s. Tempatkan beat pada kata fokus di antara t dan e. Tambahkan cue halus sesuai aksi. Gunakan satu model per scene.
-- Caption wajah menerima `anchor` sebagai pusat kelompok relatif terhadap lebar melalui `captions`, `stack` atau `text` di #caps. Gunakan `stack` untuk beberapa baris, dengan `x` relatif satu sama lain dalam piksel. Gunakan `gap` sesuai ukuran huruf. Periksa penempatan garis pena setelah teks diukur. Teks dalam scene dan bigWord di belakang kepala tetap diatur terpisah.
-- Simpan perubahan spesifik video di scenes.js dan edit.css. Build menyalin ulang modul runtime.
-
-```js
-// Di dalam edit, jika ucapan sesuai
-stack([{html:'langsung di',it:true,t:0,size:78,x:440,gap:60},
-       {html:'terminal',t:.46,size:106,x:540}],{anchor:.46,y:1150,out:1.4});
-const g=scene({s:1.5,e:3.9,inn:'circle',out:'blur',ground:'spot'});
-hero(g,{id:'terminal',s:1.5,e:3.9,beat:2.7});
-faceReturn(3.9);
-```
-
 ## Panduan proyek Vour Content Management
 
-TH07 gunakan tiga siklus ikon → layar → wajah. TH04 bingkai layar sekali saja. TH02 dan TH08 tampilkan nomor di luar area demo. Untuk iphone-pro.glb gunakan mesh Screen, flipY=false, rasio 1206×2622. Bila renderer hanya menerima gambar, render dahulu ke PNG atau klip.
+Bahasa rekaman: di Studio bahasa dideteksi otomatis. Di terminal, pakai --lang id pada words dan "lang": "id" di clip.json, atau ekspor LB_LANG=auto. TH07 gunakan tiga siklus ikon → layar → wajah. TH04 bingkai layar sekali saja. TH02 dan TH08 tampilkan nomor di luar area demo. Untuk iphone-pro.glb gunakan mesh Screen, flipY=false, rasio 1206×2622. Bila renderer hanya menerima gambar, render dahulu ke PNG atau klip.
 
 Baca [LOCAL.md](LOCAL.md) di direktori skill untuk memilih aset dan acuan frame. Gunakan saat sesuai brief. Ikuti bahasa rekaman, pilih model multibahasa untuk bahasa Indonesia. Simpan adaptasi di proyek keluaran. Jangan menyertakan watermark atau media referensi sebagai bahan render.
 

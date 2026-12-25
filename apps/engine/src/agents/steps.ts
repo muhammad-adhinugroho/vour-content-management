@@ -4,6 +4,8 @@ export interface StepDescription {
   type: "read" | "write" | "search" | "run" | "render" | "check" | "skill" | "plan";
   label: string;
   detail: string;
+  /** Progress step of the style commands in it, when it runs any. */
+  step?: number;
 }
 
 const MAX_LABEL = 96;
@@ -18,29 +20,60 @@ function words(name: string): string {
   return spaced ? spaced[0].toUpperCase() + spaced.slice(1) : "Working";
 }
 
-const VA_COMMANDS: Record<string, [StepDescription["type"], string]> = {
-  new: ["run", "Setting up the project (va new)"],
-  words: ["run", "Transcribing the voice (va words)"],
-  matte: ["run", "Cutting out the speaker (va matte)"],
-  build: ["run", "Building the plan (va build)"],
-  check: ["check", "Checking the plan (va check)"],
-  snap: ["check", "Taking preview snapshots (va snap)"],
-  render: ["render", "Rendering the picture (va render)"],
-  finish: ["render", "Rendering and mixing the final video (va finish)"],
-  reframe: ["run", "Reframing the take (va reframe)"],
-  selftest: ["check", "Running the self-test (va selftest)"],
+/** What each command of the Graphite and Lightbox tools does, and the progress step (1 to 6) it belongs to. */
+const STYLE_COMMANDS: Record<string, [StepDescription["type"], string, number]> = {
+  setup: ["run", "Installing the editing tools", 1],
+  doctor: ["check", "Checking the editing tools", 1],
+  selftest: ["check", "Running the self-test", 1],
+  new: ["run", "Setting up the project", 1],
+  listen: ["run", "Transcribing the voice", 2],
+  words: ["run", "Transcribing the voice", 2],
+  prep: ["run", "Cutting the take", 2],
+  cut: ["run", "Cutting the take", 2],
+  frame: ["run", "Framing the speaker", 3],
+  matte: ["run", "Cutting out the speaker", 3],
+  sprites: ["run", "Preparing the video tiles", 3],
+  build: ["run", "Building the page", 4],
+  render: ["render", "Rendering the picture", 5],
+  mix: ["render", "Mixing the audio", 5],
+  finish: ["render", "Joining picture and sound", 5],
+  final: ["render", "Rendering and mixing the final video", 5],
+  snap: ["check", "Taking preview snapshots", 4],
+  look: ["check", "Taking preview snapshots", 4],
+  sheet: ["check", "Taking preview snapshots", 6],
+  colour: ["check", "Checking the camera colour", 6],
 };
+
+/** The furthest style command in a shell script, or null. Agents keep the tool in a variable: node "$G" build "$V". */
+export function styleCommand(script: string): (Pick<StepDescription, "type" | "label"> & { step: number }) | null {
+  if (!/\b(graphite|lb)\.mjs\b/.test(script)) return null;
+  let last: ReturnType<typeof styleCommand> = null;
+  for (const [, tool, name] of script.matchAll(/(?:\b(graphite|lb)\.mjs|\$\{?\w+\}?)["']?\s+([a-z]+)\b/g)) {
+    if (!Object.hasOwn(STYLE_COMMANDS, name)) continue;
+    const [type, label, step] = STYLE_COMMANDS[name];
+    if (!last || step >= last.step) last = { type, label: tool ? `${label} (${tool} ${name})` : label, step };
+  }
+  return last;
+}
+
+/** The progress step (1 to 6) a described step shows is reached. Reading and looking around reach none, so they give 1. */
+export function progressStep({ type, label, detail, step }: StepDescription): number {
+  if (step) return step;
+  if (type === "render") return 5;
+  if (type === "check") return 4;
+  if (type === "write") return /plan|script|scenes\.js|clip\.json/i.test(label) ? 2 : 4;
+  if (type !== "run") return 1;
+  if (/transcrib/i.test(label)) return 2;
+  return /\b(curl|yt-dlp)\b/.test(detail) ? 3 : 1;
+}
 
 /** Turns a shell command into what it does, in a short sentence. */
 function describeCommand(command: string, description: string): StepDescription {
   const cmd = command.trim();
   const first = cmd.split("\n")[0];
   const detail = cmd.slice(0, 300);
-  const va = first.match(/va\.mjs\s+([a-z]+)/);
-  if (va && VA_COMMANDS[va[1]]) {
-    const [type, label] = VA_COMMANDS[va[1]];
-    return { type, label, detail };
-  }
+  const style = styleCommand(cmd);
+  if (style) return { type: style.type, label: clip(description.trim(), MAX_LABEL) || style.label, detail, step: style.step };
   if (/hyperframes\s+render|\bhf\s+render/.test(first)) return { type: "render", label: "Rendering with HyperFrames", detail };
   if (/hyperframes\s+(snapshot|check)|\bhf\s+(snapshot|check)/.test(first)) {
     return { type: "check", label: /snapshot/.test(first) ? "Taking preview snapshots" : "Checking the composition", detail };

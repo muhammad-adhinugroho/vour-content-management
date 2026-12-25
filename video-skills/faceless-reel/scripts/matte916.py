@@ -2,7 +2,7 @@
 """matte916.py — Deterministic 9:16 portrait/PiP subject matting & halftone cutout for faceless-reel.
 
 Supports both video plates (-> VP9 yuva420p .webm) and single still images (-> RGBA .png),
-with treatment looks tailored for Eclipse (raw / bw), Popout / Cobalt (raw), and Cortex (halftone).
+with treatment looks tailored for Eclipse (raw / bw), Popout / Cobalt (raw), and halftone cutouts.
 Uses RobustVideoMatting (mobilenetv3) in the local ~/.cache/vour-editor PyTorch venv ($0, Apple MPS/CPU).
 """
 import argparse
@@ -23,7 +23,7 @@ def ordered_halftone(rgb: np.ndarray, dot_px: int = 5, neon_tint: bool = False) 
     dist = np.sqrt(cx * cx + cy * cy) / 1.414
     mask = (luma > dist * 0.92).astype(np.float32)
     if neon_tint:
-        # Cortex-style dark charcoal + crisp pale green highlights
+        # Dark charcoal + crisp pale green highlights
         out = np.zeros_like(rgb, dtype=np.uint8)
         out[..., 0] = (14 + mask * 212).astype(np.uint8)
         out[..., 1] = (20 + mask * 232).astype(np.uint8)

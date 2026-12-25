@@ -1,6 +1,6 @@
-# Tutorial dengan kartu
+# Graphite
 
-TH02 dan TH08 gunakan satu kartu per klausa dalam PLAN.cards. TH05 gunakan obj='folders' pada PLAN.cards selama 3,92 detik. Gerakan 3D mengikuti durasi kartu. Untuk audio Indonesia ekspor EDIT_LANG=id sebelum listen dan words. TH07 gunakan layar aktual untuk pengantar demo. Gunakan phone hanya jika angka penayangan contoh sudah disesuaikan dengan data sumber. TH03 gunakan perubahan warna ketika bukti masuk. Untuk ID di luar katalog, tambahkan objek ke renderer sebelum mengisi PLAN.
+Bahasa rekaman: di Studio bahasa dideteksi otomatis. Di terminal, ekspor GRAPHITE_LANG=id untuk rekaman Indonesia atau GRAPHITE_LANG=auto sebelum listen dan words. TH02 dan TH08 gunakan satu kartu per klausa dalam PLAN.cards. TH07 gunakan layar aktual untuk pengantar demo. Gunakan phone hanya jika angka penayangan contoh sudah disesuaikan dengan data sumber. Untuk objek di luar daftar, tambahkan objek ke renderer sebelum mengisi PLAN.
 
 Root proyek `/Users/zero/Projects/Vour-Content-Management`. Buka `video-skills/Skills-editing-type/index.html` untuk membandingkan frame.
 
@@ -124,6 +124,10 @@ Pilih maksimal satu fokus per beat. Salin aset pilihan ke folder produksi. Perta
 - `assets/Cutouts/chess-king-black.png` · Strategi, tantangan · 581x1000
 - `assets/Cutouts/chess-pieces-floating.png` · Strategi, tantangan · 736x736
 - `assets/Cutouts/prop-hourglass-wood.png` · Waktu dan durasi · 736x1104
+- `assets/Cutouts/prop-question-mark-black.png` · Masalah pembuka · 736x982
+- `assets/Cutouts/statue-coding-desk.png` · Kerja, fokus dan belajar · 1024x1024
+- `assets/Cutouts/statue-philosopher-laptop.png` · Kerja, fokus dan belajar · 736x736
+- `assets/Cutouts/statue-thinker-laptop.png` · Kerja, fokus dan belajar · 1024x1024
 - `assets/Background/grid-clean-upscaled.jpg` · Bidang kartu · 2944x5232
 - `assets/Background/grid-window-shadow.jpg` · Bidang kartu · 736x1308
 - `assets/Models/chess-king.glb` · Strategi, tantangan · 1 mesh
@@ -133,31 +137,33 @@ Pilih maksimal satu fokus per beat. Salin aset pilihan ke folder produksi. Perta
 - `assets/Models/clock-wall.glb` · Waktu dan durasi · 4 mesh
 - `assets/Models/coin-dollar.glb` · Harga dan biaya · 1 mesh
 - `assets/Models/gear-cog.glb` · Cara kerja · 4 mesh
+- `assets/Models/lightbulb.glb` · Penemuan · 1 mesh
+- `assets/Models/magnifying.glb` · Penemuan · 4 mesh
 - `assets/Models/motherboard-cpu.glb` · Cara kerja · 1 mesh
 - `assets/Models/padlock.glb` · Privasi · 1 mesh
 - `assets/Models/server-rack.glb` · Cara kerja · 17 mesh
 - `assets/Models/wrench.glb` · Cara kerja · 1 mesh
 ### Alternatif
 
+- `assets/Cutouts/hero-cyborg-thinker-blue.png` · AI dan pikiran · 736x957
+- `assets/Cutouts/prop-brain-realistic.png` · Kognisi · 500x500
 - `assets/Cutouts/prop-hourglass-halftone.png` · Tenggat · 682x1024
 - `assets/Cutouts/prop-hourglass-obsidian.png` · Tenggat · 736x1227
-- `assets/Cutouts/prop-question-mark-black.png` · Masalah pembuka · 736x982
 - `assets/Cutouts/shape-star4-black.png` · Tanda baca grafis · 736x736
-- `assets/Cutouts/statue-coding-desk.png` · Kerja, fokus dan belajar · 1024x1024
-- `assets/Cutouts/statue-philosopher-laptop.png` · Kerja, fokus dan belajar · 736x736
-- `assets/Cutouts/statue-thinker-laptop.png` · Kerja, fokus dan belajar · 1024x1024
+- `assets/Cutouts/statue-greek-vr.png` · Teknologi dan kebiasaan · 736x878
+- `assets/Cutouts/statue-marble-phone.png` · Teknologi dan kebiasaan · 736x729
 - `assets/Cutouts/statue-thumbs-up.png` · Persetujuan narasumber · 400x349
+- `assets/Cutouts/sticker-brain-halftone.png` · Kognisi · 736x736
 - `assets/Cutouts/sticker-clock-halftone.png` · Tenggat · 736x736
 - `assets/Cutouts/sticker-hourglass-halftone.png` · Tenggat · 736x736
 - `assets/Background/grid-silver-corner-peel.mp4` · Transisi antarbagian · 714x1260
+- `assets/Models/brain.glb` · Kognisi · 1 mesh
 - `assets/Models/desk-lamp-arm.glb` · Meja kreator · 1 mesh
 - `assets/Models/ipad-pro.glb` · Rekaman layar milik proyek · 15 mesh
 - `assets/Models/iphone-pro.glb` · Rekaman layar milik proyek · 37 mesh
 - `assets/Models/keyboard-minimal.glb` · Meja kreator · 1 mesh
 - `assets/Models/keyboard-programmer.glb` · Meja kreator · 9 mesh
 - `assets/Models/laptop-macbook.glb` · Rekaman layar milik proyek · 2 mesh
-- `assets/Models/lightbulb.glb` · Penemuan · 1 mesh
 - `assets/Models/macbook-pro-m3-rigged.glb` · Rekaman layar milik proyek · 3 mesh
-- `assets/Models/magnifying.glb` · Penemuan · 4 mesh
 - `assets/Models/monitor-dual.glb` · Meja kreator · 24 mesh
 - `assets/Models/monitor-single.glb` · Meja kreator · 1 mesh

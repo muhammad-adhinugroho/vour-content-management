@@ -43,3 +43,7 @@ __pycache__/
 /video-skills/VourEditor/skill/vour-editor/assets/vendor/gsap.min.js
 .superpowers/
 /video-skills/Skills-editing-type/library/canvas/assets/vendor/gsap.min.js
+.agents/
+.claude/
+.gemini/
+graphify-out/

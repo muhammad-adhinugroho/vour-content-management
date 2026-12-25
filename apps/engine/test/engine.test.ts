@@ -82,15 +82,22 @@ describe("@vcm/engine API & integration", () => {
     expect(detail.edit).toMatchObject({styleSlug: "canvas", agent: "codex", modelId: "custom-model"});
   });
 
-  it("offers Vour Adaptive first and hides the retired styles", async () => {
+  it("offers Graphite and Lightbox first, short style names, and no retired style", async () => {
     const {cpSync} = await import("node:fs");
     const repoRoot = path.resolve(import.meta.dirname, "../../..");
-    cpSync(path.join(repoRoot, "video-skills/vour-adaptive"), path.join(tempDir, "video-skills/vour-adaptive"), {recursive:true});
-    const data = await (await app.request("/api/studio/styles")).json();
-    expect(data.styles[0]).toMatchObject({slug:"vour-adaptive", group:"Featured", modes:["footage","screen"]});
-    const slugs = data.styles.map((s: {slug: string}) => s.slug);
-    for (const gone of ["graphite", "lightbox", "canvas", "storyboard", "eclipse", "cortex", "amethyst"]) {
-      expect(slugs).not.toContain(gone);
+    for (const rel of ["profiles/styles.txt", "library/graphite", "library/lightbox"]) {
+      const file = path.join("video-skills/Skills-editing-type", rel);
+      cpSync(path.join(repoRoot, file), path.join(tempDir, file), {recursive:true});
+    }
+    const {styles} = await (await app.request("/api/studio/styles")).json();
+    expect(styles.slice(0, 2)).toMatchObject([
+      {slug:"graphite", title:"Graphite", group:"Featured", modes:["footage"]},
+      {slug:"lightbox", title:"Lightbox", group:"Featured", modes:["footage"]},
+    ]);
+    const titles = Object.fromEntries(styles.map((s: {slug: string; title: string}) => [s.slug, s.title]));
+    expect(titles).toMatchObject({eyeshine: "Horor", "gym-edits": "Olahraga", skylight: "Podcast", "vlog-edits": "Vlog"});
+    for (const gone of ["vour-adaptive", "canvas", "storyboard", "eclipse", "cortex", "amethyst"]) {
+      expect(titles).not.toHaveProperty(gone);
     }
   });
 
@@ -118,7 +125,7 @@ describe("@vcm/engine API & integration", () => {
     expect(readFileSync(path.join(projectDir,"comp/assets/media/source/take.mp4"))).toEqual(readFileSync(take));
   });
 
-  describe("Vour Adaptive scaffold", () => {
+  describe("Graphite and Lightbox scaffold", () => {
     const post = async (fields: Record<string, string>, file?: File) => {
       const form = new FormData();
       form.set("startAi", "false");
@@ -126,79 +133,87 @@ describe("@vcm/engine API & integration", () => {
       if (file) form.set("file", file);
       return app.request("/api/edits", {method: "POST", body: form});
     };
-    const lavfiTake = async () => {
+    const media = async (name: string, ...args: string[]) => {
       const {readFileSync} = await import("node:fs");
       const {execFileSync} = await import("node:child_process");
       const {resolveFfmpegBin} = await import("../src/paths");
-      const take = path.join(tempDir, "adaptive-take.mp4");
-      execFileSync(resolveFfmpegBin(), ["-v","error","-y","-f","lavfi","-i","color=s=160x90:r=30:d=1","-f","lavfi","-i","sine=frequency=220:duration=1","-shortest",take]);
-      return new File([readFileSync(take)], "take.mp4", {type: "video/mp4"});
+      const file = path.join(tempDir, name);
+      execFileSync(resolveFfmpegBin(), ["-v","error","-y",...args,file]);
+      return new File([readFileSync(file)], name);
     };
-
-    it("defaults screen mode to vour-adaptive and plans a screen edit", async () => {
-      const {readFileSync} = await import("node:fs");
-      const response = await post({mode: "screen"}, await lavfiTake());
-      expect(response.status).toBe(201);
-      const {id, projectDir} = await response.json();
-      const detail = await (await app.request(`/api/edits/${id}`)).json();
-      expect(detail.edit).toMatchObject({styleSlug: "vour-adaptive", mode: "screen"});
-      const plan = readFileSync(path.join(projectDir, "comp/assets/plan.js"), "utf8");
-      expect(plan).toContain('"mode": "screen"');
-      expect(existsSync(path.join(projectDir, "raw/take.mp4"))).toBe(true);
-    });
-
-    it("tells the agent to let va words detect the language and to keep every on-screen word in it", async () => {
-      const {scaffoldProjectFromUpload} = await import("../src/video/scaffold");
-      const file = await lavfiTake();
-      const upload = path.join(tempDir, "prompt-take.mp4");
-      writeFileSync(upload, Buffer.from(await file.arrayBuffer()));
-      const {initialPrompt} = await scaffoldProjectFromUpload({title: "Prompt check", mode: "footage", styleSlug: "vour-adaptive", uploadedFilePath: upload});
-      expect(initialPrompt).toMatch(/Run `words` first, without --language/);
-      expect(initialPrompt).toMatch(/plan\.lang/);
-      expect(initialPrompt).toMatch(/in the detected language, verbatim from the transcript, never translated/);
-    });
-
-    it("plans footage mode as a talking head", async () => {
-      const {readFileSync} = await import("node:fs");
-      const response = await post({mode: "footage"}, await lavfiTake());
-      expect(response.status).toBe(201);
-      const {id, projectDir} = await response.json();
-      const detail = await (await app.request(`/api/edits/${id}`)).json();
-      expect(detail.edit.styleSlug).toBe("vour-adaptive");
-      expect(readFileSync(path.join(projectDir, "comp/assets/plan.js"), "utf8")).toContain('"mode": "talk"');
-    });
-
+    const take = (name = "clip.mp4") => media(name, "-f","lavfi","-i","color=s=160x90:r=30:d=1","-f","lavfi","-i","sine=frequency=220:duration=1","-shortest");
     const projectDirs = async () => {
       const {readdirSync} = await import("node:fs");
       const {EDITS_DIR} = await import("../src/paths");
       return existsSync(EDITS_DIR) ? readdirSync(EDITS_DIR).filter((n) => n !== "_uploads").sort() : [];
     };
 
-    it("returns the va new error as 422 when the take is not a video, and removes the half-built project", async () => {
-      const before = await projectDirs();
-      const response = await post({mode: "screen"}, new File(["not a video"], "take.mp4", {type: "video/mp4"}));
-      expect(response.status).toBe(422);
-      expect(JSON.stringify(await response.json())).toMatch(/Invalid data/i);
-      expect(await projectDirs()).toEqual(before);
+    it("uses Graphite for footage by default and starts from the untouched take, not the style's example", async () => {
+      const response = await post({mode: "footage"}, await take());
+      expect(response.status).toBe(201);
+      const {id, projectDir} = await response.json();
+      const detail = await (await app.request(`/api/edits/${id}`)).json();
+      expect(detail.edit).toMatchObject({styleSlug: "graphite", mode: "footage"});
+      expect(detail.entries).toEqual([]);
+      expect(existsSync(path.join(projectDir, "raw/take.mp4"))).toBe(true);
+      // Graphite writes each word's start as t
+      writeFileSync(path.join(projectDir, "work/words.json"), JSON.stringify([{w: "Halo", t: 0.1, e: 0.2}, {w: "dunia", t: 0.7, e: 0.9}]));
+      const {timeline} = await (await app.request(`/api/edits/${id}`)).json();
+      expect(timeline.captions).toMatchObject([{label: "Halo", start: 0.1}, {label: "dunia", start: 0.7}]);
     });
 
-    it("rejects an audio-only upload with the default style as 400 and removes the project dir", async () => {
-      const {readFileSync} = await import("node:fs");
-      const {execFileSync} = await import("node:child_process");
-      const {resolveFfmpegBin} = await import("../src/paths");
-      const audio = path.join(tempDir, "voice-only.m4a");
-      execFileSync(resolveFfmpegBin(), ["-v","error","-y","-f","lavfi","-i","sine=frequency=220:duration=1","-c:a","aac",audio]);
-      const before = await projectDirs();
-      const response = await post({mode: "footage"}, new File([readFileSync(audio)], "voice.m4a", {type: "audio/mp4"}));
-      expect(response.status).toBe(400);
-      expect((await response.json()).error).toMatch(/^Vour Adaptive needs a video take \(no video stream found in raw\/take\.m4a\)$/);
-      expect(await projectDirs()).toEqual(before);
+    it("keeps an iPhone take where the Lightbox commands read it", async () => {
+      const response = await post({mode: "footage", styleSlug: "lightbox"}, await take("clip.mov"));
+      expect(response.status).toBe(201);
+      const {projectDir} = await response.json();
+      expect(existsSync(path.join(projectDir, "raw/take.mp4"))).toBe(true);
+      expect(existsSync(path.join(projectDir, "comp/scenes.js"))).toBe(true);
     });
 
-    it("requires a video in screen mode", async () => {
-      const response = await post({mode: "screen"});
-      expect(response.status).toBe(400);
-      expect((await response.json()).error).toMatch(/video/i);
+    it("lists every Lightbox scene on the timeline", async () => {
+      const response = await post({mode: "footage", styleSlug: "lightbox"}, await take());
+      const {id, projectDir} = await response.json();
+      writeFileSync(path.join(projectDir, "comp/scenes.js"), `export function edit(words) {
+  bigWord('FEEL', { s: 5.28, e: 5.96, y: 196, size: 372 });
+  { const s = 3.0, e = 5.12, g = scene({ s, e, inn: 'circle', out: 'blur' });
+    text(g, 'Let the heartbreak', { cls: 'it', y: 330, t: 3.2 }); }
+  { const FINE = 11.05, UP = 11.7, c = glass({ s: 9.86, e: 12.44, y: 1150, h: 436 }); }
+  { const s = 12.46, e = 14.5, SF = 790, g = scene({ s, e, inn: 'circle' });
+    text(g, 'It just', { y: 216, t: 12.6 }); }
+  const g = scene({ s: 15, e: 16.5, inn: 'white' });
+}`);
+      const {timeline} = await (await app.request(`/api/edits/${id}`)).json();
+      expect(timeline.scenes.map((b: {label: string; start: number; duration: number}) => [b.label, b.start, Number(b.duration.toFixed(2))])).toEqual([
+        ["Let the heartbreak", 3, 2.12], ["FEEL", 5.28, 0.68], ["Glass card", 9.86, 2.58], ["It just", 12.46, 2.04], ["Scene", 15, 1.5],
+      ]);
+    });
+
+    it("tells the agent to use one style only, in the speaker's language", async () => {
+      const {scaffoldProjectFromUpload} = await import("../src/video/scaffold");
+      const upload = path.join(tempDir, "prompt-take.mp4");
+      writeFileSync(upload, Buffer.from(await (await take()).arrayBuffer()));
+      for (const styleSlug of ["graphite", "lightbox"]) {
+        const {initialPrompt} = await scaffoldProjectFromUpload({title: "Prompt check", mode: "footage", styleSlug, uploadedFilePath: upload});
+        expect(initialPrompt).toContain(path.join("library", styleSlug, "SKILL.md"));
+        expect(initialPrompt).toMatch(/only this editing style/i);
+        expect(initialPrompt).toMatch(/verbatim from the transcript, never translated/);
+        // agents fetched gigabytes of speech models to double-check a misheard name
+        expect(initialPrompt).toMatch(/do not download/i);
+        expect(initialPrompt).toMatch(/misheard/);
+        expect(initialPrompt).toContain("out/final.mp4");
+        expect(initialPrompt).not.toMatch(/vour-adaptive/i);
+      }
+    });
+
+    it.each(["graphite", "lightbox"])("%s refuses an upload without a picture and leaves no project behind", async (styleSlug) => {
+      const before = await projectDirs();
+      const audio = await media("voice-only.m4a", "-f","lavfi","-i","sine=frequency=220:duration=1","-c:a","aac");
+      for (const file of [audio, new File(["not a video"], "take.mp4"), undefined]) {
+        const response = await post({mode: "footage", styleSlug}, file);
+        expect(response.status).toBe(400);
+        expect((await response.json()).error).toMatch(/needs a video/);
+      }
+      expect(await projectDirs()).toEqual(before);
     });
   });
 

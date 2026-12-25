@@ -46,6 +46,7 @@ struct VourContentApp: App {
         command("Fullscreen preview", "fullscreen", "f")
         command("Zoom in", "zoomIn", "=", .command)
         command("Zoom out", "zoomOut", "-", .command)
+        command("Fit timeline", "zoomFit", "0", .command)
       }
     }
   }

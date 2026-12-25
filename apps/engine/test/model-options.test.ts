@@ -44,4 +44,9 @@ describe("Model choices", () => {
     expect(rows.map(m => m.name)).toEqual(["Gemini A","Other"]);
     expect(rows[0].variants.map(v => v.selection)).toEqual(["gemini-a-low","gemini-a-xhigh"]);
   });
+
+  it("offers Opus 5.6 by its own name: the CLI's \"opus\" alias can mean an older model", async () => {
+    const id = await checkedSelection("claude", "claude-opus-5-6#high");
+    expect(modelArgs(id, "claude")).toEqual(["--model", "claude-opus-5-6", "--effort", "high"]);
+  });
 });

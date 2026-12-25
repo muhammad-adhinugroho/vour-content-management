@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeStep } from "../src/agents/steps";
+import { describeStep, progressStep, styleCommand } from "../src/agents/steps";
 
 describe("describeStep", () => {
   it("names file tools by file for every agent's spelling", () => {
@@ -18,8 +18,9 @@ describe("describeStep", () => {
   });
 
   it("turns shell commands into what they do", () => {
-    expect(describeStep("shell", { command: "node ~/.claude/skills/vour-adaptive/scripts/va.mjs build /p/edit" })).toMatchObject({ type: "run", label: "Building the plan (va build)" });
-    expect(describeStep("bash", { command: "node va.mjs finish /p" })).toMatchObject({ type: "render", label: "Rendering and mixing the final video (va finish)" });
+    expect(describeStep("shell", { command: 'node "/s/graphite/scripts/graphite.mjs" build "/p/edit" v' })).toMatchObject({ type: "run", label: "Building the page (graphite build)" });
+    expect(describeStep("bash", { command: "GRAPHITE_LANG=id node graphite.mjs listen /p --take a.mp4" })).toMatchObject({ type: "run", label: "Transcribing the voice (graphite listen)" });
+    expect(describeStep("bash", { command: "node lb.mjs final /p final" })).toMatchObject({ type: "render", label: "Rendering and mixing the final video (lb final)" });
     expect(describeStep("Bash", { command: "npx hyperframes render comp -q delivery" })).toMatchObject({ type: "render", label: "Rendering with HyperFrames" });
     expect(describeStep("Bash", { command: "npx hyperframes snapshot comp --at 1,2" })).toMatchObject({ type: "check", label: "Taking preview snapshots" });
     expect(describeStep("Bash", { command: "python transcribe.py /p --src work/voice.wav" })).toMatchObject({ type: "run", label: "Transcribing the voice" });
@@ -28,9 +29,39 @@ describe("describeStep", () => {
     expect(describeStep("Bash", { command: "ls", description: "List the project" })).toMatchObject({ label: "List the project" });
   });
 
+  it("moves the progress list on work done, not on reading or looking around", () => {
+    const run = (command: string, description = "") => describeStep("Bash", { command, description });
+    const steps = [
+      describeStep("Read", { file_path: "/s/graphite/SKILL.md" }),
+      run("ls -la raw; ls assets", "List project and render folders"),
+      run('node "/s/graphite.mjs" doctor'),
+      run("node lb.mjs words /p"),
+      describeStep("Write", { file_path: "/p/comp/assets/plan.js" }),
+      run("node lb.mjs matte /p 0-2"),
+      run("node graphite.mjs build /p v"),
+      run("node graphite.mjs snap /p v 1,2"),
+      run("node graphite.mjs render /p v"),
+      run("node lb.mjs sheet /p out/final.mp4"),
+    ];
+    expect(steps.map(progressStep)).toEqual([1, 1, 1, 2, 2, 3, 4, 4, 5, 6]);
+    expect(styleCommand("node build.mjs /p")).toBeNull();
+  });
+
+  it("follows an agent that chains the style's commands through a variable", () => {
+    const L = 'V="/p/edit"; G="/s/graphite/scripts/graphite.mjs"\n';
+    const step = (command: string, description: string) => describeStep("Bash", { command, description });
+    const cut = step(`${L}node "$G" prep "$V" --take raw/take.mp4 --from 0 --to 22\nnode "$G" words "$V"`, "Cut the voice, time the words");
+    const plan = step(`${L}cat > "$V/comp/assets/plan.js" <<'E'\n${"x".repeat(900)}\nE\nnode "$G" build "$V" v && node "$G" snap "$V" v 1,2`, "Write the plan, then build and snapshot");
+    const final = step(`${L}node "$G" build "$V" v\nnode "$G" render "$V" v && node "$G" mix "$V" && node "$G" finish "$V" v`, "Render, mix and master");
+    expect([cut, plan, final].map(progressStep)).toEqual([2, 4, 5]);
+    expect(final).toMatchObject({ type: "render", label: "Render, mix and master" });
+    expect(progressStep(step('LB="node /s/lb.mjs"; $LB matte . 0-3', "Start the cut-out"))).toBe(3);
+    expect(progressStep(step('echo "$NAME" words; ls', "List files"))).toBe(1);
+  });
+
   it("falls back to a readable name for unknown tools", () => {
     expect(describeStep("todowrite", {})).toMatchObject({ type: "plan", label: "Updating the to-do list" });
-    expect(describeStep("Skill", { skill: "vour-adaptive" })).toMatchObject({ type: "skill", label: "Loading the vour-adaptive skill" });
+    expect(describeStep("Skill", { skill: "graphite" })).toMatchObject({ type: "skill", label: "Loading the graphite skill" });
     expect(describeStep("some_new_tool", {})).toMatchObject({ type: "run", label: "Some new tool" });
     expect(describeStep("", undefined)).toMatchObject({ label: "Working" });
   });

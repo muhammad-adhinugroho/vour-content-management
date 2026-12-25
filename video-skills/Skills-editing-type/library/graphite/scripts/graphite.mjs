@@ -263,11 +263,6 @@ async function build(D, which) {
       .replace(/(id="talk"[^>]*data-duration=")[\d.]+/, `$1${talkLen.toFixed(3)}`);
     if (f === 'h') h = h.replace('data-width="1080" data-height="1920"', 'data-width="1920" data-height="1080"')
       .replace('width=1080, height=1920', 'width=1920, height=1080').replace('assets/talk_v.mp4', 'assets/talk_h.mp4');
-    const voice=join(D,'work','voice.wav');
-    if(existsSync(voice)&&!h.includes('id="dialog"')){
-      cpSync(voice,join(compDir(D,f),'assets','voice.wav'));
-      h=h.replace('<video id="talk"', '<audio id="dialog" class="clip" src="assets/voice.wav" data-start="0" data-duration="'+Math.min(duration(voice),plan.dur)+'" data-track-index="9"></audio>\n  <video id="talk"');
-    }
     writeFileSync(idx, h, 'utf8');
     // the renderer's check: advisory. It flags white captions on a bright camera as "contrast" (the captions carry a shadow);
     // read what it prints and fix real problems (missing files, JS errors, text off the frame) before rendering.
@@ -358,10 +353,7 @@ else if (cmd === 'prep') { needDir(D, cmd); prep(D); }
 else if (cmd === 'words') { needDir(D, cmd); py(join(HERE, 'words.py'), [D, ...(opt('model') ? ['--model', opt('model')] : [])]); }
 else if (cmd === 'build') { needDir(D, cmd); await build(D, rest[0]); }
 else if (cmd === 'snap') { needDir(D, cmd); hf(compDir(D, rest[0]), ['snapshot', '--at', rest[1], '--no-end', '-o', join(D, 'work', `snap_${rest[0]}`)]); }
-else if (cmd === 'render') { needDir(D, cmd); for (const f of fmts(rest[0])) {
-  const comp=compDir(D,f);
-  if(existsSync(join(comp,'assets','caption-fit.js')))run('uv',['run','--with','playwright','python',join(HERE,'check-captions.py'),comp]);
-  hf(comp, ['render', '-o', join(D, 'work', `picture_${f}.mp4`), '-q', 'delivery']); } }
+else if (cmd === 'render') { needDir(D, cmd); for (const f of fmts(rest[0])) hf(compDir(D, f), ['render', '-o', join(D, 'work', `picture_${f}.mp4`), '-q', 'delivery']); }
 else if (cmd === 'mix') { needDir(D, cmd); await mix(D); }
 else if (cmd === 'finish') { needDir(D, cmd); finish(D, rest[0] && !rest[0].startsWith('--') ? rest[0] : 'both'); }
 else console.log(readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(1, 16).map((l) => l.replace(/^\/\/ ?/, '')).join('\n'));

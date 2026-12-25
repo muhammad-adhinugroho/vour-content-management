@@ -1,22 +1,16 @@
-> Catatan: panduan Graphite, Lightbox, dan Canvas di bawah sekarang menjadi referensi register untuk gaya `vour-adaptive`,
-> yang memilih register per beat berdasarkan makna kalimat. Daftar field beat, batas, dan SFX per register ada di
-> `video-skills/vour-adaptive/reference/registers.md`.
-
 # Referensi produksi Vour
+
+Satu video memakai satu gaya. Jangan mengambil adegan, objek, warna atau templat dari gaya lain.
 
 Gunakan kata yang sedang diucapkan untuk menentukan kapan visual berubah. Angka frame di bawah dimulai dari nol pada 30 fps. Waktu contoh menunjukkan titik observasi, bukan durasi yang harus disalin.
 
 ## Graphite
 
-Cocok untuk tutorial bertahap dan hubungan antarbagian. Pertahankan warna rekaman pembicara. Gunakan teks putih dan satu kata tulisan tangan merah pada area baju yang tenang. Pindah dengan potongan langsung ke bidang abu-abu berkisi. Letakkan judul di atas objek, jaga garis bantu tipis dan beri bayangan kontak agar volume terbaca.
-
-Dalam Awareness Duo V2, lihat frame 90 (3 dtk) ketika lingkaran hitam menjadi pusat diagram. Pada 225 (7,5 dtk), beberapa bentuk kecil menunjukkan relasi. Pada 315 (10,5 dtk), bola berkisi memperjelas bentuk ruang. Kembali ke pembicara pada 360. Pola ini cocok untuk menjelaskan struktur. Untuk tutorial layar, tunjukkan tampilan utuh sekali lalu potong ke kontrol yang sedang dijelaskan. Pertahankan satu titik acuan saat memperbesar.
+Cocok untuk tutorial dan cerita bertahap. Pembicara tampil dengan warna asli, teks putih dan satu kata merah menyala. Sekitar tiap dua detik gambar dipotong langsung ke kartu abu-abu berkisi dengan satu objek 3D. Ukuran, waktu dan suara ada di `video-skills/Skills-editing-type/library/graphite/reference/style.md`.
 
 ## Lightbox
 
-Cocok untuk demonstrasi produk. Pertahankan wajah sebagai acuan utama. Teks ringkas berada di bawah dagu, kontrasnya dijaga oleh latar gelap setempat. Gunakan panggung putih dengan cahaya lembut, bayangan diagonal dan satu subjek hitam, putih atau krom. Batasi merah pada satu penekanan.
-
-Pada rekaman Awareness Duo yang sama, frame 90 masih menampilkan wajah. Di 270 (9 dtk) lensa tampak miring dan bagian samping menonjol. Di 315 objek menghadap depan, label merah di bawahnya. Pada 360 kembali ke wajah. Untuk ponsel fisik, gunakan sudut miring saat membahas bodi dan hadapkan layar ke depan sebelum memperlihatkan UI. Pertahankan rasio layar, refleksi tipis dan bayangan yang mengikuti alas. Untuk desktop, perbesar panel yang relevan sesudah memperlihatkan letaknya.
+Cocok untuk video pendek yang rapi tentang produk atau ide. Wajah tampil 75–80% waktu dengan caption dua kata, dan kata besar atau klip berada di belakang kepala. Lingkaran putih membuka adegan abu-abu terang dengan satu objek yang bergerak sesuai ucapan. Rinciannya ada di `video-skills/Skills-editing-type/library/lightbox/reference/style.md`.
 
 ## Canvas
 

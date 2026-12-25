@@ -57,6 +57,7 @@ Pilih maksimal satu fokus per beat. Salin aset pilihan ke folder produksi. Perta
 - `assets/Cutouts/chess-king-blue-glass.png` · Prioritas, premium · 562x1000
 - `assets/Cutouts/chess-king-chrome.png` · Prioritas, premium · 736x952
 - `assets/Cutouts/chess-king-gold.png` · Pencapaian · 629x1000
+- `assets/Cutouts/hero-cyborg-thinker-blue.png` · AI dan pikiran · 736x957
 - `assets/Cutouts/prop-crown-chrome.png` · Prioritas, premium · 736x688
 - `assets/Cutouts/prop-crown-ring-chrome.png` · Prioritas, premium · 735x965
 - `assets/Cutouts/shape-star4-chrome.png` · Kilau sudut · 736x719
@@ -68,8 +69,11 @@ Pilih maksimal satu fokus per beat. Salin aset pilihan ke folder produksi. Perta
 
 - `assets/Cutouts/hero-astronaut-flower.png` · Eksplorasi, ide baru · 736x658
 - `assets/Cutouts/hero-astronaut-sitting.png` · Eksplorasi, ide baru · 736x511
-- `assets/Cutouts/hero-cyborg-thinker-blue.png` · AI dan pikiran · 736x957
 - `assets/Cutouts/shape-bolt-chrome.png` · Aksen energi · 628x1000
+- `assets/Cutouts/statue-david-cracked-light.png` · Perubahan pola pikir · 571x970
+- `assets/Cutouts/statue-half-face-marble.png` · Perubahan pola pikir · 736x661
+- `assets/Cutouts/statue-sliced-collage.png` · Perubahan pola pikir · 581x528
+- `assets/Cutouts/sticker-apollo-bust-halftone.png` · Kutipan klasik · 736x736
 - `assets/Models/lamp-modern-globe.glb` · Pencahayaan produk · 1 mesh
 - `assets/Models/rocket.glb` · Eksplorasi, ide baru · 1 mesh
 - `assets/Models/spot-light.glb` · Pencahayaan produk · 1 mesh

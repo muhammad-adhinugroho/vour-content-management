@@ -23,7 +23,7 @@ async function addEdit(id: string, opts: { dir?: string; sessionId?: string; tit
   const now = Date.now();
   await getDb().execute({
     sql: `INSERT INTO edits (id, title, mode, style_slug, project_dir, status, duration_sec, active_version, created_at, updated_at, agent, model_id, last_session_id)
-          VALUES (?, ?, 'footage', 'vour-adaptive', ?, 'draft', 5, 'V1', ?, ?, 'claude', '', ?)`,
+          VALUES (?, ?, 'footage', 'graphite', ?, 'draft', 5, 'V1', ?, ?, 'claude', '', ?)`,
     args: [id, opts.title ?? "Original title", dir, now, now, opts.sessionId ?? ""],
   });
   return dir;

@@ -658,7 +658,7 @@ export function createWorkflowRow(steps = [], opts = {}) {
 
 /**
  * Create a tactile 3D glossy/beveled icon tile themed for the 6 signature presets:
- * mode: "amethyst" | "graphite" | "cobalt" | "cortex" | "popout" | "eclipse"
+ * mode: "amethyst" | "graphite" | "cobalt" | "popout" | "eclipse"
  * icon: "play" | "label" | "starburst" | "code"
  */
 export function createGlossyIconTile(opts = {}) {
@@ -671,7 +671,6 @@ export function createGlossyIconTile(opts = {}) {
   const palettes = {
     amethyst: { body: 0x7c3aed, rim: 0xc4b5fd, emissive: 0x2e1065, metal: 0.18, rough: 0.12, icon: 0xffffff, trans: 0.92 },
     cobalt: { body: 0x2563eb, rim: 0x93c5fd, emissive: 0x0f2766, metal: 0.32, rough: 0.18, icon: 0xffffff, trans: 1.0 },
-    cortex: { body: 0x16291b, rim: 0x4ade80, emissive: 0x0f3b1e, metal: 0.4, rough: 0.25, icon: 0x86efac, trans: 1.0 },
     popout: { body: 0x18181b, rim: 0xef4444, emissive: 0x450a0a, metal: 0.35, rough: 0.22, icon: 0xfef2f2, trans: 1.0 },
     eclipse: { body: 0x18181b, rim: 0xdc2626, emissive: 0x3b0808, metal: 0.45, rough: 0.24, icon: 0xfafafa, trans: 1.0 },
     graphite: { body: opts.dark ? 0x18181b : 0xf4f4f5, rim: opts.dark ? 0x52525b : 0xd4d4d8, emissive: 0x000000, metal: 0.22, rough: 0.18, icon: opts.dark ? 0xffffff : 0x18181b, trans: 1.0 },
@@ -703,7 +702,7 @@ export function createGlossyIconTile(opts = {}) {
   const iconMat = new THREE.MeshStandardMaterial({
     color: pal.icon,
     emissive: pal.icon,
-    emissiveIntensity: mode === "cortex" || mode === "popout" ? 0.55 : 0.08,
+    emissiveIntensity: mode === "popout" ? 0.55 : 0.08,
     metalness: 0.15,
     roughness: 0.2,
   });

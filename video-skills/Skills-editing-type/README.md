@@ -4,45 +4,30 @@ Buka [peninjau lokal](index.html) di browser. Pilih TH01–TH08, klik penanda at
 
 [Status instalasi](STATUS.md) · [Catatan 125 penanda](REFERENCES.md) · [Peta aset](asset-map.csv) · [Kredit model](../Assets/Models/ATTRIBUTION.md)
 
-## Graphite dan Lightbox V2
-
-[Katalog visual 12 model](shared-v2/Katalog.jpg) · [Pemilihan per ucapan](shared-v2/context.md) · [Contoh Graphite](library/graphite/examples/v2/plan.js) · [Contoh Lightbox](library/lightbox/examples/v2/scenes.js)
-
-Edit model dan batas caption di `shared-v2`. Jalankan `node shared-v2/sync.mjs` dari folder ini untuk memperbarui salinan mandiri di kedua skill. Periksa dengan `node shared-v2/sync.mjs --check`. Petunjuk khusus gaya berasal dari `profiles/graphite-v2.md` dan `profiles/lightbox-v2.md` melalui `tools/manage.py`. Proyek lama menyimpan salinan runtime masing-masing.
-
-Dengan Chrome dan puppeteer-core tersedia, jalankan `node tools/test-v2.cjs /tmp/edit-proofs-v2` lalu `node tools/gallery-v2.cjs /tmp/edit-proofs-v2` untuk memperbarui katalog.
-
 ## Memilih gaya
+
+Satu video memakai satu gaya. Graphite dan Lightbox adalah paket aslinya. Yang ditambahkan hanya pilihan bahasa rekaman pada langkah transkripsi.
 
 | Gaya | Cocok untuk | Referensi | Teknik yang diadaptasi |
 |---|---|---|---|
-| [Graphite](library/graphite/LOCAL.md) | Tutorial dan kartu 3D | TH02, TH03, TH05, TH07, TH08 | Nomor bab, empat folder, jeda bukti |
+| [Graphite](library/graphite/LOCAL.md) | Tutorial dan kartu 3D | TH02, TH03, TH05, TH07, TH08 | Nomor bab, jeda bukti |
 | [Lightbox](library/lightbox/LOCAL.md) | Demo produk | TH02, TH04, TH07, TH08 | Sorotan produk, kartu kaca dan warna wajah asli |
-| [Cortex](library/cortex/LOCAL.md) | Psikologi, konsep | TH04, TH06 | Ikon menjadi metafora visual |
 | [Eclipse](library/eclipse/LOCAL.md) | Cerita dramatis | TH01, TH03, TH06 | Judul merah, desaturasi, siluet |
 | [Amethyst](library/amethyst/LOCAL.md) | Poster kaca | TH01, TH05 | Hierarki teks dan susunan objek |
 | [Skylight](library/skylight/LOCAL.md) | Podcast panjang | TH01, TH06, TH08 | Tracking wajah, B-roll dan bab mandiri |
 | [Gym Edits](library/gym-edits/LOCAL.md) | Latihan fisik | — | Sinkronisasi ketukan dan potongan atlet |
 | [Vlog Edits](library/vlog-edits/LOCAL.md) | Perjalanan | — | Lokasi, judul dan irama musik |
-| [Eyeshine](library/eyeshine/LOCAL.md) | Horor naratif | — | Ruang 3D Blender dan narasi |
+| [Eyeshine](library/eyeshine/LOCAL.md) | Horor | — | Ruang 3D Blender dan narasi |
 
-Papercut dan Final Phase Lite tetap terpisah dari sembilan paket ini. Untuk kolase Papercut, mulai dari sticker-*-halftone dan grid-clean-upscaled.jpg. Gunakan Final Phase Lite setelah memilih versi edit yang akan ditinjau.
+Papercut dan Final Phase Lite tetap terpisah dari delapan paket ini. Untuk kolase Papercut, mulai dari sticker-*-halftone dan grid-clean-upscaled.jpg. Gunakan Final Phase Lite setelah memilih versi edit yang akan ditinjau.
 
 ## Contoh penggunaan
 
 Di sesi baru Claude Code atau agen yang membaca ~/.agents/skills, sebutkan nama gaya, file sumber, bahasa dan tujuan. Contoh permintaan
 
-> Gunakan Graphite untuk tutorial bahasa Indonesia dari take.mp4. Ikuti struktur TH02, gunakan folders saat empat kategori menyatu seperti TH05, lalu kembali ke wajah. Buat preview 9:16.
+> Gunakan Graphite untuk tutorial bahasa Indonesia dari take.mp4. Ikuti struktur TH02, lalu kembali ke wajah. Buat preview 9:16.
 
-Untuk memasukkan [empat folder](analysis/folders-4.45.jpg) yang [menyatu](analysis/folders-5.95.jpg), tambahkan kartu ke PLAN.cards di comp/assets/plan.js pada proyek Graphite baru. Sesuaikan semua waktu dengan ucapan dan hindari kartu bertumpuk.
-
-```js
-{ on: 2.32, off: 6.24, obj: 'folders',
-  title: [['4', 2.32], ['folder', 2.71], ['jadi', 2.77], ['1', 3.30]],
-  sub: [['isi', 4.08], ['lebih', 4.27], ['rapi', 4.70]], subStyle: 'hand' }
-```
-
-Graphite dan Skylight menerima `export EDIT_LANG=id` untuk bahasa Indonesia. Eclipse, Cortex, Amethyst dan Lightbox memakai opsi `--lang id` pada langkah transkripsi yang mendukungnya. Whisper multibahasa small diunduh pada pemakaian pertama. Model small.en khusus bahasa Inggris.
+Graphite menerima `export GRAPHITE_LANG=id` dan Skylight `export EDIT_LANG=id` untuk bahasa Indonesia. Eclipse, Amethyst dan Lightbox memakai opsi `--lang id` pada langkah transkripsi yang mendukungnya. Graphite dan Lightbox juga bisa mendeteksi bahasa dengan `GRAPHITE_LANG=auto` dan `LB_LANG=auto`. Whisper multibahasa small diunduh pada pemakaian pertama. Model small.en khusus bahasa Inggris.
 
 ## Aset dan sumber
 
@@ -84,5 +69,5 @@ Pada instalasi baru, tools/runtime.sh menyiapkan Python 3.12 melalui uv. tools/s
 
 ```sh
 uv run --with playwright python tools/test_viewer.py
-uv run --with playwright python tools/test_graphite.py
+python3 tools/test_language.py
 ```
