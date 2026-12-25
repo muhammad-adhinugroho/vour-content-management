@@ -44,7 +44,7 @@ public actor EngineAPIClient {
     public func delete(_ path: String) async throws -> JSON { try await perform("DELETE", path) }
 
     // Stage large footage on disk so a multipart request never needs a second in-memory copy.
-    public func upload(_ path: String, fields: [String:String], files: [String:URL]) async throws -> JSON {
+    public func upload(_ path: String, fields: [String:String], files: [String:URL], attachments: [URL] = []) async throws -> JSON {
         let boundary = UUID().uuidString
         let temp = FileManager.default.temporaryDirectory.appendingPathComponent(boundary)
         guard FileManager.default.createFile(atPath: temp.path, contents: nil) else { throw CocoaError(.fileWriteUnknown) }
@@ -58,7 +58,8 @@ public actor EngineAPIClient {
             try field(name)
             try write("\r\n\r\n\(value)\r\n")
         }
-        for (name,url) in files {
+        // Attachments share one field name, so the engine reads them as a list in this order.
+        for (name,url) in files.map({ ($0.key, $0.value) }) + attachments.map({ ("attachments", $0) }) {
             let filename = url.lastPathComponent.replacingOccurrences(of: "[\"\\r\\n]", with: "_", options: .regularExpression)
             let mime = UTType(filenameExtension: url.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
             try field(name)

@@ -3,7 +3,8 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { el, each, rev, clamp, lerp, eOut, eIO, eBack, prog, ACC } from './lightbox.js';
+import { W, el, each, rev, cue, clamp, lerp, eOut, eIO, eBack, prog, ACC } from './lightbox.js';
+import { logoTile, logoSolid, model, laptopShowing, phoneShowing, pictureInfo, propAt } from './assets/tech/tech.js';
 export { THREE, RoundedBoxGeometry };
 
 export const MAT = () => ({
@@ -19,7 +20,9 @@ export function canvasTex(w, h, draw) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); draw(g, w, h);
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; return { tex, c, g };
 }
+let contexts = 0;
 export function obj(parent, o) {
+  if (++contexts === 13) console.warn('13 objects: a browser keeps about 16 of these alive at once. Put logos in one logosBehind() row and drop an object.');
   const { x, y, size, build, t = 0, out = null, s = 0, e = 1e9, shadow = '-34px 46px 30px rgba(0,0,0,.34)', dist = 12, fov = 28 } = o;
   const wrap = el(parent, 'abs', { left: x - size / 2 + 'px', top: y - size / 2 + 'px', width: size + 'px', height: size + 'px' });
   const c = document.createElement('canvas'); wrap.appendChild(c);
@@ -107,4 +110,41 @@ export function bulb({ onAt, inAt = 0 }) {
       const q = t < onAt ? 0 : (t - onAt < 0.05 ? 0.7 : t - onAt < 0.1 ? 0.25 : clamp((t - onAt - 0.1) / 0.12)); fm.color.copy(a).lerp(b, q); lt.intensity = q * 16; rimM.uniforms.hot.value = q;
     } };
   };
+}
+
+/* ------------------------------------------------------------ logos, props and devices from the asset kit (work/tech.json) */
+// every builder below goes into obj(..., {build}); inAt: the second it starts to act, usually the word itself
+const KIT = (M) => ({ metal: M.chrome, soft: M.steel, body: M.matte, dark: M.black, light: M.white, accent: M.acc });
+const F = (weight, px) => `${weight} ${px}px InterTight, Inter, sans-serif`;
+const turnIn = (g, t, inAt, { from = -1.5, ry = -0.32, rx = 0.08 } = {}) => { const p = eOut(prog(t, inAt, 0.9)); g.rotation.set(lerp(0.4, rx, p), lerp(from, ry, p) + Math.sin((t - inAt) * 0.9) * 0.1, 0); };
+
+// a product's logo, only when the speaker names it: an app tile, or {solid: true} for the mark itself. Colours stay the brand's.
+export function logo(id, { inAt = 0, solid = false, size = 3 } = {}) {
+  return () => { const g = new THREE.Group(); g.add(solid ? logoSolid(id, { size }) : logoTile(id, { size, depth: size * 0.2 })); return { group: g, anim: (t) => turnIn(g, t, inAt) }; };
+}
+// a 3D object that acts out the word, its times (at, times, fixed) in seconds of the video: robot, chip, key, folder, package, branch, bug, prompt, battery, reset, calendar, magnifier
+export function thing(id, { inAt = 0, ...options } = {}) {
+  return ({ M }) => { const g = propAt(id, inAt, { M: KIT(M), F, ...options }); return { group: g, anim: (t) => g.userData.anim(Math.max(0, t - inAt)) }; };
+}
+// a local model from assets/Models, in its own colours or painted: {paint: 'black' | 'chrome' | 'white' | ...}
+export function glb(id, { inAt = 0, size = 3.6, paint = null, ry = -0.4 } = {}) {
+  return ({ M }) => { const g = new THREE.Group(); g.add(model(id, { size, paint: paint && M[paint] })); return { group: g, anim: (t) => turnIn(g, t, inAt, { ry }) }; };
+}
+// a laptop that opens on the user's screenshot, a phone that turns to show it
+export function laptop(picture, { inAt = 0, size = 3.7 } = {}) {
+  return () => { const g = new THREE.Group(), l = laptopShowing(pictureInfo(picture).src, { size }); g.add(l); g.position.y = -0.2; return { group: g, anim: (t) => { l.userData.open(eIO(prog(t, inAt + 0.1, 0.8))); turnIn(g, t, inAt, { from: -0.9, ry: -0.3, rx: 0.2 }); } }; };
+}
+export function phone(picture, { inAt = 0, size = 4.4 } = {}) {
+  return () => { const g = new THREE.Group(); g.add(phoneShowing(pictureInfo(picture).src, { size })); return { group: g, anim: (t) => turnIn(g, t, inAt, { from: 1.8, ry: -0.26, rx: 0.04 }) }; };
+}
+// one to four logos behind the head, each landing on its own name: [['claude', t], ['openai', t], ...]. Needs a matte.
+export function logosBehind(list, { s = list[0][1] - 0.1, e, y = 262, size = 292 } = {}) {
+  const spot = { 1: [[352, 0]], 2: [[-352, 0], [352, 0]], 3: [[-372, 40], [0, -92], [372, 40]], 4: [[-384, 60], [-150, -96], [150, -96], [384, 60]] }[list.length], k = 5.984 / W, sz = (list.length > 2 ? size * 0.86 : size) * k;
+  if (!spot) throw new Error('logosBehind takes one to four logos');
+  const bh = document.getElementById('behind');
+  obj(bh, { x: W / 2, y, size: W, t: s, out: e - 0.2, s, e, shadow: '0 26px 26px rgba(0,0,0,.34)', rev: { y: 0, blur: 0, s: 1, dur: 0.01 }, build: () => {
+    const g = new THREE.Group(), tiles = list.map(([id]) => { const t = logoTile(id, { size: sz, depth: sz * 0.2 }); g.add(t); return t; });
+    return { group: g, anim: (t) => tiles.forEach((m, i) => { const a = t - list[i][1], q = eBack(a / 0.42, 1.7), [x, dy] = spot[i]; m.visible = a > 0; m.scale.setScalar(Math.max(0.001, lerp(0.4, 1, q))); m.position.set(x * k, (-dy * k) - 0.7 * (1 - eOut(a / 0.42)) + 0.03 * Math.sin(t * 2 + i * 1.3), 0); m.rotation.set(0.05, -Math.sign(x) * 0.26 + 0.1 * Math.sin(t * 1.1 + i), -Math.sign(x) * 0.06 + 0.5 * (1 - eOut(a / 0.5))); }) };
+  } });
+  list.forEach(([, t]) => cue(t, 'pop'));
 }

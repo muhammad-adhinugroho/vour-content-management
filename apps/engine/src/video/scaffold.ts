@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
 import { probeVideoMeta } from "./project";
+import { AttachmentError, checkAttachments, describeMaterial, parseLinks, saveMaterial, type AttachmentUpload } from "./attachments";
 import { constants, readFileSync, copyFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -175,18 +176,33 @@ async function hasPicture(file: string): Promise<boolean> {
   return execFileAsync(resolveFfprobeBin(), args).then(({ stdout }) => stdout.trim() !== "", () => false);
 }
 
+async function checkMaterial(uploads: AttachmentUpload[], linkText: string) {
+  try {
+    return { links: parseLinks(linkText), files: await checkAttachments(uploads) };
+  } catch (error) {
+    throw error instanceof AttachmentError ? new ScaffoldError(error.message) : error;
+  }
+}
+
 export async function scaffoldProjectFromUpload(opts: {
   title: string;
   mode: "footage" | "faceless";
   styleSlug: string;
   uploadedFilePath?: string;
   scriptText?: string;
+  /** Screen recordings, screenshots, code: anything to show besides the footage. */
+  attachments?: AttachmentUpload[];
+  /** Web pages to show, as the user typed them. */
+  links?: string;
+  notes?: string;
 }): Promise<{ id: string; projectDir: string; initialPrompt: string }> {
   const upload = opts.uploadedFilePath && existsSync(opts.uploadedFilePath) ? opts.uploadedFilePath : undefined;
   const talkingHead = opts.mode === "footage" ? TALKING_HEAD[opts.styleSlug] : undefined;
   if (talkingHead && !(upload && await hasPicture(upload))) {
     throw new ScaffoldError(`${talkingHead} needs a video of someone talking (MP4 or MOV).`);
   }
+  // Checked before anything is created, so a refused file leaves no project behind.
+  const { files, links } = await checkMaterial(opts.attachments ?? [], opts.links ?? "");
 
   const id = `${slugify(opts.title)}-${Date.now().toString(36).slice(-4)}`;
   const projectDir = path.join(EDITS_DIR, id);
@@ -238,6 +254,8 @@ export async function scaffoldProjectFromUpload(opts: {
     }
   }
 
+  const material = await saveMaterial(projectDir, { files, links, notes: opts.notes ?? "" });
+
   const canvasDir = CANVAS_DIR;
   const guide = path.join(VCM_ROOT, "docs", "visual-styles.md");
   const skillDir = resolveSkillDir(opts.styleSlug);
@@ -265,6 +283,7 @@ export async function scaffoldProjectFromUpload(opts: {
         ].join("\n")
       : `Mode: 100% Faceless 9:16 30fps reel. ${opts.scriptText ? `Script/Topic:\n${opts.scriptText}` : ""}`,
     opts.mode === "faceless" && upload ? speakersWords : "",
+    describeMaterial(material),
     `Keep the composition HyperFrames-live-preview ready using the local toolchain.`,
   ]
     .filter(Boolean)

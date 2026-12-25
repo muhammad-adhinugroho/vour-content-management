@@ -9,6 +9,8 @@
 //   frame <dir> [--head --top --x]   9:16, locked on the face -> work/aroll.mp4
 //   matte <dir> s-e [s-e ...]  cut the person out for the behind-the-head beats
 //   sprites <dir>              work/sprites.json -> playing tiles
+//   shots <dir>                work/shots.json -> the user's screen recordings, cut to the seconds they play
+//   kit logos|props|lines ...  the asset kit: logos a line names, 3D objects, the text on a screenshot
 //   build <dir>                comp/scenes.js + work/ -> comp/index.html
 //   look <dir> 1.2,3.4,...     stills, side by side -> work/look.jpg
 //   render <dir>               comp -> work/scenes.mp4
@@ -66,7 +68,7 @@ const ff = (a) => { if (!FF) { console.error(`ffmpeg not found: ${hint('ffmpeg')
 
 function check() {
   const rows = [['node 22+', parseInt(process.versions.node, 10) >= 22 && process.version, hint('node')], ['ffmpeg + ffprobe', FF, hint('ffmpeg')], ['python + packages', pyReady(), findPy() ? 'node lb.mjs setup' : `node lb.mjs setup   (needs Python 3.10-3.13: ${hint('python')})`], ['npx (HyperFrames)', NPX || which('npx'), hint('node')]];
-  for (const [n, f] of [['fonts', 'assets/fonts/InterTight-Var.woff2'], ['three.js + gsap', 'assets/vendor/three.module.js'], ['face model', 'assets/models/face_detection_yunet_2023mar.onnx']]) rows.push([n, isFile(path.join(SK, ...f.split('/'))) && 'in the skill', 'install the skill again (files missing)']);
+  for (const [n, f] of [['fonts', 'assets/fonts/InterTight-Var.woff2'], ['three.js + gsap', 'assets/vendor/three.module.js'], ['face model', 'assets/models/face_detection_yunet_2023mar.onnx'], ['logos, 3D objects, windows', '../../../asset-kit/tech.mjs']]) rows.push([n, isFile(path.join(fs.realpathSync(SK), ...f.split('/'))) && 'in the skill', 'install the skill again (files missing)']);
   return rows;
 }
 function doctor() { let ok = true; for (const [n, v, fix] of check()) { console.log(`  ${v ? 'OK     ' : 'MISSING'} ${n}  ${v || ''}${v ? '' : `\n          fix: ${fix}`}`); if (!v) ok = false; } return ok; }
@@ -117,14 +119,15 @@ function selftest(vert) {
   console.log(`SELFTEST OK  (${cues} sounds, ${o})`);
 }
 const [cmd, dArg, ...rest] = process.argv.slice(2); const dir = dArg ? path.resolve(dArg) : null;
+if (cmd === 'kit') { run(process.execPath, [path.join(S, '..', '..', '..', '..', 'asset-kit', 'kit.mjs'), ...process.argv.slice(3)]); process.exit(0); }
 switch (cmd) {
   case 'setup': process.exit(setup() ? 0 : 1); case 'doctor': process.exit(doctor() ? (console.log('All set'), 0) : 1); case 'selftest': selftest(process.argv.includes('--vertical')); break;
   case 'new': mk(dir); if (rest[0]) fs.copyFileSync(path.resolve(rest[0]), path.join(dir, 'raw', 'take.mp4'), fs.constants.COPYFILE_FICLONE); if (!fs.existsSync(path.join(dir, 'comp', 'scenes.js'))) fs.copyFileSync(path.join(SK, 'template', 'scenes.starter.js'), path.join(dir, 'comp', 'scenes.js')); console.log(dir); break;
   case 'words': py('words.py', [dir, ...rest]); break; case 'colour': py('colour.py', [dir, ...rest]); break; case 'cut': py('cut.py', [dir]); fs.rmSync(path.join(dir, 'work', 'words_raw.json'), { force: true }); py('snap.py', [dir]); break;
-  case 'frame': py('frame.py', [dir, ...rest]); break; case 'matte': py('matte.py', [dir, ...rest]); break; case 'sprites': py('sprites.py', [dir]); break;
+  case 'frame': py('frame.py', [dir, ...rest]); break; case 'matte': py('matte.py', [dir, ...rest]); break; case 'sprites': py('sprites.py', [dir]); break; case 'shots': node('shots.mjs', [dir]); break;
   case 'build': node('build.mjs', [dir]); break; case 'look': look(dir, rest[0] || '1,5,10'); break; case 'cues': node('cues.mjs', [dir]); break;
   case 'render': hf(['render', '-o', path.join(dir, 'work', 'scenes.mp4'), '-q', 'delivery', '--quiet'], { cwd: path.join(dir, 'comp') }); break;
   case 'mix': node('cues.mjs', [dir]); py('mix.py', [dir, ...rest]); break; case 'final': final(dir, rest); break;
   case 'sheet': { const v = rest[0] || path.join(dir, 'work', 'scenes.mp4'); ff(['-i', v, '-vf', 'fps=1,scale=180:-1,tile=15x6', '-frames:v', '1', path.join(dir, 'work', 'sheet.jpg')]); console.log('work/sheet.jpg'); break; }
-  default: console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(1, 20).map((l) => l.replace(/^\/\/ ?/, '')).join('\n'));
+  default: console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(1, 21).map((l) => l.replace(/^\/\/ ?/, '')).join('\n'));
 }

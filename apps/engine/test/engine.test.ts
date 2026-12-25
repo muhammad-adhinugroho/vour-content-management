@@ -181,10 +181,11 @@ describe("@vcm/engine API & integration", () => {
   { const s = 12.46, e = 14.5, SF = 790, g = scene({ s, e, inn: 'circle' });
     text(g, 'It just', { y: 216, t: 12.6 }); }
   const g = scene({ s: 15, e: 16.5, inn: 'white' });
+  logosBehind([['claude', 6.5], ['openai', 7.1]], { s: 6.4, e: 8.5 });
 }`);
       const {timeline} = await (await app.request(`/api/edits/${id}`)).json();
       expect(timeline.scenes.map((b: {label: string; start: number; duration: number}) => [b.label, b.start, Number(b.duration.toFixed(2))])).toEqual([
-        ["Let the heartbreak", 3, 2.12], ["FEEL", 5.28, 0.68], ["Glass card", 9.86, 2.58], ["It just", 12.46, 2.04], ["Scene", 15, 1.5],
+        ["Let the heartbreak", 3, 2.12], ["FEEL", 5.28, 0.68], ["claude, openai", 6.5, 2], ["Glass card", 9.86, 2.58], ["It just", 12.46, 2.04], ["Scene", 15, 1.5],
       ]);
     });
 

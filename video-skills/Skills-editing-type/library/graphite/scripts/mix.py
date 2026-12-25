@@ -100,6 +100,45 @@ def bell(d=1.1):
     return s * np.minimum(1, t / 0.01) * np.exp(-t / 0.55) * 0.12
 
 
+# ---------------------------------------------------------------- the asset kit's objects: every sound from the plan's own times
+def typing(t0, n, cps, g=-25):
+    for k in range(0, n, 2): place(fx, tick(), t0 + k / cps + rng.uniform(-0.008, 0.008), g + rng.uniform(-2, 1), rng.uniform(-0.2, 0.2))
+
+
+def pop_at(t, k=0, g=-12):
+    place(fx, pop(380 + 60 * k + rng.uniform(-30, 30), 700 + 100 * k + rng.uniform(-40, 60)), t, g, rng.uniform(-0.2, 0.2))
+
+
+def kit_sounds(c):
+    o, a = c.get('obj'), c['on']
+    if o == 'logos':
+        for k, (_, t) in enumerate(c['logos']): pop_at(max(a, t) + 0.04, k)
+    elif o in ('model', 'laptop', 'mobile', 'recording', 'browser', 'code', 'terminal', 'repo'): pop_at(a + 0.1)
+    if o in ('browser', 'code', 'terminal', 'repo'):
+        w = c['win']
+        for _, t in w.get('focus', []): burst(t, 2, 0.06, -18)
+        for f in w.get('facts', []): burst(f[2] if len(f) > 2 else a + 0.2, 1, 0.06, -15)
+        for l in w.get('lines', []):
+            t = l[1] if len(l) > 1 else a
+            if o == 'code' or l[0].startswith('$ '): typing(t, len(l[0].strip()), w.get('cps', 38))
+            else: burst(t, 1, 0.06, -18)
+    if o == 'prop':
+        p = c['prop']; k = p['id']; at = p.get('at')
+        for i, t in enumerate(p.get('times', [a]) if k == 'battery' else [a]): pop_at(max(a, t) + 0.1, i)
+        if k == 'battery':
+            for t in p.get('times', [a]):
+                for i in range(5): place(fx, tick(), max(a, t) + 0.12 + i * p.get('fill', 0.5) / 5, -19)
+        elif k == 'reset':
+            for i in range(5): place(fx, tick(), a + 0.3 + i * 0.13, -19)
+        elif k == 'calendar':
+            n = p['day'] - p.get('from', max(1, p['day'] - 10)) + 1; t0 = at if at is not None else a + 0.25
+            for i in range(n - 1): place(fx, paper(), t0 + p.get('over', 0.7) * ((i + 1) / max(1, n - 1)) ** 0.75, -15 + rng.uniform(-2, 1), rng.uniform(-0.3, 0.3))
+        elif k == 'prompt': typing(at if at is not None else a + 0.2, len(p.get('text', '')), p.get('cps', 26))
+        elif k == 'branch':
+            for i in range(6): place(fx, click(), (at if at is not None else a + 0.2) + i * 0.2, -15)
+        elif k in ('key', 'folder', 'package'): burst(at if at is not None else a + {'key': 0.7, 'folder': 0.45, 'package': 0.6}[k], 2, 0.09, -12)
+
+
 # ---------------------------------------------------------------- cues from the plan
 cards = PLAN['cards']; caps = PLAN['caps']
 in_card = lambda t: any(c['on'] <= t < c['off'] for c in cards)
@@ -122,6 +161,7 @@ for c in cards:
         while tt < ring - 0.05:
             place(fx, tick(), tt, -19); tt += max(0.045, 0.16 * max(0.0, 1 - (tt - a - 0.25) / max(0.3, ring - a - 0.35)) ** 1.5)
         place(fx, bell(1.1), ring, -9)
+    kit_sounds(c)
 face_on = sorted({g['on'] for g in caps if not in_card(g['on']) and (g['on'] < 0.05 or in_card(g['on'] - 0.05))})
 for t in face_on: burst(t + 0.15, 3, 0.075, -17)
 for g in caps:

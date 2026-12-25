@@ -64,6 +64,20 @@ final class EditsLandingTests: XCTestCase {
       "skylight")
   }
 
+  func testMaterialKeepsWhatAnEditCanShowOnce() {
+    func url(_ name: String) -> URL { URL(fileURLWithPath: "/tmp/" + name) }
+    let first = EditsLandingView.addMaterial(
+      [url("rec.MOV"), url("shot.png"), url("app.vue"), url("run.exe"), url(".env")], to: [])
+    XCTAssertEqual(first.files, [url("rec.MOV"), url("shot.png"), url("app.vue")])
+    XCTAssertEqual(first.refused, ["run.exe", ".env"])
+    let again = EditsLandingView.addMaterial([url("shot.png"), url("b.md")], to: first.files)
+    XCTAssertEqual(again.files.count, 4)
+    XCTAssertEqual(again.refused, [])
+    let many = EditsLandingView.addMaterial((0..<25).map { url("s\($0).png") }, to: [])
+    XCTAssertEqual(many.files.count, EditsLandingView.materialLimit)
+    XCTAssertEqual(many.refused.count, 5)
+  }
+
   func testStylesThatStageTheSpeakerAcceptVideoOnly() {
     let video = URL(fileURLWithPath: "/tmp/take.mov")
     let audio = URL(fileURLWithPath: "/tmp/voice.m4a")

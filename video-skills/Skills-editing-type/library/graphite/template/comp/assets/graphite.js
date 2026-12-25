@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { PLAN } from './plan.js';
+import { loadTech, logoTile, logoSolid, propAt, rowX, model, laptopShowing, phoneShowing, pictureInfo, screen } from './tech/tech.js';
 
 const root = document.getElementById('root');
 const W = +root.dataset.width, H = +root.dataset.height, DUR = +root.dataset.duration;
@@ -87,7 +88,7 @@ const CARDS = PLAN.cards.map((c, k) => {
   cardsEl.appendChild(el);
   const spans = el.querySelectorAll('.tw, .hw');
   const words = [...c.title, ...(c.title2 || []), ...(c.sub || [])].map((w, i) => ({ el: spans[i], t: w[1], hand: spans[i].classList.contains('hw') }));
-  return { ...c, el, cin: el.querySelector('.cin'), streak: el.querySelector('.streak'), path: el.querySelector('.sw path'), words };
+  return { ...c, el, colour: ['logos', 'laptop', 'mobile'].includes(c.obj) || !!c.prop?.logo, cin: el.querySelector('.cin'), streak: el.querySelector('.streak'), path: el.querySelector('.sw path'), words };
 });
 
 const CAPS = PLAN.caps.map((g) => {
@@ -163,7 +164,8 @@ glwrap.style.width = S + 'px';
 glwrap.style.height = S + 'px';
 canvas.style.width = S + 'px';
 canvas.style.height = S + 'px';
-canvas.style.filter = `grayscale(1) drop-shadow(${(S * 0.016).toFixed(1)}px ${(S * 0.028).toFixed(1)}px ${(S * 0.022).toFixed(1)}px rgba(0,0,0,0.34))`;
+const SHADOW = `drop-shadow(${(S * 0.016).toFixed(1)}px ${(S * 0.028).toFixed(1)}px ${(S * 0.022).toFixed(1)}px rgba(0,0,0,0.34))`;
+canvas.style.filter = `grayscale(1) ${SHADOW}`;
 
 const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, preserveDrawingBuffer: true });
 renderer.setPixelRatio(1);
@@ -504,11 +506,84 @@ function makeEyes() {
   return grp;
 }
 
+/* ------------------------------------------------------------------ the user's material and the products they name
+   Logos and screenshots keep their own colours; everything else on a card stays grey. Files are staged by `build` from the plan. */
+const KIT = { metal: M.chrome, soft: M.satin, body: M.graphite, dark: M.dark, light: M.white, accent: M.grey };
+const turnIn = (g, a, { from = 0.5, ry = -0.26, rx = 0.07 } = {}) => {
+  const e = eBack(a / 0.42, 1.4);
+  g.scale.setScalar(Math.max(0.001, lerp(0.72, 1, e))); g.position.y = lerp(-0.7, 0, e);
+  g.rotation.set(rx, lerp(ry + from, ry, eOut(a / 0.7)) + 0.1 * Math.sin(a * 1.2), 0);
+};
+// the logos of the products a line names, each on its own word: logos: [['claude', t], ['openai', t]]
+function makeLogos(c) {
+  const grp = new THREE.Group(), times = c.logos.map(([, t]) => Math.max(0, t - c.on)), n = times.length;
+  if (n > 4) throw new Error('a card holds one to four logos');
+  const size = [2.8, 1.8, 1.26, 0.98][n - 1], gap = size * 1.1;
+  const tiles = c.logos.map(([id]) => { const t = c.solid ? logoSolid(id, { size }) : logoTile(id, { size, depth: size * 0.26 }); grp.add(t); return t; });
+  grp.userData.anim = (a) => tiles.forEach((t, i) => {
+    const q = a - times[i]; t.visible = q > 0;
+    t.scale.setScalar(Math.max(0.001, lerp(0.4, 1, eBack(q / 0.36, 2))));
+    t.position.set(rowX(i, a, times, gap), 0.05 * Math.sin(a * 2 + i * 1.3), 0);
+    t.rotation.set(0.06, -0.12 * t.position.x + (n === 1 ? -0.24 : 0) + 0.08 * Math.sin(a * 1.2 + i), 0);
+  });
+  return grp;
+}
+function makeKit(c) {
+  if (c.obj === 'logos') return makeLogos(c);
+  if (c.obj === 'prop') { const { id, ...o } = c.prop; return propAt(id, c.on, { M: KIT, F, ...o }); }
+  const grp = new THREE.Group();
+  if (c.obj === 'model') { grp.add(model(c.model.id, { size: 3.4, paint: c.model.paint && M[c.model.paint] })); grp.userData.anim = (a) => turnIn(grp, a, { from: -0.9 }); }
+  if (c.obj === 'laptop') { const l = laptopShowing(pictureInfo(c.picture).src, { size: 3.3 }); grp.add(l); grp.userData.anim = (a) => { l.userData.open(eIO((a - 0.05) / 0.6)); turnIn(grp, a, { rx: 0.2, ry: -0.3 }); }; }
+  if (c.obj === 'mobile') { grp.add(phoneShowing(pictureInfo(c.picture).src, { size: 3.9 })); grp.userData.anim = (a) => turnIn(grp, a, { from: 1.1 }); }
+  return grp;
+}
+
+// windows (code, terminal, browser, repo) and screen recordings: page elements on the grid, so small text stays sharp
+const WIN = VERT ? { w: 0.87 * W, h: 0.9 * L.G } : { w: 1.72 * L.G, h: 0.98 * L.G };
+const isWindow = (c) => ['code', 'terminal', 'browser', 'repo'].includes(c.obj);
+function placeWindow(el, h) { Object.assign(el.style, { left: (W - WIN.w) / 2 + 'px', top: L.cy - h / 2 + 'px', width: WIN.w + 'px', height: h + 'px' }); }
+function makeWindow(c) {
+  const o = c.win, h = Math.max(WIN.h * (o.h ?? 1), c.obj === 'repo' ? 480 : 0);
+  const w = screen(c.cin, c.obj, { ...o, x: (W - WIN.w) / 2, y: L.cy - h / 2, w: WIN.w, h, lines: o.lines?.map(([s, t = c.on]) => [s, t]), facts: o.facts?.map(([k, v, t = c.on + 0.2]) => [k, v, t]) });
+  // the line being said stays dark while the rest of the window fades to paper, like the words of a card title
+  const veils = (o.focus ?? []).map(([phrase, t], i, all) => {
+    const boxes = w.find(phrase), pad = boxes[0].h * 0.22, big = 40000;
+    const holes = boxes.map((b) => `M${b.x - pad} ${b.y - pad}h${b.w + pad * 2}v${b.h + pad * 2}h${-b.w - pad * 2}z`).join('');
+    const d = document.createElement('div'); d.className = 'veil';
+    d.innerHTML = `<svg width="10" height="10" style="overflow:visible;display:block"><path fill="#f3f3f3" fill-rule="evenodd" d="M${-big} ${-big}H${big}V${big}H${-big}z${holes}"/></svg>`;
+    w.layer.appendChild(d);
+    return { d, t, end: all[i + 1]?.[1] ?? Infinity };
+  });
+  return (t) => { w.update(t); veils.forEach((v) => { v.d.style.opacity = (0.8 * (clamp((t - v.t) / 0.22) - clamp((t - v.end) / 0.16))).toFixed(3); }); tilt(w.el, t - c.on); };
+}
+function makeRecording(c, k) {
+  const el = document.getElementById('rec-' + k), cam = el.querySelector('.ks-cam'), ar = +el.dataset.w / +el.dataset.h, bh = WIN.h * (c.rec.h ?? 0.86) - 72;
+  placeWindow(el, bh + 72); el.querySelector('.ks-title').textContent = c.rec.title ?? '';
+  const cw = Math.max(WIN.w, bh * ar), ch = cw / ar; Object.assign(cam.style, { width: cw + 'px', height: ch + 'px' });
+  const place = (cx, cy, z) => ({ z, x: Math.max(0, Math.min(cw * z - WIN.w, cx * cw * z - WIN.w / 2)), y: Math.max(0, Math.min(ch * z - bh, cy * ch * z - bh / 2)) });
+  const stops = [place(0.5, 0.5, 1), ...(c.rec.zoom ?? []).map(([t, cx, cy, z]) => ({ ...place(cx, cy, z), t }))];
+  return (t) => {
+    let v = stops[0]; stops.slice(1).forEach((s) => { const p = eIO((t - s.t) / 0.5); v = { x: lerp(v.x, s.x, p), y: lerp(v.y, s.y, p), z: lerp(v.z, s.z, p) }; });
+    cam.style.transform = `translate(${-v.x.toFixed(2)}px,${-v.y.toFixed(2)}px) scale(${v.z.toFixed(4)})`; el.style.visibility = 'visible'; tilt(el, t - c.on);
+  };
+}
+// a window arrives and drifts like the 3D objects do
+function tilt(el, a) {
+  const e = eBack(a / 0.42, 1.2);
+  el.style.transform = `perspective(2600px) translateY(${((1 - e) * 0.05 * H).toFixed(1)}px) rotateX(2deg) rotateY(${(-5 + 2.4 * Math.sin(a * 1.1)).toFixed(3)}deg) scale(${lerp(0.9, 1, e).toFixed(4)})`;
+}
+
+// a long title or subtitle gets smaller instead of running off the frame
+function fitLine(el) {
+  const words = [...el.children], w = words.at(-1).offsetLeft + words.at(-1).offsetWidth - words[0].offsetLeft, max = W * (VERT ? 0.9 : 0.8);
+  if (w > max) { const size = parseFloat(el.style.fontSize); el.style.fontSize = (size * max / w).toFixed(1) + 'px'; el.style.top = (parseFloat(el.style.top) + size * (1 - max / w) * 0.5).toFixed(1) + 'px'; }
+}
+
 /* ------------------------------------------------------------------ build, then register the timeline */
 const OBJ = {};
 let ready = false;
 async function build() {
-  await Promise.all([document.fonts.load(F(800, 50)), document.fonts.load(F(700, 50)), document.fonts.load('50px Kaushan'), document.fonts.load('50px Brush')]);
+  await Promise.all([loadTech(), document.fonts.load(F(800, 50)), document.fonts.load(F(700, 50)), document.fonts.load('50px Kaushan'), document.fonts.load('50px Brush')]);
   const wrap = (inner, k) => { const o = new THREE.Group(); o.add(inner); o.scale.setScalar(k); o.userData.anim = inner.userData.anim; o.userData.inner = inner; return o; };
   const LB = PLAN.labels || {};
   OBJ.tag = wrap(makeTag(...(LB.tag || ['$$$', 'PRICE'])), 1.3);
@@ -519,6 +594,16 @@ async function build() {
   OBJ.card = wrap(makeCard(), 1.15);
   OBJ.eyes = wrap(makeEyes(), 1.1);
   OBJ.free = wrap(makeTag(...(LB.free || ['FREE', 'NEW SKILL'])), 1.3);
+  // one object per card, so two cards can show two different logos, screens or props
+  CARDS.forEach((c, k) => {
+    c.el.style.display = 'block';                  // text is measured, and a hidden card has no sizes
+    c.el.querySelectorAll('.tl, .sub').forEach(fitLine);
+    if (isWindow(c)) c.window = makeWindow(c);
+    else if (c.obj === 'recording') c.window = makeRecording(c, k);
+    else if (['logos', 'prop', 'model', 'laptop', 'mobile'].includes(c.obj)) { c.key = `card${k}`; OBJ[c.key] = wrap(makeKit(c), 1.14); }
+    else if (c.obj && !OBJ[c.obj]) throw new Error(`card ${k + 1}: no object "${c.obj}"`);
+    c.el.style.display = 'none';
+  });
   Object.values(OBJ).forEach((o) => { o.visible = false; scene.add(o); });
   renderer.compile(scene, camera);
   ready = true;
@@ -537,11 +622,15 @@ function renderAt(t) {
     if (on) renderCaption(g, t);
   });
   if (!ready) return;
+  RECS.forEach((el) => { el.style.visibility = 'hidden'; });
+  if (active?.window) active.window(t);
   Object.values(OBJ).forEach((o) => { o.visible = false; });
-  if (active && active.obj && OBJ[active.obj]) {
+  const shown = active && OBJ[active.key ?? active.obj];
+  if (shown) {
     glwrap.style.display = 'block';
     glwrap.style.transform = `scale(${active.push.toFixed(5)})`;
-    const o = OBJ[active.obj];
+    if (canvas.dataset.colour !== String(!!active.colour)) { canvas.dataset.colour = !!active.colour; canvas.style.filter = active.colour ? SHADOW : `grayscale(1) ${SHADOW}`; }
+    const o = shown;
     o.visible = true;
     o.userData.anim(t - active.on);
     renderer.render(scene, camera);
@@ -550,6 +639,7 @@ function renderAt(t) {
   }
 }
 
+const RECS = [...document.querySelectorAll('#recs .ks')];
 const proxy = { t: 0 };
 window.__graphite = { renderAt, PLAN };
 build().then(() => {

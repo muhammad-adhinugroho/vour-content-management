@@ -19,6 +19,7 @@ import { existsSync, mkdirSync, cpSync, readFileSync, writeFileSync, rmSync, rea
 import { join, resolve, dirname, basename, delimiter } from 'node:path';
 import { homedir, platform } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { stageTech } from '../../../../asset-kit/tech.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SKILL = dirname(HERE);
@@ -163,6 +164,7 @@ function check() {
     pyOk = (r.stdout || '').trim() === 'ok'; pyMsg = pyOk ? p : `${p}: packages missing (run setup)`;
   }
   rows.push(['python + packages', pyOk, pyMsg, 'node graphite.mjs setup']);
+  rows.push(['logos, 3D objects, windows', typeof stageTech === 'function', 'in the skill', 'install the skill again (files missing)']);
   rows.push(['npx (HyperFrames)', !!(npxArgv() || which('npx')), npxArgv() ? npxArgv()[1] : which('npx') || '', installHint('node')]);
   return rows;
 }
@@ -248,8 +250,43 @@ function listen(D) {
     'im.save(p)'].join('\n'), fr], { env: toolEnv() });
   console.log(`face position: look at ${fr} (red lines = 0.0 ... 1.0 across the frame) and pass the face's centre as prep --face-x`);
 }
+// what the plan's cards need from the asset kit: logos, models, the user's pictures
+function techOf(plan) {
+  const want = { logos: [], models: [], pictures: [] };
+  for (const c of plan.cards) {
+    (c.logos || []).forEach(([id]) => want.logos.push(id));
+    if (c.prop?.logo) want.logos.push(c.prop.logo);
+    if (c.obj === 'repo' && c.win.logo !== null) want.logos.push(c.win.logo || 'github');
+    if (c.obj === 'laptop') want.models.push('laptop');
+    if (c.obj === 'mobile') want.models.push('phone');
+    if (c.obj === 'model') want.models.push(c.model.id);
+    const pic = c.picture || c.win?.picture;
+    if (pic) want.pictures.push(join('assets', 'media', pic));
+  }
+  want.pictures = [...new Set(want.pictures)];
+  return want;
+}
+// the user's screen recordings, each cut to its card's length -> comp/assets/rec/<card>.mp4 and its place in the page
+function recordings(D, plan) {
+  const dir = join(D, 'comp', 'assets', 'rec'); rmSync(dir, { recursive: true, force: true });
+  let html = '';
+  plan.cards.forEach((c, k) => {
+    if (c.obj !== 'recording') return;
+    const { src, from = 0, speed = 1 } = c.rec, file = resolve(D, src), len = c.off - c.on, out = join(dir, `${k}.mp4`);
+    if (!existsSync(file)) { console.error(`card ${k + 1}: no recording ${file}`); process.exit(1); }
+    if (from + len * speed > duration(file) + 0.05) { console.error(`card ${k + 1}: needs ${from.toFixed(2)}-${(from + len * speed).toFixed(2)} s, ${src} is ${duration(file).toFixed(2)} s long`); process.exit(1); }
+    mkdirSync(dir, { recursive: true });
+    ff(['-ss', String(from), '-i', file, '-an', '-t', String(len), '-vf', `setpts=(PTS-STARTPTS)/${speed},fps=30,scale='min(1920,iw)':-2`, '-c:v', 'libx264', '-crf', '14', '-g', '15', '-pix_fmt', 'yuv420p', out]);
+    const [w, h] = run(ffbin('ffprobe'), ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', out], { capture: true }).stdout.trim().split(',');
+    html += `<div class="ks" id="rec-${k}" data-w="${w}" data-h="${h}"><div class="ks-bar"><div class="ks-dot"></div><div class="ks-dot"></div><div class="ks-dot"></div><div class="ks-title"></div></div><div class="ks-body"><div class="ks-cam">` +
+      `<video id="recv-${k}" class="clip" src="assets/rec/${k}.mp4" data-start="${c.on}" data-duration="${len.toFixed(3)}" data-track-index="${2 + k}" muted playsinline></video></div></div></div>`;
+  });
+  return html;
+}
 async function build(D, which) {
   const plan = await loadPlan(D);
+  const credits = stageTech(join(D, 'comp'), techOf(plan), { root: D, cacheDir: join(D, 'work', 'lines') });
+  const recs = recordings(D, plan);
   const talkLen = duration(join(D, 'comp', 'assets', 'talk_v.mp4'));
   for (const f of fmts(which)) {
     if (f === 'h') {
@@ -260,7 +297,8 @@ async function build(D, which) {
     const idx = join(compDir(D, f), 'index.html');
     let h = readFileSync(idx, 'utf8');
     h = h.replace(/(data-composition-id="main"[^>]*data-duration=")[\d.]+/, `$1${plan.dur}`)
-      .replace(/(id="talk"[^>]*data-duration=")[\d.]+/, `$1${talkLen.toFixed(3)}`);
+      .replace(/(id="talk"[^>]*data-duration=")[\d.]+/, `$1${talkLen.toFixed(3)}`)
+      .replace(/<div id="recs">[\s\S]*?<!--\/recs-->/, () => `<div id="recs">${recs}</div><!--/recs-->`);
     if (f === 'h') h = h.replace('data-width="1080" data-height="1920"', 'data-width="1920" data-height="1080"')
       .replace('width=1080, height=1920', 'width=1920, height=1080').replace('assets/talk_v.mp4', 'assets/talk_h.mp4');
     writeFileSync(idx, h, 'utf8');
@@ -269,6 +307,7 @@ async function build(D, which) {
     const r = hf(compDir(D, f), ['check'], { allowFail: true });
     console.log(r.status === 0 ? `check ${f}: passed` : `check ${f}: it flagged things (above). Contrast on the talking shot is expected; fix anything else.`);
   }
+  if (credits.length) console.log(`credits for the video's description:\n  ${credits.join('\n  ')}`);
 }
 async function mix(D) {
   const plan = await loadPlan(D);
@@ -306,6 +345,7 @@ function newVideo(D) {
   mkdirSync(join(D, 'work'), { recursive: true }); mkdirSync(join(D, 'out'), { recursive: true });
   if (existsSync(join(D, 'comp'))) { console.error('comp/ already there, not overwriting'); process.exit(1); }
   cpSync(join(SKILL, 'template', 'comp'), join(D, 'comp'), { recursive: true });
+  stageTech(join(D, 'comp'));                      // the page opens in a preview before the first build
   console.log(`${join(D, 'comp')} ready. Rewrite comp/assets/plan.js for this video (it holds the first video's plan as the example).`);
 }
 
@@ -345,6 +385,7 @@ const [cmd, dirArg, ...rest] = process.argv.slice(2);
 const D = dirArg && !dirArg.startsWith('--') ? resolve(dirArg) : null;
 
 if (cmd === 'setup') setup();
+else if (cmd === 'kit') run(process.execPath, [join(HERE, '..', '..', '..', '..', 'asset-kit', 'kit.mjs'), ...process.argv.slice(3)]);
 else if (cmd === 'doctor') { const ok = printRows(check()); console.log(ok ? 'All set' : 'Run  node graphite.mjs setup'); }
 else if (cmd === 'selftest') await selftest();
 else if (cmd === 'new') { needDir(D, cmd); newVideo(D); }

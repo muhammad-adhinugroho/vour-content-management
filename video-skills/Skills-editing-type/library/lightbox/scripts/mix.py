@@ -39,6 +39,9 @@ def label():                                            # a dry swipe that lands
     k = int(.3 * SR); y = np.zeros(k + len(th)); y[:n][:len(y)] += x[:len(y)]; y[k:] += th; return stereo(y)
 def pen():
     n = int(.44 * SR); p = np.linspace(0, 1, n); am = .55 + .45 * np.sin(2 * np.pi * 9 * p + 2 * np.sin(6 * p)); x = svf(noise(n), 2600 + 1300 * np.sin(5 * p), .45) * am * env(n, .03, .09); return stereo(norm(x, .5), -.2, .2)
+def mark():                                             # a felt marker over paper: a soft drag with a faint squeak
+    n = int(.38 * SR); p = np.linspace(0, 1, n); drag = svf(noise(n), 1500 + 900 * p, .7) * (.7 + .3 * np.sin(2 * np.pi * 13 * p)); f = 1050 + 260 * p + 40 * np.sin(2 * np.pi * 17 * p); sq = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.clip(np.sin(np.pi * p), 0, 1) ** 3 * .1
+    return stereo(norm((norm(drag) + sq) * env(n, .02, .08), .5), -.25, .25)
 def paper():                                            # a receipt printer: five tiny buzzes over a feed
     n = int(.27 * SR); t = np.arange(n) / SR; gate = (np.sin(2 * np.pi * 21 * t) > -.1).astype(float); gate = np.convolve(gate, np.ones(220) / 220, 'same')
     x = svf(noise(n), 1700, .5) * .7 + .35 * np.sign(np.sin(2 * np.pi * 168 * t)) * .25 + svf(noise(n), 5200, .6) * .35; return stereo(norm(x * gate * env(n, .01, .06), .5))
@@ -47,8 +50,8 @@ def hit(): t = T(.9); f = 46 + 70 * np.exp(-t / .035); x = np.sin(2 * np.pi * np
 def riser(): n = int(.8 * SR); p = np.linspace(0, 1, n); x = svf(noise(n), 300 + 3800 * p ** 2, .5) * p ** 2.4 + .22 * np.sin(2 * np.pi * np.cumsum(180 + 520 * p ** 2) / SR) * p ** 2; k = int(.03 * SR); x[-k:] *= np.linspace(1, 0, k); return stereo(norm(x, .7), -.2, .2)
 def typ(): y = np.zeros((int(.55 * SR), 2)); [y.__setitem__(slice(i, i + len(c)), y[i:i + len(c)] + c * g) for i, c, g in ((int((k * .062 + rng.uniform(0, .012)) * SR), tick(), rng.uniform(.6, 1)) for k in range(7))]; return y
 # dB of each family under the voice (peak-ish): whooshes low, textures higher, risers / hits highest but short
-LEVEL = {'whoosh': -19, 'whooshS': -22, 'click': -17, 'pop': -18, 'tick': -23, 'label': -16, 'pen': -21, 'paper': -20, 'card': -20, 'riser': -20, 'hit': -13, 'type': -20}
-MAKE = {'whoosh': lambda: whoosh(.66), 'whooshS': lambda: whoosh(.4, 300, 1900, .42), 'click': click, 'pop': pop, 'tick': tick, 'label': label, 'pen': pen, 'paper': paper, 'card': card, 'riser': riser, 'hit': hit, 'type': typ}
+LEVEL = {'whoosh': -19, 'whooshS': -22, 'click': -17, 'pop': -18, 'tick': -23, 'label': -16, 'mark': -19, 'pen': -21, 'paper': -20, 'card': -20, 'riser': -20, 'hit': -13, 'type': -20}
+MAKE = {'whoosh': lambda: whoosh(.66), 'whooshS': lambda: whoosh(.4, 300, 1900, .42), 'click': click, 'pop': pop, 'tick': tick, 'label': label, 'mark': mark, 'pen': pen, 'paper': paper, 'card': card, 'riser': riser, 'hit': hit, 'type': typ}
 LEAD = {'whoosh': .12, 'whooshS': .06, 'riser': 0, 'label': 0}          # start early so the peak meets the move
 SOFT = {'whoosh', 'whooshS', 'label', 'card'}
 v, sr = sf.read(os.path.join(work, 'voice.wav')); v = v if v.ndim == 1 else v.mean(1)

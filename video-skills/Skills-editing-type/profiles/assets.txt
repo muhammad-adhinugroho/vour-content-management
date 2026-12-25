@@ -34,3 +34,6 @@ graphite lightbox|Penemuan|lightbulb magnifying
 eyeshine eclipse|Misteri|mask-anon statue-angel statue-gothic
 graphite eclipse|Privasi|padlock
 lightbox gym-edits|Durasi dan performa|watch-chronograph
+lightbox graphite|Berita dan info tech|tv-retro
+graphite lightbox|Privasi dan keamanan|security-camera
+graphite lightbox|Komputer lama, dulu dan sekarang|laptop-classic

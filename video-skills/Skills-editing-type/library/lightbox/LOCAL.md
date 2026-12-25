@@ -1,6 +1,6 @@
 # Lightbox
 
-Bahasa rekaman: di Studio bahasa dideteksi otomatis. Di terminal, pakai --lang id pada words dan "lang": "id" di clip.json, atau ekspor LB_LANG=auto. TH07 gunakan tiga siklus ikon → layar → wajah. TH04 bingkai layar sekali saja. TH02 dan TH08 tampilkan nomor di luar area demo. Untuk iphone-pro.glb gunakan mesh Screen, flipY=false, rasio 1206×2622. Bila renderer hanya menerima gambar, render dahulu ke PNG atau klip.
+Bahasa rekaman: di Studio bahasa dideteksi otomatis. Di terminal, pakai --lang id pada words dan "lang": "id" di clip.json, atau ekspor LB_LANG=auto. TH07 gunakan tiga siklus ikon → layar → wajah. TH04 bingkai layar sekali saja. TH02 dan TH08 tampilkan nomor di luar area demo. Untuk coding, AI, repo dan berita tech, pakai logo, prop, jendela dan stabilo pada bagian Material and logos. Model lokal dan layar perangkat dimuat lewat work/tech.json.
 
 Root proyek `/Users/zero/Projects/Vour-Content-Management`. Buka `video-skills/Skills-editing-type/index.html` untuk membandingkan frame.
 
@@ -122,6 +122,7 @@ Pilih maksimal satu fokus per beat. Salin aset pilihan ke folder produksi. Perta
 - `assets/Models/monitor-single.glb` · Meja kreator · 1 mesh
 - `assets/Models/spot-light.glb` · Pencahayaan produk · 1 mesh
 - `assets/Models/studio-spotlight.glb` · Pencahayaan produk · 1 mesh
+- `assets/Models/tv-retro.glb` · Berita dan info tech · 1 mesh
 - `assets/Models/watch-chronograph.glb` · Durasi dan performa · 6 mesh
 ### Alternatif
 
@@ -138,9 +139,11 @@ Pilih maksimal satu fokus per beat. Salin aset pilihan ke folder produksi. Perta
 - `assets/Models/coin-dollar.glb` · Harga dan biaya · 1 mesh
 - `assets/Models/gear-cog.glb` · Cara kerja · 4 mesh
 - `assets/Models/headphones.glb` · Podcast dan audio · 1 mesh
+- `assets/Models/laptop-classic.glb` · Komputer lama, dulu dan sekarang · 3 mesh
 - `assets/Models/lightbulb.glb` · Penemuan · 1 mesh
 - `assets/Models/magnifying.glb` · Penemuan · 4 mesh
 - `assets/Models/motherboard-cpu.glb` · Cara kerja · 1 mesh
 - `assets/Models/overlay-star-corners.mp4` · Kilau sudut · 720x720
+- `assets/Models/security-camera.glb` · Privasi dan keamanan · 1 mesh
 - `assets/Models/server-rack.glb` · Cara kerja · 17 mesh
 - `assets/Models/wrench.glb` · Cara kerja · 1 mesh

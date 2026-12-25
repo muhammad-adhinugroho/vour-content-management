@@ -2,7 +2,7 @@ import { checkedSelection } from "../agents/models";
 import { mediaResponse } from "../video/stream";
 import { Hono, type Context } from "hono";
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, writeFileSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, writeFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { getDb } from "../db/schema";
 import {
@@ -17,6 +17,7 @@ import {
   scanEditDirectory,
   type FrameNote,
 } from "../video/project";
+import type { AttachmentUpload } from "../video/attachments";
 import { ScaffoldError, scaffoldProjectFromUpload, scaffoldSampleEdit } from "../video/scaffold";
 import {
   getActiveRun,
@@ -92,7 +93,8 @@ editsRoutes.get("/", async (c) => {
 editsRoutes.post("/", async (c) => {
   const ct = c.req.header("content-type") || "";
   if (ct.includes("multipart/form-data")) {
-    const body = await c.req.parseBody();
+    // `all` keeps every file sent as "attachments"; a field sent once is still a single value.
+    const body = await c.req.parseBody({ all: true });
     const mode = parseMode(body.mode, "footage");
     const styleSlug = String(body.styleSlug || defaultStyle(mode));
     if (styleSlug === "storyboard" && (mode !== "footage" || !(body.file instanceof File) || !/\.(mp4|mov|m4v|webm)$/i.test(body.file.name))) {
@@ -104,6 +106,7 @@ editsRoutes.post("/", async (c) => {
     const agent = normalizeAgentId(body.agent);
     const modelId = await checkedSelection(agent, body.modelId);
 
+    const field = (value: unknown) => (typeof value === "string" ? value : "");
     let uploadedPath: string | undefined;
     if (body.file instanceof File) {
       const tmpDir = path.join(EDITS_DIR, "_uploads");
@@ -113,13 +116,26 @@ editsRoutes.post("/", async (c) => {
       writeFileSync(uploadedPath, buf);
     }
 
+    const attachments: AttachmentUpload[] = [];
+    const attachDir = path.join(EDITS_DIR, "_uploads", `attach-${randomBytes(6).toString("hex")}`);
+    for (const file of [body.attachments].flat()) {
+      if (!(file instanceof File)) continue;
+      mkdirSync(attachDir, { recursive: true });
+      const held = path.join(attachDir, String(attachments.length));
+      writeFileSync(held, Buffer.from(await file.arrayBuffer()));
+      attachments.push({ name: file.name, path: held });
+    }
+
     const scaffolded = await scaffoldOr4xx(c, () => scaffoldProjectFromUpload({
       title,
       mode,
       styleSlug,
       uploadedFilePath: uploadedPath,
       scriptText,
-    }));
+      attachments,
+      links: field(body.links),
+      notes: field(body.notes),
+    })).finally(() => rmSync(attachDir, { recursive: true, force: true }));
     if (scaffolded instanceof Response) return scaffolded;
 
     const now = Date.now();

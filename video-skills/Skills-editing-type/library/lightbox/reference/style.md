@@ -22,7 +22,8 @@ glass card -> face -> one big word behind the head for each key word of the clos
 - Circle wipe into a full screen: 12 frames, centre 50% / 52%, slow-fast-slow; the first line is already fading in inside it.
 - Blur hand-back to the face: ~8 frames, the scene blurs out while the face pulls into focus.
 - Word made of clips: grey first (0.25 s), then the clips rise inside it bottom to top (~0.6 s).
-- Label: sweeps left to right in ~10 frames. Pen circle ~13 frames, overshoots the start.
+- Label: sweeps left to right in ~10 frames. On the key word of every full-screen scene.
+- Highlighter over text in a window: 11 frames a line, see-through accent, ink stays dark, the next line starts 7 frames later. Pen circle ~13 frames, overshoots the start.
 - Selection box: ghost words first, then the box drags across and the words turn black (~14 frames); I-beam handles with dots.
 - Split: the white panel's bottom edge rises (~16 frames) and the face comes in under it; it leaves upwards with motion blur.
 - Word behind the head: letters rise one after another out of a mask, slightly tilted (~14 frames).
@@ -31,6 +32,10 @@ glass card -> face -> one big word behind the head for each key word of the clos
 ## Layout
 face: hair ~17%, chin ~56%; captions 63-64%; full-screen text 17-30%, object centre ~50%, label 68-80%; glass card 80% wide, 60-85% high; split panel 50%;
 word behind the head ~90% wide, its foot under the hair.
+
+## Tutorials
+Logo behind the head on its name -> the page or repo, highlighted on the words -> face -> terminal or code (split, face below) -> the recording of the result -> face.
+Windows are white with a grey bar, like the timeline window of the reference. The page moves in until the words being read are ~54 px high.
 
 ## Sound
 Sound follows motion: nothing moves, nothing plays. Whooshes (moves, transitions) sit low, textures (clicks, pops, UI) higher, risers and hits highest but short.

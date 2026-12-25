@@ -18,7 +18,7 @@ export function rng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6D2B79
 export const ACC = getComputedStyle(document.documentElement).getPropertyValue('--acc').trim() || '#f0352b';
 const subs = [];                       // (t) => void, run every frame
 export const each = (fn) => subs.push(fn);
-export const cues = [];                // sound: {t, k: whoosh|whooshS|click|pop|tick|label|pen|card|riser|hit|type|paper, g?}
+export const cues = [];                // sound: {t, k: whoosh|whooshS|click|pop|tick|label|mark|pen|card|riser|hit|type|paper, g?}
 export const cue = (t, k, g = 0) => cues.push({ t: +t.toFixed(3), k, g });
 
 export function el(parent, cls = '', css = {}, html = '') {
@@ -108,6 +108,22 @@ export function select(parent, html, o) {
     h2.style.left = `calc(${p.toFixed(2)}% - 3px)`;
   });
   return wrap;
+}
+// highlighter (stabilo): a see-through stroke of the accent runs over the words, line after line, and the ink stays readable.
+// boxes: [{x, y, w, h}, ...] in the parent's pixels, one per line of text; win(...).mark('phrase', t) finds them for you
+export function mark(parent, boxes, o) {
+  const { t, dur = 0.36, gap = 0.22, out = null, color = ACC, seed = 5 } = o, R = rng(seed);
+  boxes.forEach((b, i) => {
+    const at = t + i * gap, px = b.h * 0.16, h = b.h * 1.2, y = b.y - b.h * 0.15, x = b.x - px, w = b.w + px * 2, j = () => (R() - 0.5) * h * 0.09;
+    const top = [], bot = []; for (let k = 0; k <= 6; k++) { top.push([x + w * k / 6 + (k === 0 ? h * 0.06 : 0), y + j()]); bot.unshift([x + w * k / 6 - (k === 6 ? h * 0.06 : 0), y + h + j()]); }
+    const s = svg(parent, `<path d="${smooth(top)} L${smooth(bot).slice(1)} Z" fill="${color}"/>`, { mixBlendMode: 'multiply' }, 10, 10);
+    s.firstChild.style.display = 'block'; if (!i) cue(at, 'mark'); else cue(at, 'mark', -3);
+    const p = s.querySelector('path');
+    each((tt) => {
+      const on = tt >= at && (out === null || tt < out + 0.18); s.style.visibility = on ? 'visible' : 'hidden'; if (!on) return;
+      p.style.clipPath = `inset(-20% ${(100 - 100 * eIO(prog(tt, at, dur))).toFixed(2)}% -20% -5%)`; s.style.opacity = (0.46 * (out !== null ? 1 - prog(tt, out, 0.18) : 1)).toFixed(3);
+    });
+  });
 }
 // hand-drawn pen strokes: circle | underline | strike | arrow-free path 'd'
 export function pen(parent, o) {
@@ -295,6 +311,8 @@ export function split(o) {
   face((t) => { if (t < s || t > e + 0.45) return null; const p = eIO(prog(t, s, dur)), q = eIO(prog(t, e, 0.42)); return { y: lerp(from === 'top' ? faceY * p : faceY + 420 * (1 - p), 0, q) }; });
   cue(s, 'whoosh', -1); cue(e, 'whoosh', -1);
   const R = { h: (t) => from === 'top' ? panel : lerp(H, panel, eIO(prog(t, s, dur))), up: (t) => (from === 'top' ? -panel * 1.05 * (1 - eIO(prog(t, s, dur))) : 0) - panel * 1.05 * eIO(prog(t, e, 0.42)), mb: (t) => (Math.sin(Math.PI * prog(t, e, 0.42)) + (from === 'top' ? Math.sin(Math.PI * prog(t, s, dur)) * 0.8 : 0)) * 14 };
+  // a recording sits above the scenes: carry it along when the panel comes and goes
+  R.carry = (el) => each((t) => { el.style.translate = `0 ${R.up(t).toFixed(1)}px`; });
   R.hold = (cam) => { const h = cam.parentElement; each((t) => { if (t < s - 1 || t > e + 0.5) return; h.style.clipPath = t >= s ? `inset(0 0 ${(H - R.h(t)).toFixed(1)}px 0)` : h.style.clipPath; h.style.transform = `translateY(${R.up(t).toFixed(1)}px)`; h.style.filter = R.mb(t) > 0.3 ? `blur(${R.mb(t).toFixed(1)}px)` : 'none'; }); };
   return R;
 }

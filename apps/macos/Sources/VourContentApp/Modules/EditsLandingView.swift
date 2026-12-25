@@ -15,6 +15,11 @@ struct EditsLandingView: View {
   @State private var preview: URL?
   @State private var file: URL?
   @State private var targeted = false
+  @State private var material = [URL]()
+  @State private var refused = [String]()
+  @State private var materialTargeted = false
+  @State private var links = ""
+  @State private var notes = ""
   @State private var startAI = true
   @State private var styles = [JSON]()
   @State private var pendingDelete = [JSON]()
@@ -33,6 +38,29 @@ struct EditsLandingView: View {
   static func accepts(_ url: URL, mode: String, style: String = "") -> Bool {
     guard let type = UTType(filenameExtension: url.pathExtension) else { return false }
     return acceptedTypes(for: mode, style: style).contains(where: { type.conforms(to: $0) })
+  }
+
+  /// What an edit can show besides the footage; the engine checks each file again (attachments.ts).
+  private static let materialExtensions = Set(
+    """
+    mp4 mov m4v webm png jpg jpeg webp txt md json yaml yml toml csv js mjs ts jsx tsx vue svelte html css scss
+    py rb go rs php java kt swift c h cpp cs sql sh diff log
+    """.split(whereSeparator: \.isWhitespace).map(String.init))
+  static let materialLimit = 20
+
+  /// Adds dropped or picked files to the list: no doubles, at most the limit. `refused` names the files left out.
+  static func addMaterial(_ urls: [URL], to current: [URL]) -> (files: [URL], refused: [String]) {
+    var files = current, refused = [String]()
+    for url in urls where !files.contains(url) {
+      if url.isFileURL, files.count < materialLimit,
+        materialExtensions.contains(url.pathExtension.lowercased())
+      {
+        files.append(url)
+      } else {
+        refused.append(url.lastPathComponent)
+      }
+    }
+    return (files, refused)
   }
 
   /// The style to select after the mode changes. Another mode's default never carries over
@@ -98,6 +126,7 @@ struct EditsLandingView: View {
           TextField("Paste your script or describe the video", text: $script, axis: .vertical)
             .lineLimit(3...8)
         }
+        materialSection
         AISelector(provider: $agent, modelID: $modelID, agentOnly: true)
         Text("Editing style").font(.headline)
         let offered = Self.visibleStyles(styles, mode: mode)
@@ -293,14 +322,61 @@ struct EditsLandingView: View {
     }
   }
 
+  private var materialSection: some View {
+    VStack(alignment: .leading, spacing: DeskUI.compact) {
+      Text("Material to show (optional)").font(.headline)
+      Button { add(pickFiles()) } label: {
+        Label(
+          "Drop screen recordings, screenshots or code, or browse",
+          systemImage: "rectangle.stack.badge.plus"
+        )
+        .frame(maxWidth: .infinity, minHeight: 52).contentShape(Rectangle())
+      }.buttonStyle(.plain)
+        .overlay(
+          DeskUI.control.stroke(
+            .primary.opacity(materialTargeted ? 1 : 0.25), style: StrokeStyle(dash: [5, 4])
+          ).allowsHitTesting(false)
+        )
+        .dropDestination(for: URL.self) { urls, _ in
+          add(urls)
+          return true
+        } isTargeted: { active in
+          materialTargeted = active
+        }
+      ForEach(material, id: \.self) { url in
+        HStack(spacing: DeskUI.compact) {
+          Image(nsImage: NSWorkspace.shared.icon(forFile: url.path)).resizable()
+            .frame(width: 20, height: 20).accessibilityHidden(true)
+          Text(url.lastPathComponent).lineLimit(1).truncationMode(.middle)
+          Spacer()
+          Button("Remove") { material.removeAll { $0 == url } }
+            .accessibilityLabel("Remove \(url.lastPathComponent)")
+        }
+      }
+      if !refused.isEmpty {
+        Text("Not added: \(refused.joined(separator: ", ")). Use a video, picture, text or code file, up to \(Self.materialLimit).")
+          .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+      }
+      TextField("Links to show, one per line: a repo, an article, a docs page", text: $links, axis: .vertical)
+        .lineLimit(1...5)
+      TextField("Notes for the edit, or code to show", text: $notes, axis: .vertical)
+        .lineLimit(1...8)
+    }
+  }
+
+  private func add(_ urls: [URL]) {
+    (material, refused) = Self.addMaterial(urls, to: material)
+  }
+
   private func create() {
     session.run(.importing) {
       let fields = [
         "agent": agent, "modelId": modelID, "title": title, "styleSlug": style, "mode": mode,
-        "scriptText": usesScript ? script : "", "startAi": String(startAI),
+        "scriptText": usesScript ? script : "", "startAi": String(startAI), "links": links, "notes": notes,
       ]
       let edit = try await desk.api.upload(
-        "/api/edits", fields: fields, files: file.map { url in ["file": url] } ?? [:])
+        "/api/edits", fields: fields, files: file.map { url in ["file": url] } ?? [:],
+        attachments: material)
       desk.open(edit.rowID, video: true)
     }
   }

@@ -57,6 +57,7 @@ assets/Models/keyboard-minimal.glb,lightbox,graphite,Meja kreator,1 mesh
 assets/Models/keyboard-programmer.glb,lightbox,graphite,Meja kreator,9 mesh
 assets/Models/lamp-industrial-hanging.glb,eyeshine,eclipse,Cahaya praktis,1 mesh
 assets/Models/lamp-modern-globe.glb,lightbox,amethyst,Pencahayaan produk,1 mesh
+assets/Models/laptop-classic.glb,graphite,lightbox,"Komputer lama, dulu dan sekarang",3 mesh
 assets/Models/laptop-macbook.glb,lightbox,graphite,Rekaman layar milik proyek,2 mesh
 assets/Models/lightbulb.glb,graphite,lightbox,Penemuan,1 mesh
 assets/Models/macbook-pro-m3-rigged.glb,lightbox,graphite,Rekaman layar milik proyek,3 mesh
@@ -68,11 +69,13 @@ assets/Models/motherboard-cpu.glb,graphite,lightbox,Cara kerja,1 mesh
 assets/Models/overlay-star-corners.mp4,amethyst,lightbox,Kilau sudut,720x720
 assets/Models/padlock.glb,graphite,eclipse,Privasi,1 mesh
 assets/Models/rocket.glb,skylight,amethyst,"Eksplorasi, ide baru",1 mesh
+assets/Models/security-camera.glb,graphite,lightbox,Privasi dan keamanan,1 mesh
 assets/Models/server-rack.glb,graphite,lightbox,Cara kerja,17 mesh
 assets/Models/spot-light.glb,lightbox,amethyst,Pencahayaan produk,1 mesh
 assets/Models/statue-angel.glb,eyeshine,eclipse,Misteri,1 mesh
 assets/Models/statue-gothic.glb,eyeshine,eclipse,Misteri,1 mesh
 assets/Models/statue-marble-bust.glb,amethyst,eclipse,Panggung klasik,1 mesh
 assets/Models/studio-spotlight.glb,lightbox,amethyst,Pencahayaan produk,1 mesh
+assets/Models/tv-retro.glb,lightbox,graphite,Berita dan info tech,1 mesh
 assets/Models/watch-chronograph.glb,lightbox,gym-edits,Durasi dan performa,6 mesh
 assets/Models/wrench.glb,graphite,lightbox,Cara kerja,1 mesh

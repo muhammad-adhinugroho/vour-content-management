@@ -1,6 +1,6 @@
 # Graphite
 
-Bahasa rekaman: di Studio bahasa dideteksi otomatis. Di terminal, ekspor GRAPHITE_LANG=id untuk rekaman Indonesia atau GRAPHITE_LANG=auto sebelum listen dan words. TH02 dan TH08 gunakan satu kartu per klausa dalam PLAN.cards. TH07 gunakan layar aktual untuk pengantar demo. Gunakan phone hanya jika angka penayangan contoh sudah disesuaikan dengan data sumber. Untuk objek di luar daftar, tambahkan objek ke renderer sebelum mengisi PLAN.
+Bahasa rekaman: di Studio bahasa dideteksi otomatis. Di terminal, ekspor GRAPHITE_LANG=id untuk rekaman Indonesia atau GRAPHITE_LANG=auto sebelum listen dan words. TH02 dan TH08 gunakan satu kartu per klausa dalam PLAN.cards. TH07 gunakan layar aktual untuk pengantar demo. Gunakan phone hanya jika angka penayangan contoh sudah disesuaikan dengan data sumber. Untuk coding, AI, repo dan berita tech, pakai logo, prop dan jendela pada bagian Logos, material and tech objects. Untuk objek di luar daftar itu, tambahkan objek ke renderer sebelum mengisi PLAN.
 
 Root proyek `/Users/zero/Projects/Vour-Content-Management`. Buka `video-skills/Skills-editing-type/index.html` untuk membandingkan frame.
 
@@ -137,10 +137,12 @@ Pilih maksimal satu fokus per beat. Salin aset pilihan ke folder produksi. Perta
 - `assets/Models/clock-wall.glb` · Waktu dan durasi · 4 mesh
 - `assets/Models/coin-dollar.glb` · Harga dan biaya · 1 mesh
 - `assets/Models/gear-cog.glb` · Cara kerja · 4 mesh
+- `assets/Models/laptop-classic.glb` · Komputer lama, dulu dan sekarang · 3 mesh
 - `assets/Models/lightbulb.glb` · Penemuan · 1 mesh
 - `assets/Models/magnifying.glb` · Penemuan · 4 mesh
 - `assets/Models/motherboard-cpu.glb` · Cara kerja · 1 mesh
 - `assets/Models/padlock.glb` · Privasi · 1 mesh
+- `assets/Models/security-camera.glb` · Privasi dan keamanan · 1 mesh
 - `assets/Models/server-rack.glb` · Cara kerja · 17 mesh
 - `assets/Models/wrench.glb` · Cara kerja · 1 mesh
 ### Alternatif
@@ -167,3 +169,4 @@ Pilih maksimal satu fokus per beat. Salin aset pilihan ke folder produksi. Perta
 - `assets/Models/macbook-pro-m3-rigged.glb` · Rekaman layar milik proyek · 3 mesh
 - `assets/Models/monitor-dual.glb` · Meja kreator · 24 mesh
 - `assets/Models/monitor-single.glb` · Meja kreator · 1 mesh
+- `assets/Models/tv-retro.glb` · Berita dan info tech · 1 mesh

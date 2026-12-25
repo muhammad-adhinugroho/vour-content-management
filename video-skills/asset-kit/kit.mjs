@@ -3,6 +3,10 @@
 //   node kit.mjs icons [word...]     icons ranked for the words a line says (English or Indonesian), or every id
 //   node kit.mjs list                transitions and sounds, and what each is for
 //   node kit.mjs stage <project dir> [--icons a,b] [--transitions a] [--sfx a,b]   copies them to <project>/assets/kit
+//   node kit.mjs logos [words...]    logos of the products a line names ("klod", "cet gpt" work too), or every id
+//   node kit.mjs props               the 3D objects of props.js and what each one acts out
+//   node kit.mjs lines <picture> [phrase]   the text on a screenshot, or where a phrase stands on it (macOS)
+//   node kit.mjs import-logos --lobe <package dir> --simple <package dir> --devicon <dir>   rewrites brands/*.svg
 //   node kit.mjs import --icons <dir> --transitions <dir> --sfx <dir> [--force]    rebuilds the kit from the downloads
 // The media lives in assets/EditKit (EDIT_KIT_DIR), outside git.
 import { spawnSync } from 'node:child_process';
@@ -10,6 +14,8 @@ import { constants, copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, w
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { BRAND_CATALOG, cleanSvg, findBrands } from './brands.mjs';
+import { readLines } from './tech.mjs';
 import { ICON_CATALOG, SFX_CATALOG, TRANSITION_CATALOG, iconSfx, rankIcons, transitionInfo } from './catalog.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -91,8 +97,44 @@ function importPacks() {
   if (r.status !== 0) die(`import failed (${r.error?.message ?? 'exit ' + r.status})`);
 }
 
+function logos(words) {
+  if (!words.length) return console.log(BRAND_CATALOG.map((b) => b.id).join(' '));
+  const hits = findBrands(words.join(' '));
+  for (const b of hits) console.log(`${b.id.padEnd(16)} ${b.title}  (heard: ${b.hits.join(', ')})${b.credit ? `  credit: ${b.credit}` : ''}`);
+  if (!hits.length) console.log('no logo for these words; write the name instead of drawing a logo');
+}
+
+/** The comment above each builder in props.js is its description: one place to read and to change. */
+function props() {
+  const src = readFileSync(join(HERE, 'props.js'), 'utf8');
+  for (const [, note, id, options] of src.matchAll(/\/\*\* ([^*]+) \*\/\n  (\w+)\(\{ ([^\n]*) \}\) \{/g)) console.log(`${id.padEnd(11)} ${note}  [${options.replace(/\bM, F\b,? ?|\bM\b,? ?/, '') || 'no options'}]`);
+}
+
+function lines(file, phrase) {
+  if (!file || !existsSync(file)) die('usage: node kit.mjs lines <picture> [phrase]');
+  const page = readLines(file);
+  if (!phrase) return page.lines.forEach((l, i) => console.log(`${String(i + 1).padStart(3)}  ${l.text}`));
+  const text = page.lines.filter((l) => l.text.toLowerCase().includes(phrase.toLowerCase()));
+  console.log(text.length ? text.map((l) => JSON.stringify(l)).join('\n') : `"${phrase}" is not on one line of this picture`);
+}
+
+function importLogos() {
+  const from = { lobe: opt('lobe') && join(opt('lobe'), 'icons'), simple: opt('simple') && join(opt('simple'), 'icons'), devicon: opt('devicon') };
+  for (const [name, dir] of Object.entries(from)) if (!dir || !existsSync(dir)) die(`no ${name} icons; usage: node kit.mjs import-logos --lobe <package dir> --simple <package dir> --devicon <dir>`);
+  mkdirSync(join(HERE, 'brands'), { recursive: true });
+  for (const b of BRAND_CATALOG) {
+    const [kind, file] = b.source.split(':');
+    writeFileSync(join(HERE, 'brands', `${b.id}.svg`), cleanSvg(readFileSync(join(from[kind], `${file}.svg`), 'utf8'), b));
+  }
+  console.log(`${BRAND_CATALOG.length} logos → ${join(HERE, 'brands')}`);
+}
+
 if (cmd === 'icons') icons(args);
+else if (cmd === 'logos') logos(args);
+else if (cmd === 'props') props();
+else if (cmd === 'lines') lines(args[0], args.slice(1).join(' '));
+else if (cmd === 'import-logos') importLogos();
 else if (cmd === 'list') list();
 else if (cmd === 'stage') stage(args[0]);
 else if (cmd === 'import') importPacks();
-else die('usage: node kit.mjs <icons|list|stage|import>');
+else die('usage: node kit.mjs <icons|logos|props|lines|list|stage|import|import-logos>');

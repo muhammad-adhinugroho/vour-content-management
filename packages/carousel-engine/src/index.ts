@@ -12,6 +12,7 @@ export * from "./export/slide-format";
 export * from "./export/capture-server";
 export * from "./evidence/normalize";
 export * from "./evidence/fulfill";
+export { captureWebEvidence, launchEvidenceBrowser } from "./evidence/capture-web";
 export * from "./topics/bank";
 export * from "./topics/schema";
 export * from "./topics/dedup";

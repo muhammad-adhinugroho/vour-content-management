@@ -288,12 +288,12 @@ function extractScenesBlocks(rootDir: string, entries: CompositionMeta[], totalD
   if (planFile) {
     const src = readFileSync(planFile, "utf8");
     const blocks: TimelineBlock[] = [];
-    const cardRe = /\{\s*on\s*:\s*([\d.]+)\s*,\s*off\s*:\s*([\d.]+)[^}]*?(?:obj|kind)\s*:\s*['"]([^'"]+)['"]/g;
+    const cardRe = /\{\s*on\s*:\s*([\d.]+)\s*,\s*off\s*:\s*([\d.]+)[^}]*?(?:obj|kind)\s*:\s*['"]([^'"]+)['"](?:\s*,\s*prop\s*:\s*\{\s*id\s*:\s*['"]([^'"]+)['"])?/g;
     let m: RegExpExecArray | null;
     while ((m = cardRe.exec(src))) {
       blocks.push({
         id: `sc-${blocks.length}`,
-        label: m[3],
+        label: m[4] ?? m[3],
         start: Number(m[1]),
         duration: Math.max(0.3, Number(m[2]) - Number(m[1])),
       });
@@ -301,7 +301,7 @@ function extractScenesBlocks(rootDir: string, entries: CompositionMeta[], totalD
     if (blocks.length) return blocks;
   }
 
-  // 2. Lightbox scenes.js: full-screen scenes, glass cards and the big words behind the head
+  // 2. Lightbox scenes.js: full-screen scenes, glass cards, and the big words and logos behind the head
   const scenesJs = path.join(rootDir, "comp", "scenes.js");
   if (existsSync(scenesJs)) {
     const src = readFileSync(scenesJs, "utf8");
@@ -316,6 +316,11 @@ function extractScenesBlocks(rootDir: string, entries: CompositionMeta[], totalD
     }
     for (const m of src.matchAll(/\bglass\(\{\s*s:\s*([\d.]+)\s*,\s*e:\s*([\d.]+)/g)) add("Glass card", m[1], m[2]);
     for (const m of src.matchAll(/\bbigWord\('([^']+)',\s*\{\s*s:\s*([\d.]+)\s*,\s*e:\s*([\d.]+)/g)) add(m[1], m[2], m[3]);
+    // logosBehind([['claude', 6.45], ['openai', 7.03]], { e: 8.88 }): from the first logo until e
+    for (const m of src.matchAll(/\blogosBehind\(\[(\[.*?\])\],\s*\{[^}]*?\be:\s*([\d.]+)/g)) {
+      const logos = [...m[1].matchAll(/\['([^']+)',\s*([\d.]+)/g)];
+      if (logos.length) add(logos.map((l) => l[1]).join(", "), logos[0][2], m[2]);
+    }
     if (blocks.length) return blocks.sort((a, b) => a.start - b.start);
   }
 

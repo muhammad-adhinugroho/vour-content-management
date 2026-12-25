@@ -43,3 +43,5 @@ html, body { overflow: hidden; background: #000; }
 .grow { position: absolute; left: 42px; display: flex; align-items: baseline; gap: 24px; white-space: nowrap; }
 .gnum { font: italic 46px 'ISerif'; color: #777; width: 54px; }
 .gtx { font: 650 41px 'InterTight'; letter-spacing: -.025em; color: #fff; }
+.ks { --ks-font: 'InterTight', sans-serif; --ks-radius: 32px; --ks-bg: #fff; --ks-bar: #fff; --ks-line: #ececec; --ks-ink: #161616; --ks-dim: #9a9a9a; --ks-key: #101010; --ks-str: #6b6b6b; --ks-num: #3c3c3c; --ks-shadow: 0 40px 80px rgba(0,0,0,.18), 0 4px 14px rgba(0,0,0,.08); }
+.shot { visibility: hidden; } .ks-cam { position: absolute; left: 0; top: 0; transform-origin: 0 0; } .ks-cam video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; }

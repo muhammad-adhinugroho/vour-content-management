@@ -16,7 +16,8 @@ pale grey graph-paper card where the line is spelled out above a single greyscal
 | Graph-paper cards: title + one 3D object + subtitle | 43-50% |
 | Black, white, flashes, B-roll | 0% |
 
-Cards hold 1.1 to 2.7 s; talking shots up to ~3.8 s. Nothing else: no B-roll, no screen recordings, no transitions but the hard cut.
+Cards hold 1.1 to 2.7 s; talking shots up to ~3.8 s. Nothing else: no B-roll, no transitions but the hard cut. The user's
+own screen recording may be the object of a card.
 
 ## Home base
 
@@ -33,8 +34,8 @@ Keep the user's camera as it is (bright or dark); the captions carry a soft shad
 | Card titles | `#4d4d4d` | dark grey, never black |
 | Accent | `#ff2a24` | red, only on the talking shot, always glowing |
 
-Cards are monochrome: every object is greyscale with a soft drop shadow down and to the right. Colour lives only in the talking shot
-and the red word.
+Cards are monochrome: every object is greyscale with a soft drop shadow down and to the right. Colour lives in the talking shot, the red
+word, and (since 2026-12-25) a product's logo or the user's own screenshot on a card. Paper, grid, titles and windows stay grey.
 
 ## Type
 

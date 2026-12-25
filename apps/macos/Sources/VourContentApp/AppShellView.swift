@@ -416,6 +416,12 @@ struct ChipLayout: Layout {
   return panel.runModal() == .OK ? panel.url : nil
 }
 
+@MainActor func pickFiles() -> [URL] {
+  let panel = NSOpenPanel()
+  panel.allowsMultipleSelection = true
+  return panel.runModal() == .OK ? panel.urls : []
+}
+
 @MainActor func reveal(_ path: String) {
   NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
 }
