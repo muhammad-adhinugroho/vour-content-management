@@ -1,6 +1,6 @@
 // Styles ship in this repo, so the studio must work when ~/.claude/skills has no links to them.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -44,6 +44,14 @@ describe("skills without links in the home folder", () => {
     const { projectDir } = await scaffoldProjectFromUpload({ title: "Horor", mode: "faceless", styleSlug: "eyeshine", scriptText: "Malam itu" });
     expect(existsSync(path.join(projectDir, "index.html"))).toBe(false);
     expect(readFileSync(path.join(projectDir, "work/script.md"), "utf8")).toBe("Malam itu");
+  });
+
+  it("asks for the speaker's own words when a faceless project has a voice", async () => {
+    const voice = path.join(temp, "voice.m4a");
+    writeFileSync(voice, "voice");
+    const project = (upload?: string) => scaffoldProjectFromUpload({ title: "Voice", mode: "faceless", styleSlug: "eyeshine", uploadedFilePath: upload });
+    expect((await project(voice)).initialPrompt).toMatch(/speaker's language, verbatim.*Correct misheard/);
+    expect((await project()).initialPrompt).not.toMatch(/speaker/);
   });
 
   it("points the agent at the repo copy of each skill", async () => {

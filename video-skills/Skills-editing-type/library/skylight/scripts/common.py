@@ -1,5 +1,5 @@
 """Shared helpers for Skylight. macOS and Windows: no shell, explicit utf-8, ffmpeg found wherever it is."""
-import glob, json, os, shutil, subprocess, sys
+import glob, json, os, re, shutil, subprocess, sys
 
 SK = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 W, H = 1080, 1920          # the reel, 9:16 (study: the style is vertical by nature)
@@ -68,14 +68,19 @@ def transcribe(wav16k, model=None):
     import warnings
     warnings.filterwarnings('ignore', category=RuntimeWarning)   # harmless Accelerate matmul warnings on macOS
     from faster_whisper import WhisperModel
-    lang = os.environ.get('EDIT_LANG', 'en')
+    lang = os.environ.get('EDIT_LANG', 'en')   # 'auto' detects the spoken language
     m = WhisperModel(model or os.environ.get('PC_WHISPER', 'small.en' if lang=='en' else 'small'), device='cpu', compute_type='int8')
-    segs, _ = m.transcribe(wav16k, language=lang, word_timestamps=True, vad_filter=True)
+    segs, info = m.transcribe(wav16k, language=None if lang == 'auto' else lang, word_timestamps=True, vad_filter=True,
+                              hotwords=os.environ.get('SPEECH_TERMS') or None)   # names the model would mishear
+    print(f'language: {info.language}')
     words, out = [], []
     for s in segs:
         out.append({'s': round(s.start, 3), 'e': round(s.end, 3), 'text': s.text.strip()})
         for w in (s.words or []):
-            words.append({'w': w.word.strip(), 's': round(w.start, 3), 'e': round(w.end, 3)})
+            if words and re.match(r'[^\w\s]', w.word):   # the rest of a name whisper split: "Next" + ".js"
+                words[-1].update(w=words[-1]['w'] + w.word.strip(), e=round(w.end, 3))
+            else:
+                words.append({'w': w.word.strip(), 's': round(w.start, 3), 'e': round(w.end, 3)})
     return words, out
 
 

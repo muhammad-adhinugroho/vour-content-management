@@ -180,8 +180,8 @@ renderer, sets `$VOUR_EDITOR_PY` and the `hf` command). `<skill>` = this folder.
 0. **Set up a video:** `bash <skill>/scripts/new-video.sh <recording> [name]` →
    `~/vour-editor/videos/<name>/` with the raw camera (`cam_raw.mp4`, 30 fps CFR, a keyframe a
    second, no grade), the voice (`vo.wav`), the template `build.py` + `PLAN.md`, and `kit.json`.
-1. **Transcribe:** `$VOUR_EDITOR_PY <skill>/scripts/transcribe.py <video>` (20 s windows, warns about
-   dropped speech), then `$VOUR_EDITOR_PY <skill>/scripts/snap-onsets.py <video>` (the first word after
+1. **Transcribe:** `$VOUR_EDITOR_PY <skill>/scripts/transcribe.py <video>` (detects the language,
+   20 s windows, warns about dropped speech), then `$VOUR_EDITOR_PY <skill>/scripts/snap-onsets.py <video>` (the first word after
    each real pause lands on the sound, not 60–220 ms early). Fix misheard names by hand in
    `work/tx/words.json`, keeping the timings. If the take has restarts or long pauses, cut them
    first and re-transcribe the cut file: all timing comes from the file you build on.

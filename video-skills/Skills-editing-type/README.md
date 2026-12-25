@@ -27,7 +27,7 @@ Di sesi baru Claude Code atau agen yang membaca ~/.agents/skills, sebutkan nama 
 
 > Gunakan Graphite untuk tutorial bahasa Indonesia dari take.mp4. Ikuti struktur TH02, lalu kembali ke wajah. Buat preview 9:16.
 
-Graphite menerima `export GRAPHITE_LANG=id` dan Skylight `export EDIT_LANG=id` untuk bahasa Indonesia. Eclipse, Amethyst dan Lightbox memakai opsi `--lang id` pada langkah transkripsi yang mendukungnya. Graphite dan Lightbox juga bisa mendeteksi bahasa dengan `GRAPHITE_LANG=auto` dan `LB_LANG=auto`. Whisper multibahasa small diunduh pada pemakaian pertama. Model small.en khusus bahasa Inggris.
+Graphite menerima `export GRAPHITE_LANG=id` dan Skylight `export EDIT_LANG=id` untuk bahasa Indonesia. Eclipse, Amethyst dan Lightbox memakai opsi `--lang id` pada langkah transkripsi yang mendukungnya. Graphite, Lightbox dan Skylight juga bisa mendeteksi bahasa dengan `GRAPHITE_LANG=auto`, `LB_LANG=auto` dan `EDIT_LANG=auto`. Variabel `SPEECH_TERMS` berisi istilah yang sering salah dengar; Studio mengisinya dari `video-skills/speech-terms.txt`. Whisper multibahasa small diunduh pada pemakaian pertama. Model small.en khusus bahasa Inggris.
 
 ## Aset dan sumber
 

@@ -22,7 +22,8 @@ Panduan arsitektur, katalog modul, alur kerja, dan aturan wajib bagi seluruh AI 
 
 ### 1.3 Bahasa, Transkrip & CTA
 - Semua teks di layar dan caption **wajib mengikuti bahasa asli pembicara** secara verbatim dari transkrip (`words.json`), **tidak boleh diterjemahkan** kecuali diminta secara eksplisit oleh pengguna.
-- Untuk transkripsi bahasa Indonesia di CLI: gunakan `GRAPHITE_LANG=id` / `auto`, `LB_LANG=auto` / `--lang id`, `EDIT_LANG=id` (Skylight). Di Studio, engine otomatis menyetel `GRAPHITE_LANG=auto` dan `LB_LANG=auto`.
+- Untuk transkripsi bahasa Indonesia di CLI: gunakan `GRAPHITE_LANG=id` / `auto`, `LB_LANG=auto` / `--lang id`, `EDIT_LANG=id` / `auto` (Skylight). Di Studio, engine otomatis menyetel ketiganya ke `auto`. `transcribe.py` milik Vour Editor (dipakai juga oleh Faceless Reel) mendeteksi bahasa sendiri, karena Parakeet tidak mengenal bahasa Indonesia dan menghasilkan teks ngawur tanpa pesan galat.
+- Nama tool dan repo yang sering salah dengar ditulis di `video-skills/speech-terms.txt` (satu per baris, terbaru di atas). `apps/engine/src/agents/speech-terms.ts` meneruskannya ke semua transkripsi Whisper lewat `SPEECH_TERMS`.
 - **CTA hanya ditambahkan jika pembicara atau naskah memang menyebutkannya**, menggunakan kata-kata pembicara sendiri. Jangan menambahkan CTA generik seperti *"Follow for more"* secara otomatis.
 
 ### 1.4 Lokal, Model Gratis & Keamanan
@@ -177,7 +178,7 @@ npm run skills:relink
 # Regenerasi metadata pustaka setelah mengubah profiles/*.txt
 (cd video-skills/Skills-editing-type && "$HOME/.gym-edits/venv/bin/python" tools/manage.py && python3 tools/status.py)
 
-# Uji bahasa Graphite & Lightbox
+# Uji bahasa & istilah di semua gaya yang mentranskrip suara
 python3 video-skills/Skills-editing-type/tools/test_language.py
 ```
 

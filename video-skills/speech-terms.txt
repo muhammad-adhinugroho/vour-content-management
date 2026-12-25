@@ -1,0 +1,55 @@
+# Istilah yang sering disebut di video Anda, satu per baris. Model suara memakainya supaya nama tool
+# dan repo tidak salah tulis. Baris yang diawali # diabaikan.
+# Tulis istilah baru di paling atas: hanya sekitar 600 huruf pertama yang dipakai.
+
+Claude
+Claude Code
+ChatGPT
+Codex
+OpenAI
+Anthropic
+Gemini
+DeepSeek
+Cursor
+Copilot
+free reset
+rate limit
+prompt
+token
+AI agent
+MCP server
+GitHub
+repo
+open source
+clone
+commit
+pull request
+terminal
+npm install
+npx
+VS Code
+Next.js
+React
+Vue
+Laravel
+Node.js
+TypeScript
+JavaScript
+Python
+Rust
+Go
+Tailwind
+Vercel
+Supabase
+Docker
+Kubernetes
+PostgreSQL
+API
+API key
+deploy
+localhost
+framework
+library
+database
+backend
+frontend

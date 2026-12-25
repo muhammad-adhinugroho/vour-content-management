@@ -4,7 +4,7 @@ with every word start) to check them on. faster-whisper's word starts can run up
 caption and card word on the onset you SEE on the sheet, not blindly on the number.
 Usage: python -X utf8 -I words.py <video dir> [--wav work/voice16k.wav] [--name words] [--model small.en]
   (graphite.mjs listen runs it on the whole take with --wav work/take16k.wav --name take_words)"""
-import json, os, sys
+import json, os, re, sys
 import numpy as np, soundfile as sf
 
 P = os.path.abspath(sys.argv[1])
@@ -16,9 +16,15 @@ WAV = os.path.join(P, opt('wav', 'work/voice16k.wav'))
 NAME = opt('name', 'words')
 from faster_whisper import WhisperModel
 m = WhisperModel(model, device='cpu', compute_type='int8')
-segs, info = m.transcribe(WAV, word_timestamps=True, language=None if lang == 'auto' else lang, vad_filter=False)
+segs, info = m.transcribe(WAV, word_timestamps=True, language=None if lang == 'auto' else lang, vad_filter=False,
+                          hotwords=os.environ.get('SPEECH_TERMS') or None)   # names the model would mishear
 print(f'language: {info.language}')
-words = [{'w': w.word.strip(), 't': round(w.start, 3), 'e': round(w.end, 3)} for s in segs for w in s.words]
+words = []
+for w in (w for s in segs for w in s.words):
+    if words and re.match(r'[^\w\s]', w.word):   # the rest of a name whisper split: "Next" + ".js"
+        words[-1].update(w=words[-1]['w'] + w.word.strip(), e=round(w.end, 3))
+    else:
+        words.append({'w': w.word.strip(), 't': round(w.start, 3), 'e': round(w.end, 3)})
 json.dump(words, open(os.path.join(P, f'work/{NAME}.json'), 'w', encoding='utf-8'), indent=0, ensure_ascii=False)
 open(os.path.join(P, f'work/{NAME}.txt'), 'w', encoding='utf-8').write(' '.join(f"{w['w']}@{w['t']:.2f}" for w in words) + '\n')
 

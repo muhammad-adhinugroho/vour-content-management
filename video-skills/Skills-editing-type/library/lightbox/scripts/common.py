@@ -1,5 +1,5 @@
 """Shared helpers for Lightbox. macOS and Windows: no shell, explicit utf-8, ffmpeg found wherever it is."""
-import glob, json, os, shutil, subprocess, sys
+import glob, json, os, re, shutil, subprocess, sys
 
 SK = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 W, H = 1080, 1920          # the reel, 9:16 
@@ -76,13 +76,17 @@ def transcribe(wav16k, model=None, lang=None):
     m = WhisperModel(model or os.environ.get('LB_WHISPER', 'small.en' if lang == 'en' else 'small'), device='cpu', compute_type='int8')
     import soundfile as sf
     x, _ = sf.read(wav16k, dtype='float32')      # samples, not a path: opening files goes through PyAV, whose newest release breaks it (2026-11-30)
-    segs, info = m.transcribe(x if x.ndim == 1 else x.mean(1), language=None if lang == 'auto' else lang, word_timestamps=True, vad_filter=True)
+    segs, info = m.transcribe(x if x.ndim == 1 else x.mean(1), language=None if lang == 'auto' else lang, word_timestamps=True, vad_filter=True,
+                              hotwords=os.environ.get('SPEECH_TERMS') or None)   # names the model would mishear
     print(f'language: {info.language}')
     words, out = [], []
     for s in segs:
         out.append({'s': round(s.start, 3), 'e': round(s.end, 3), 'text': s.text.strip()})
         for w in (s.words or []):
-            words.append({'w': w.word.strip(), 's': round(w.start, 3), 'e': round(w.end, 3)})
+            if words and re.match(r'[^\w\s]', w.word):   # the rest of a name whisper split: "Next" + ".js"
+                words[-1].update(w=words[-1]['w'] + w.word.strip(), e=round(w.end, 3))
+            else:
+                words.append({'w': w.word.strip(), 's': round(w.start, 3), 'e': round(w.end, 3)})
     return words, out
 
 

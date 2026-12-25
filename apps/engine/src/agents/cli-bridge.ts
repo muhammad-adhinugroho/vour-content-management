@@ -6,6 +6,7 @@ import path from "node:path";
 import { buildToolEnv } from "../paths";
 import { eventBus } from "../events/bus";
 import { describeStep, progressStep } from "./steps";
+import { speechEnv } from "./speech-terms";
 import { appendChat } from "./chat-log";
 
 export type CliAgentId = "claude" | "codex" | "opencode" | "freebuff" | "antigravity";
@@ -258,8 +259,7 @@ export async function startAgentRun(opts: {
               "--", opts.prompt,
             ];
 
-  // Graphite and Lightbox assume English speech unless told; here they detect it.
-  const env = buildToolEnv({ FORCE_COLOR: "0", GRAPHITE_LANG: "auto", LB_LANG: "auto" });
+  const env = buildToolEnv({ FORCE_COLOR: "0", ...speechEnv() });
   try {
     const flags = modelArgs(opts.modelId, opts.agent);
     if (opts.agent === "opencode") {

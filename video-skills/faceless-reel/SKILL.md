@@ -5,7 +5,7 @@ description: Build 9:16 (1080x1920, 30fps) faceless motion-graphics reels for co
 
 # Faceless Reel Studio (`1080×1920`, `30fps`, `$0` Local Pipeline)
 
-Builds reusable vertical editorial motion-graphics reels for **any topic** (coding tutorials, GitHub launches, CLI tools, tech explainers, or product breakdowns) using real PBR `.glb` models, `Obviously` typography, Parakeet word timestamps, and HyperFrames deterministic capture.
+Builds reusable vertical editorial motion-graphics reels for **any topic** (coding tutorials, GitHub launches, CLI tools, tech explainers, or product breakdowns) using real PBR `.glb` models, `Obviously` typography, word timestamps from the voice, and HyperFrames deterministic capture.
 
 ## ⛔ Retention rules (mandatory, read `references/retention-rules.md` first)
 
@@ -54,7 +54,8 @@ source ~/.claude/skills/vour-editor/scripts/env.sh
 ```
 When more custom raw green-screen statue/person cutouts are needed (matching Pinterest/Higgsfield editorial style), invoke `image-generator` with a flat `#28a745` chroma-green backdrop and run `matte916.py --chromakey green`.
 
-### 3. Transcribe Word Timestamps (Apple Silicon Parakeet)
+### 3. Transcribe Word Timestamps (local)
+The language is detected: Parakeet for English and other European languages, multilingual whisper for the rest (Indonesian included). Read `work/tx/transcript.txt` against the voice before building; correct misheard tool and repo names in `work/tx/words.json`, keeping their times.
 ```bash
 source ~/.claude/skills/vour-editor/scripts/env.sh
 "$VOUR_EDITOR_PY" ~/.claude/skills/vour-editor/scripts/transcribe.py --src assets/media/vo.wav .
@@ -95,5 +96,5 @@ python3 ~/.claude/skills/faceless-reel/scripts/mix_dual.py \
 ```
 Verify both deliverables:
 1. Both `out/final.mp4` (`1080×1920`) and `out/final-wa.mp4` (`720×1280` for portrait masters, `1280×720` for landscape; H.264 Main L4.0, AAC `44.1kHz`, `<=3.5 Mbps`) report `faststart_moov_first=True` and `-14 LUFS` audio.
-2. Re-transcribe `out/final.mp4` via Parakeet (`no dropped spans found`) and visually inspect `out/final-sheet.jpg` + `out/final-wa-sheet.jpg`.
+2. Re-transcribe `out/final.mp4` with the same script (`no dropped spans found`) and visually inspect `out/final-sheet.jpg` + `out/final-wa-sheet.jpg`.
 3. Preserve CC-BY credits per `Assets/Models/ATTRIBUTION.md`. Never auto-upload/publish.

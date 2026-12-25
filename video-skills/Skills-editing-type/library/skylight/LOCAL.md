@@ -1,6 +1,6 @@
 # Podcast
 
-Untuk rekaman Indonesia ekspor EDIT_LANG=id sebelum breakdown dan cut. TH06 perbesar ikon ke panel penuh di jeda klausa. TH01 ubah kartu menjadi B-roll penuh saat ide melebar. TH08 pilih satu bab mandiri untuk klip pendek. Pertahankan tracking pembicara, cek ulang titik potong di waveform.
+Bahasa rekaman: di Studio bahasa dideteksi otomatis. Di terminal, ekspor EDIT_LANG=id untuk rekaman Indonesia atau EDIT_LANG=auto sebelum breakdown dan cut. TH06 perbesar ikon ke panel penuh di jeda klausa. TH01 ubah kartu menjadi B-roll penuh saat ide melebar. TH08 pilih satu bab mandiri untuk klip pendek. Pertahankan tracking pembicara, cek ulang titik potong di waveform.
 
 Root proyek `/Users/zero/Projects/Vour-Content-Management`. Buka `video-skills/Skills-editing-type/index.html` untuk membandingkan frame.
 

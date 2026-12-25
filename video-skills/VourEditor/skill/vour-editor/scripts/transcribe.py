@@ -6,23 +6,27 @@
 
 Writes <video-dir>/work/tx/words.json  [{"w": "Right", "s": 0.0, "e": 0.24}, ...]
        <video-dir>/work/tx/transcript.txt  (the words, one sentence per line, to read through)
-       <video-dir>/work/tx/lang.json       {"language": "en", "source": "forced" | "asr" | "guess" | "unknown"}
+       <video-dir>/work/tx/lang.json       {"language": "en", "source": "forced" | "detected" | "asr" | "guess" | "unknown"}
 
-Without --language the engine detects the language (never pass one you have not confirmed: whisper
-then translates the speech into it). lang.json records what was used: the --language given, the
-language the engine reported, or a guess from common words (English / Indonesian) when it reports none.
+Without --language, faster-whisper (hear.py) names the language first; never pass one you have not confirmed:
+whisper then translates the speech into it. lang.json records what was used: the --language given, the one
+detected, the language the engine reported, or a guess from common words (English / Indonesian).
+
+Engine: Parakeet (HyperFrames; doctor.sh --install-speech, Apple Silicon) for the European languages it knows.
+It turns any other language into nonsense without an error, so those, Indonesian included, go to faster-whisper
+from the Graphite or Lightbox setup. Without either, HyperFrames uses its own whisper.
 
 Why windows: on long files the Parakeet engine can SILENTLY drop whole spans of speech (it
-once lost 77 s of a 164 s take with no error). Every file is cut into 20 s windows with 2 s
-of overlap; each window owns its middle, so a word on a seam is kept once. Afterwards every
-stretch of speech-level audio with no words in it is printed — read those before building.
+once lost 77 s of a 164 s take with no error). So it hears 20 s windows with 2 s of overlap,
+joined where both windows heard the same words, so a word on a seam is kept once. Afterwards every
+stretch of speech-level audio with no words in it is printed: read those before building.
 Then run snap-onsets.py: the engine puts the first word after a pause 60-220 ms early.
 
-Engine: HyperFrames picks Parakeet when installed (doctor.sh --install-speech, Apple
-Silicon), else whisper. ASR mishears names (ChatGPT, Claude, product names): fix them in
-words.json by hand against what was said, keeping the timings.
+ASR mishears names (ChatGPT, Claude, product names): faster-whisper takes a list of them in SPEECH_TERMS;
+fix the rest in words.json by hand against what was said, keeping the timings.
 """
-import argparse, json, os, re, shutil, subprocess, sys, tempfile
+import argparse, glob, importlib.util, json, os, re, shutil, subprocess, sys, tempfile
+from difflib import SequenceMatcher
 import numpy as np
 
 WIN, OVL = 20.0, 2.0
@@ -34,6 +38,33 @@ def run(cmd, **kw):
 
 def duration(p):
     return float(run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', p]).stdout.strip())
+
+
+def whisper_python():
+    """A Python with faster-whisper: this one, or the one the Graphite or Lightbox setup made."""
+    if importlib.util.find_spec('faster_whisper'):
+        return sys.executable
+    for style in ('graphite', 'lightbox'):
+        venv = os.path.expanduser(f'~/.{style}/venv')
+        if glob.glob(f'{venv}/lib/python*/site-packages/faster_whisper'):
+            return f'{venv}/bin/python'
+    return None
+
+
+def hear(src, lang, tmp):
+    """hear.py's answer: the language and, when Parakeet does not know it, the words. None when it cannot run."""
+    python = whisper_python()
+    if not python:
+        return None
+    wav, out = os.path.join(tmp, 'hear.wav'), os.path.join(tmp, 'hear.json')
+    run(['ffmpeg', '-nostdin', '-v', 'error', '-y', '-i', src, '-ac', '1', '-ar', '16000', wav])
+    here = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'hear.py')
+    done = subprocess.run([python, '-I', here, wav, out] + ([lang] if lang else []), capture_output=True, text=True)
+    if done.returncode:
+        print('  faster-whisper did not run: ' + (done.stderr.strip().splitlines() or ['no message'])[-1], file=sys.stderr)
+        return None
+    with open(out, encoding='utf-8') as f:
+        return json.load(f)
 
 
 def window(src, ss, t, lang, tmp):
@@ -53,6 +84,22 @@ def window(src, ss, t, lang, tmp):
 
 
 window.detected = None
+
+
+def join(a, b, ss):
+    """Add window b, which starts at ss, to the words so far. The windows put the same word up to 0.3 s apart, so
+    they switch inside the longest run of words they agree on: a fixed time would drop or double a word."""
+    if not a:
+        return list(b)
+    first = next((i for i, w in enumerate(a) if w[2] > ss), len(a))
+    plain = lambda words: [re.sub(r'\W', '', w.lower()) for w, _, _ in words]
+    m = SequenceMatcher(None, plain(a[first:]), plain(w for w in b if w[1] < ss + OVL), autojunk=False).find_longest_match()
+    if not m.size:
+        return [w for w in a if w[1] < ss + OVL / 2] + [w for w in b if w[1] >= ss + OVL / 2]
+    k = (m.size + 1) // 2
+    head = a[:first + m.a + k]
+    end = head[-1][2]
+    return head + [(w, max(s, end), max(e, end)) for w, s, e in b[m.b + k:]]
 
 # the most frequent short words of each language the guess can name (lower case, no punctuation)
 COMMON = {
@@ -92,17 +139,21 @@ def main():
     tmp = tempfile.mkdtemp(prefix='vetx-')
     words, engine = [], None
     try:
-        starts = [0.0] if D <= WIN + 1 else list(np.arange(0, D - OVL, WIN - OVL))
-        for k, ss in enumerate(starts):
-            t = min(WIN, D - ss)
-            got, engine = window(src, ss, t, a.language, tmp)
-            lo = 0.0 if k == 0 else ss + OVL / 2
-            hi = D + 1 if k == len(starts) - 1 else ss + WIN - OVL / 2
-            words += [w for w in got if lo <= w[1] < hi]
-            print(f'  window {k + 1}/{len(starts)}  {ss:6.1f}-{ss + t:6.1f}s  {len(got)} words', file=sys.stderr)
+        heard = hear(src, a.language, tmp)
+        detected = heard['language'] if heard and not a.language else None
+        if not a.language and (not heard or heard['p'] < 0.5):
+            print('  CHECK language: not sure of it. Read the transcript, and pass --language <code> if it is nonsense')
+        if heard and heard['words'] is not None:
+            words, engine = heard['words'], 'faster-whisper'
+        else:
+            starts = [0.0] if D <= WIN + 1 else list(np.arange(0, D - OVL, WIN - OVL))
+            for k, ss in enumerate(starts):
+                t = min(WIN, D - ss)
+                got, engine = window(src, ss, t, a.language or detected, tmp)
+                words = join(words, got, ss)
+                print(f'  window {k + 1}/{len(starts)}  {ss:6.1f}-{ss + t:6.1f}s  {len(got)} words', file=sys.stderr)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
-    words.sort(key=lambda w: w[1])
     out = os.path.join(vd, 'work', 'tx')
     os.makedirs(out, exist_ok=True)
     json.dump([{'w': w, 's': round(s, 3), 'e': round(e, 3)} for w, s, e in words], open(os.path.join(out, 'words.json'), 'w'), indent=0)
@@ -121,6 +172,8 @@ def main():
             gaps.append(i / 10 - 1.4)
     if a.language:
         lang, how = a.language, 'forced'
+    elif detected:
+        lang, how = detected, 'detected'
     elif window.detected:
         lang, how = str(window.detected).lower(), 'asr'
     else:

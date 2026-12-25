@@ -7,7 +7,7 @@ description: "Speaker-tracked vertical podcast clips with sky, arrows and white 
 
 ## Panduan proyek Vour Content Management
 
-Untuk rekaman Indonesia ekspor EDIT_LANG=id sebelum breakdown dan cut. TH06 perbesar ikon ke panel penuh di jeda klausa. TH01 ubah kartu menjadi B-roll penuh saat ide melebar. TH08 pilih satu bab mandiri untuk klip pendek. Pertahankan tracking pembicara, cek ulang titik potong di waveform.
+Bahasa rekaman: di Studio bahasa dideteksi otomatis. Di terminal, ekspor EDIT_LANG=id untuk rekaman Indonesia atau EDIT_LANG=auto sebelum breakdown dan cut. TH06 perbesar ikon ke panel penuh di jeda klausa. TH01 ubah kartu menjadi B-roll penuh saat ide melebar. TH08 pilih satu bab mandiri untuk klip pendek. Pertahankan tracking pembicara, cek ulang titik potong di waveform.
 
 Baca [LOCAL.md](LOCAL.md) di direktori skill untuk memilih aset dan acuan frame. Gunakan saat sesuai brief. Ikuti bahasa rekaman, pilih model multibahasa untuk bahasa Indonesia. Simpan adaptasi di proyek keluaran. Jangan menyertakan watermark atau media referensi sebagai bahan render.
 

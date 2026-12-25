@@ -245,6 +245,8 @@ export async function scaffoldProjectFromUpload(opts: {
 
   const skillPathNote = describeSkillPaths(opts.styleSlug, skillDir);
 
+  const speakersWords = `Write every on-screen word in the speaker's language, verbatim from the transcript, never translated. Correct misheard words and names from the context, keeping their times. Add a call to action only if the speaker says one, in their own words.`;
+
   const initialPrompt = [
     `Edit this project in "${projectDir}" using style "${opts.styleSlug}".`,
     ["canvas", "storyboard"].includes(opts.styleSlug) && existsSync(guide)
@@ -258,10 +260,11 @@ export async function scaffoldProjectFromUpload(opts: {
     opts.mode !== "faceless"
       ? [
           `The user dropped raw footage at "${path.join(projectDir, "raw")}". Keep all work in this project folder.`,
-          `Write every on-screen word in the speaker's language, verbatim from the transcript, never translated. Correct misheard words and names from the context, keeping their times. Add a call to action only if the speaker says one, in their own words.`,
+          speakersWords,
           `Save the finished video as "${path.join(projectDir, "out", "final.mp4")}": the Studio timeline plays that file.`,
         ].join("\n")
       : `Mode: 100% Faceless 9:16 30fps reel. ${opts.scriptText ? `Script/Topic:\n${opts.scriptText}` : ""}`,
+    opts.mode === "faceless" && upload ? speakersWords : "",
     `Keep the composition HyperFrames-live-preview ready using the local toolchain.`,
   ]
     .filter(Boolean)

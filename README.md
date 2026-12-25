@@ -19,6 +19,8 @@ Buka **Setup** untuk memeriksa CLI agen, Python, dan alat tambahan. Transkripsi 
 
 Di **Edits**, pilih **Try it on a sample** atau impor rekaman. Gunakan spasi untuk memutar, ⌘B untuk membelah klip, C untuk memberi tanda, F untuk layar penuh, dan Esc untuk kembali. Saat mengetik, pintasan editor dinonaktifkan.
 
+Bahasa rekaman dideteksi otomatis. Agar nama tool dan repo tidak salah tulis, tambahkan di baris paling atas `video-skills/speech-terms.txt`, satu istilah per baris. Daftar dibaca setiap kali agen mulai bekerja.
+
 Keputusan penyuntingan disimpan dalam `.final-phase-lite/nle.json` di tiap proyek. Dialog bawaan mengikuti potongan video selama segmennya sejajar. Rekaman dan musik impor tetap terpisah. Ekspor memperbarui `out/final.mp4` dan `out/final-wa.mp4`. Komposisi HTML tanpa render menggunakan **Live edit** sampai ekspor pertama.
 
 ## Verifikasi
