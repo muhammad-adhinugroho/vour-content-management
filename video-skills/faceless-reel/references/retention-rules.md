@@ -83,3 +83,10 @@ Run on `out/render.mp4` (or a draft render) with the study script, or by eye on
 - [ ] at least 3 light/dark flips
 - [ ] SFX cue on every cut in `work/cues.json`, music bed present, −14 LUFS
 - [ ] CTA is specific and ≤ 1.5 s
+
+## Models and layout (added after the opencode reel review)
+
+- Models take the preset palette (`topic-kit.js paletteMaterials`); no plain white models on dark stages.
+- Every model acts out what it is (keys press, ticks land, coins spin, candles grow, neural lines light).
+- Headline within 0.3 s of each beat; no frame region over ~35% empty for more than 1 s; subjects in kit slots.
+- Topic ideas (AI, crypto, tech) are shown with topic models or icon cards, never as plain text.

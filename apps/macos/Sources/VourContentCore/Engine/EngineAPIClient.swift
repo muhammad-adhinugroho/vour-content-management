@@ -103,6 +103,17 @@ public actor EngineAPIClient {
         try await upload("/api/edits/\(id)/audio", fields: ["kind":kind], files: ["file":fileURL]).decode(AudioUpload.self)
     }
     public func transcribeEdit(id: String) async throws -> JSON { try await post("/api/edits/\(id)/transcribe") }
+    public func updateCaption(id: String, captionId: String, label: String, start: Double? = nil, duration: Double? = nil) async throws -> JSON {
+        var body: [String: JSON] = ["label": .string(label)]
+        if let start { body["start"] = .number(start) }
+        if let duration { body["duration"] = .number(duration) }
+        let encodedId = captionId.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? captionId
+        return try await patch("/api/edits/\(id)/captions/\(encodedId)", .object(body))
+    }
+    public func deleteCaption(id: String, captionId: String) async throws -> JSON {
+        let encodedId = captionId.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? captionId
+        return try await delete("/api/edits/\(id)/captions/\(encodedId)")
+    }
     public func fetchSFXCatalog() async throws -> [SFXItem] { try await get("/api/studio/sfx")["sfx"].decode([SFXItem].self) }
     public func fetchStyles() async throws -> [StyleItem] { try await get("/api/studio/styles")["styles"].decode([StyleItem].self) }
     public func fetchAssets() async throws -> JSON { try await get("/api/studio/assets") }

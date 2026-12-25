@@ -1,13 +1,6 @@
 {
   "bgm_gain": 0.11,
   "duck_gain": 0.45,
-  "vo_ranges": [
-    [0.10, 6.80]
-  ],
-  "cues": [
-    { "file": "mixkit-cinematic-wind-swoosh-1471.wav", "at": 0.04, "gain": 0.48, "max_dur": 0.65 },
-    { "file": "boom-geomorphism-cinematic-trailer-sound-effects-123876.mp3", "at": 0.65, "gain": 0.55, "max_dur": 1.10 },
-    { "file": "onlymp3.to - bass drop sound effect-H9CWQaMYXiI-192k-1688370057.mp3", "at": 2.90, "gain": 0.42, "max_dur": 0.85 },
-    { "file": "camera-shutter-6305.mp3", "at": 7.10, "gain": 0.38, "max_dur": 0.45 }
-  ]
+  "vo_ranges": [],
+  "cues": []
 }

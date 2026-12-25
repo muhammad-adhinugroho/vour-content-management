@@ -57,6 +57,7 @@ final class VideoStudioViewModel {
   var exporting = false
   var sending = false
   var recording = false
+  var savingCaption = false
   var refresh = 0
   let player = AVPlayer()
   let audition = AVPlayer()
@@ -93,9 +94,7 @@ final class VideoStudioViewModel {
 
   var duration: Double { max(0.1, nle.totalDuration) }
   var clock: String {
-    String(
-      format: "%02d:%05.2f / %02d:%05.2f", Int(time) / 60, time.truncatingRemainder(dividingBy: 60),
-      Int(duration) / 60, duration.truncatingRemainder(dividingBy: 60))
+    "\(TimelineZoom.formatTimecodeMs(time)) / \(TimelineZoom.formatTimecodeMs(duration))"
   }
   var scrubber: Binding<Double> { Binding(get: { self.time }, set: { t in self.seek(t) }) }
   var sourceTime: Double? { nle.timelineToSourceTime(min(time, duration - 0.0001))?.sourceTime }
@@ -129,6 +128,10 @@ final class VideoStudioViewModel {
         guard let self, let message = try? JSONDecoder().decode(JSON.self, from: data),
           message["editId"].string == self.id
         else { return }
+        if type == "chat" {
+          // the chat log lives in detail["chat"]; append live entries until the next full reload replaces it
+          self.detail["chat"] = .array(self.detail["chat"].array + [message["payload"]["entry"]])
+        }
         if type == "run" {
           self.run = message["payload"]["active"]
           if self.run != .null { self.lastSteps = self.run["steps"] }
@@ -276,8 +279,9 @@ final class VideoStudioViewModel {
     case "split": splitAtPlayhead()
     case "delete": deleteSelectedClip()
     case "fullscreen": fullscreen.toggle(self)
-    case "zoomIn": zoom = min(6, zoom + 1)
-    case "zoomOut": zoom = max(1, zoom - 1)
+    case "zoomIn": zoom = TimelineZoom.stepIn(from: zoom)
+    case "zoomOut": zoom = TimelineZoom.stepOut(from: zoom)
+    case "zoomFit": zoom = TimelineZoom.minZoom
     default: break
     }
   }
@@ -383,6 +387,45 @@ final class VideoStudioViewModel {
     }
   }
 
+  func updateCaption(
+    id captionId: String, label: String, start: Double?, duration: Double?,
+    onSuccess: @escaping @MainActor () -> Void = {}
+  ) {
+    let trimmed = label.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !savingCaption, !trimmed.isEmpty else { return }
+    savingCaption = true
+    perform { [self] in
+      defer { savingCaption = false }
+      let response = try await api.updateCaption(
+        id: id, captionId: captionId, label: trimmed, start: start, duration: duration)
+      if response["timeline"] != .null {
+        detail["timeline"] = response["timeline"]
+      } else {
+        detail = try await api.get(route)
+      }
+      refresh += 1
+      status = ""
+      onSuccess()
+    }
+  }
+
+  func deleteCaption(id captionId: String, onSuccess: @escaping @MainActor () -> Void = {}) {
+    guard !savingCaption else { return }
+    savingCaption = true
+    perform { [self] in
+      defer { savingCaption = false }
+      let response = try await api.deleteCaption(id: id, captionId: captionId)
+      if response["timeline"] != .null {
+        detail["timeline"] = response["timeline"]
+      } else {
+        detail = try await api.get(route)
+      }
+      refresh += 1
+      status = ""
+      onSuccess()
+    }
+  }
+
   func sendNote(stopAndSend: Bool) {
     guard !sending, !note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
     pause()
@@ -455,6 +498,8 @@ final class VideoStudioViewModel {
   /// Steps to list: the live run's, or the last finished run's.
   var shownSteps: [JSON] { (run != .null ? run["steps"] : lastSteps).array }
   var canContinue: Bool { run == .null && detail["canContinue"].bool }
+  /// The saved chat: notes, agent step blocks and replies, oldest first.
+  var chatItems: [ChatItem] { ChatTimeline.items(detail["chat"].array) }
 
   func rename(to title: String) {
     perform { [self] in

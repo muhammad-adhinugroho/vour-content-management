@@ -1,7 +1,7 @@
 #!/bin/bash
 set -eu
 cd "$(dirname "$0")/.."
-for n in gym-edits vlog-edits graphite eclipse lightbox cortex amethyst skylight eyeshine;do
+for n in gym-edits vlog-edits graphite eclipse lightbox amethyst skylight eyeshine;do
  d="$HOME/.$n"
  case "$n" in skylight|eyeshine) d="$HOME/.cache/$n";; esac
  if [ ! -x "$d/venv/bin/python" ]; then uv venv --python 3.12 --seed "$d/venv"; fi

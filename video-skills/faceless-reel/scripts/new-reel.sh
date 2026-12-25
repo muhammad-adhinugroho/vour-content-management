@@ -2,7 +2,7 @@
 set -euo pipefail
 
 if [ "$#" -lt 1 ]; then
-  echo "Usage: new-reel.sh <project_dir> [duration_sec] [mode_or_bg: clean|shadow|silver-peel|amethyst|eclipse|cobalt|cortex|popout|graphite|cyber-purple] [comp_id] [handle] [cta_title]"
+  echo "Usage: new-reel.sh <project_dir> [duration_sec] [mode_or_bg: clean|shadow|silver-peel|amethyst|eclipse|cobalt|popout|graphite|cyber-purple] [comp_id] [handle] [cta_title]"
   exit 1
 fi
 
@@ -22,6 +22,9 @@ mkdir -p "$PROJ/assets/fonts/obviously" "$PROJ/assets/fonts/serif" "$PROJ/assets
 # Copy shared skill kits + presets + fonts + Three.js vendor + GSAP
 cp -f "$SKILL_DIR/assets/motion-kit.js" "$PROJ/assets/motion-kit.js"
 cp -f "$SKILL_DIR/assets/three-kit.js" "$PROJ/assets/three-kit.js"
+# Topic kit: acting 3D models for AI / crypto / tech / self-growth in the preset palette
+cp -f "$SKILL_DIR/assets/topic-kit.js" "$PROJ/assets/topic-kit.js"
+cp -f "$SKILL_DIR/assets/topic3d.js" "$PROJ/assets/topic3d.js"
 cp -f "$SKILL_DIR/assets/presets.css" "$PROJ/assets/presets.css"
 cp -R "$SKILL_DIR/assets/vendor/three/." "$PROJ/assets/vendor/three/"
 cp -f "$SKILL_DIR/assets/vendor/gsap.min.js" "$PROJ/assets/vendor/gsap.min.js"
@@ -68,7 +71,7 @@ with open(p, "w") as f:
 PY
     fi
     ;;
-  amethyst|eclipse|cortex|popout|graphite|cyber-purple)
+  amethyst|eclipse|popout|graphite|cyber-purple)
     cp -f "$ROOT_ASSETS/Background/grid-clean-upscaled.jpg" "$PROJ/assets/media/bg-grid.jpg"
     python3 - "$PROJ/index.html" "$BG" <<'PY'
 import sys

@@ -6,7 +6,11 @@ import WebKit
 struct CarouselStudioView: View {
   let id: String
   @Environment(Workstation.self) private var desk
+  @Environment(\.colorScheme) private var scheme
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var session = ModuleSession()
+  @State private var showNavigation = true
+  @State private var showInspector = true
   @State private var modelID = ""
   @State private var provider = "local-claude"
   @State private var idea = ""
@@ -39,35 +43,90 @@ struct CarouselStudioView: View {
   }
 
   var body: some View {
-    VStack(spacing: DeskUI.gap) {
-      HStack(spacing: DeskUI.gap) {
-        Button("Carousels", systemImage: "chevron.left") {
+    let colors: VCMTheme = scheme == .dark ? .dark : .light
+    VStack(spacing: DeskUI.compact) {
+      HStack(spacing: 4) {
+        Button {
+          if reduceMotion {
+            showNavigation.toggle()
+          } else {
+            withAnimation(.easeOut(duration: 0.15)) { showNavigation.toggle() }
+          }
+        } label: {
+          Image(systemName: "sidebar.left")
+        }
+        .toolbarButton(active: showNavigation)
+        .help(showNavigation ? "Hide slides sidebar" : "Show slides sidebar")
+        .accessibilityLabel("Toggle slides sidebar")
+
+        Button {
           if session.ready && brief != deck.text("briefMd") {
             confirmBack = true
           } else {
             desk.back()
           }
+        } label: {
+          Image(systemName: "arrow.left")
         }
-        VourLogo(size: DeskUI.controlHeight)
-        Text(deck.text("title")).font(.headline).lineLimit(1)
-          .frame(maxWidth: .infinity, alignment: .leading).windowDragArea()
-        Text("@vourdev · 1080 × 1350").foregroundStyle(.secondary)
-      }.padding(.leading, DeskUI.windowControls)
+        .toolbarButton()
+        .help("Back to Carousels")
+        .accessibilityLabel("Back to Carousels")
+
+        HStack(spacing: DeskUI.compact) {
+          VourLogo(size: 18)
+          Text(deck.text("title"))
+            .font(.system(size: 13, weight: .medium))
+            .foregroundStyle(colors.fg.opacity(0.9))
+            .lineLimit(1)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(height: DeskUI.toolbarControl)
+            .windowDragArea()
+        }
+        .padding(.leading, 4)
+
+        Text("@vourdev · 1080 × 1350")
+          .font(.system(size: 12).monospacedDigit())
+          .foregroundStyle(colors.muted)
+          .padding(.trailing, 4)
+
+        Button {
+          if reduceMotion {
+            showInspector.toggle()
+          } else {
+            withAnimation(.easeOut(duration: 0.15)) { showInspector.toggle() }
+          }
+        } label: {
+          Image(systemName: "sidebar.right")
+        }
+        .toolbarButton(active: showInspector)
+        .help(showInspector ? "Hide inspector" : "Show inspector")
+        .accessibilityLabel("Toggle inspector")
+      }
+      .frame(height: DeskUI.toolbarHeight)
+      .padding(.leading, DeskUI.windowControls)
+      .padding(.trailing, DeskUI.panel)
+
       Group {
         if session.loading {
           EditorSkeleton(video: false)
         } else if session.ready {
           HStack(spacing: DeskUI.gap) {
-            ScrollView { navigation }.studioPane().frame(width: 220)
+            if showNavigation {
+              ScrollView { navigation }.studioPane().frame(width: 220)
+            }
             center.frame(maxWidth: .infinity, maxHeight: .infinity).studioPane()
-            ScrollView { inspector }.studioPane().frame(width: 316)
+            if showInspector {
+              ScrollView { inspector }.studioPane().frame(width: 316)
+            }
           }
         } else {
           Color.clear
         }
-      }.sessionFeedback(session)
+      }
+      .padding(.horizontal, DeskUI.panel)
+      .padding(.bottom, DeskUI.panel)
+      .sessionFeedback(session)
     }
-    .padding(DeskUI.panel)
     .disabled(session.busy != nil)
     .alert("Discard unsaved brief changes?", isPresented: $confirmBack) {
       Button("Keep editing", role: .cancel) {}

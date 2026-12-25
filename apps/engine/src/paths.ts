@@ -8,11 +8,29 @@ export const VCM_ROOT = process.env.VCM_ROOT || path.resolve(HERE, "../../..");
 export const ASSETS_DIR = path.join(VCM_ROOT, "assets");
 export const SKILLS_ROOT = path.join(VCM_ROOT, "video-skills");
 export const EDITING_LIBRARY_ROOT = path.join(SKILLS_ROOT, "Skills-editing-type");
-export const VOUR_ADAPTIVE_ROOT = path.join(SKILLS_ROOT, "vour-adaptive");
 export const CANVAS_DIR = path.join(EDITING_LIBRARY_ROOT, "library", "canvas");
 export const VOUR_EDITOR_ROOT = path.join(SKILLS_ROOT, "VourEditor", "skill", "vour-editor");
 export const FPL_ROOT = path.join(SKILLS_ROOT, "final-phase-lite");
+export const FACELESS_REEL_ROOT = path.join(SKILLS_ROOT, "faceless-reel");
+export const PAPERCUT_ROOT = path.join(SKILLS_ROOT, "papercut", "papercut", "skill", "papercut");
 export const SFX_PACK_DIR = path.join(VOUR_EDITOR_ROOT, "sfx", "71 SFX PACK");
+
+/** Skills shipped in video-skills/ outside the editing library, by slug. */
+export const STANDALONE_SKILLS: Record<string, string> = {
+  "faceless-reel": FACELESS_REEL_ROOT,
+  "vour-editor": VOUR_EDITOR_ROOT,
+  papercut: PAPERCUT_ROOT,
+};
+
+/** Finds a skill in this repo first, then among the user's own skills. */
+export function resolveSkillDir(slug: string): string | null {
+  const candidates = [
+    Object.hasOwn(STANDALONE_SKILLS, slug) ? STANDALONE_SKILLS[slug] : "",
+    path.join(EDITING_LIBRARY_ROOT, "library", slug),
+    path.join(os.homedir(), ".claude", "skills", slug),
+  ];
+  return candidates.find((dir) => dir && existsSync(path.join(dir, "SKILL.md"))) ?? null;
+}
 
 export const WORKSPACE_DIR = path.join(VCM_ROOT, "workspace");
 export const EDITS_DIR = path.join(WORKSPACE_DIR, "edits");

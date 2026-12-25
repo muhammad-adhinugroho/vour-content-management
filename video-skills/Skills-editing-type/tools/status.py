@@ -19,7 +19,7 @@ def sync():
         active|=running
         status='Berjalan' if running else 'All set' if 'All set' in log and ' MISSING ' not in log else 'Periksa log' if log else 'Belum diverifikasi'
         test=Path('/tmp')/(n+'-doctor.log')
-        if status=='Belum diverifikasi' and active and n in ('amethyst','cortex','eclipse','lightbox'):
+        if status=='Belum diverifikasi' and active and n in ('amethyst','eclipse','lightbox'):
             status='Antrean model'
         if test.is_file() and 'All set' in test.read_text() and status!='All set':
             status+=' · doctor OK'

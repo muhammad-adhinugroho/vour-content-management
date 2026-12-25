@@ -51,11 +51,13 @@ final class CompositionBridge: NSObject, WKNavigationDelegate {
     }
   }
 
+  /// Elements under a point as `<tag#id.class>`, the form the engine matches to source lines.
   func inspectElementsAt(normX: Double, normY: Double) async throws -> [String] {
     let js = """
       document.elementsFromPoint(innerWidth*\(normX), innerHeight*\(normY))
         .filter(e=>e.id || e.classList.length)
-        .map(e=>e.id ? '#'+e.id : '.'+e.classList[0]).slice(0,6)
+        .map(e=>'<'+e.tagName.toLowerCase()+(e.id && '#'+e.id)+[...e.classList].map(c=>'.'+c).join('')+'>')
+        .slice(0,6)
       """
     return try await web?.evaluateJavaScript(js) as? [String] ?? []
   }

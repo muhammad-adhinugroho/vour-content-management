@@ -57,3 +57,47 @@ public struct EditSelection: Equatable, Sendable {
     /// Selected ids in the order the list shows them.
     public func ordered(in all: [String]) -> [String] { all.filter(ids.contains) }
 }
+
+/// The project chat as the app shows it: user notes, one block per agent run's steps, agent replies.
+public struct ChatItem: Equatable, Sendable, Identifiable {
+    public enum Kind: Equatable, Sendable { case note, steps, reply, failed, stopped }
+    public let id: String
+    public let kind: Kind
+    public var text = ""
+    public var agent = ""
+    public var noteId = ""
+    public var time: Double?
+    public var steps: [JSON] = []
+}
+
+public enum ChatTimeline {
+    /// Groups consecutive step entries (and the run marker before them) into one agent block.
+    public static func items(_ entries: [JSON]) -> [ChatItem] {
+        var out = [ChatItem]()
+        var agent = ""
+        for (i, e) in entries.enumerated() {
+            let id = "\(i)-\(e["ts"].double)"
+            switch e["kind"].string {
+            case "note":
+                out.append(ChatItem(id: id, kind: .note, text: e["text"].string, noteId: e["noteId"].string,
+                                    time: e["time"] == .null ? nil : e["time"].double))
+            case "run":
+                agent = e["agent"].string
+            case "step":
+                if var last = out.last, last.kind == .steps {
+                    last.steps.append(e)
+                    out[out.count - 1] = last
+                } else {
+                    out.append(ChatItem(id: id, kind: .steps, agent: agent, steps: [e]))
+                }
+            case "reply":
+                out.append(ChatItem(id: id, kind: e["ok"].bool ? .reply : .failed, text: e["text"].string, agent: agent))
+            case "stopped":
+                out.append(ChatItem(id: id, kind: .stopped, agent: agent))
+            default:
+                continue
+            }
+        }
+        return out
+    }
+}

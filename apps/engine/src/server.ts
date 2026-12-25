@@ -82,7 +82,9 @@ app.get("/preview/:editId/*", async (c) => {
     const raw = readFileSync(full, "utf8");
     const tag = `<script src="/_vcm/runtime.js"></script>`;
     const injected = /<head[^>]*>/i.test(raw) ? raw.replace(/<head[^>]*>/i, (h) => h + tag) : tag + raw;
-    return c.html(injected);
+    return new Response(injected, {
+      headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
+    });
   }
 
   const MIME: Record<string, string> = {
@@ -104,7 +106,12 @@ app.get("/preview/:editId/*", async (c) => {
     ".otf": "font/otf",
     ".ttf": "font/ttf",
   };
-  return mediaResponse(full,MIME[ext] || "application/octet-stream",c.req.header("range"));
+  if (ext === ".js" || ext === ".mjs" || ext === ".css" || ext === ".json") {
+    return new Response(readFileSync(full), {
+      headers: { "Content-Type": MIME[ext], "Cache-Control": "no-store" },
+    });
+  }
+  return mediaResponse(full, MIME[ext] || "application/octet-stream", c.req.header("range"));
 });
 
 app.route("/api/edits", editsRoutes);

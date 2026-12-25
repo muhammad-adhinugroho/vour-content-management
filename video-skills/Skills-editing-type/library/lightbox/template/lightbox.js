@@ -1,4 +1,3 @@
-import {fitCaption} from './caption-fit.js';
 /* Lightbox runtime. Every frame is a pure function of t (seconds); one paused GSAP timeline drives it (HyperFrames contract).
    Numbers come from the frame-by-frame study of the reference short (reference/style.md):
    line reveal 7 frames (opacity + blur + slide up), circle wipe 12 frames, cut-out word fills bottom to top in ~0.6 s,
@@ -55,24 +54,6 @@ export function rev(d, t0, o = {}) {
 
 /* ------------------------------------------------------------ text */
 // text(parent, 'html', {cls:'it|bd|pf|sm', x, y, size, t, out, align}) centred on x,y
-// Fit static geometry before the reveal. Keep animation on the inner node.
-function fitLines(rows,anchor,on,off) {
-  const edges=rows.map(d=>{
-    const x=parseFloat(d.style.left), y=parseFloat(d.style.top);
-    const w=d.firstElementChild.offsetWidth, h=d.firstElementChild.offsetHeight;
-    return {x,y,l:x-w/2,r:x+w/2,t:y-h/2,b:y+h/2};
-  });
-  const l=Math.min(...edges.map(e=>e.l)), r=Math.max(...edges.map(e=>e.r));
-  const t=Math.min(...edges.map(e=>e.t)), b=Math.max(...edges.map(e=>e.b));
-  const cx=(l+r)/2,cy=(t+b)/2;
-  const fit=fitCaption({on,off,frameW:W,frameH:H,width:r-l,height:b-t,x:anchor??cx/W,y:cy});
-  rows.forEach((d,i)=>{
-    d.style.left=(fit.x+(edges[i].x-cx)*fit.scale)+'px';
-    d.style.top=(fit.y+(edges[i].y-cy)*fit.scale)+'px';
-    d.style.transform='scale('+fit.scale+')';
-  });
-  if(fit.scale<.8) console.warn('Split long caption',rows[0].textContent);
-}
 export function text(parent, html, o) {
   const { cls = 'bd', x = W / 2, y, size = 100, t = 0, out = null, color, dur = 0.24, ls, w = null } = o;
   const d = el(parent, 'tx ' + cls, { left: x + 'px', top: y + 'px', fontSize: size + 'px' });
@@ -80,7 +61,6 @@ export function text(parent, html, o) {
   if (ls) d.style.letterSpacing = ls;
   const inner = el(d, 'txi ' + (cls.split(' ').includes('bd') ? 'ink' : ''), {}, html);
   if (w) inner.style.width = w + 'px';
-  if(parent===capsEl && !o.grouped) fitLines([d],o.anchor,o.t??o.s??0,o.out==null?DUR:o.out+.2);
   rev(inner, t, { out, dur, ...(o.rev || {}) });
   return { d, inner };
 }
@@ -90,7 +70,6 @@ export function words(parent, list, o) {
   const d = el(parent, 'tx ' + cls, { left: x + 'px', top: y + 'px', fontSize: size + 'px' });
   const row = el(d, 'row', { gap: (o.gap ?? 0.22) + 'em' });
   list.forEach(([w, t]) => { const s = el(row, 'txi ' + (cls.split(' ').includes('bd') ? 'ink' : ''), {}, w); rev(s, t, { out }); });
-  if(parent===capsEl) fitLines([d],o.anchor,o.t??o.s??0,o.out==null?DUR:o.out+.2);
   return d;
 }
 // red (accent) label: the bar sweeps in from the left, the white text comes with it
@@ -365,9 +344,8 @@ export function captions(list, hidden, o = {}) {
     const c = { ...c0, w: c0.w.split(' ').filter((w) => !bigs.some(([b, t]) => b === w.toLowerCase() && c0.s > t - 1 && c0.s < t + 0.8)).join(' ') };
     if (!c.w) return;
     if (hidden.some(([a, b]) => c.s >= a - 0.02 && c.s < b - 0.02)) return;
-    const d = el(capsEl, 'tx cap', { left: (c.x ?? o.x ?? W / 2) + 'px', top: (c.y ?? y) + 'px', fontSize: size + 'px' });
+    const d = el(capsEl, 'tx cap', { left: W / 2 + 'px', top: (c.y ?? y) + 'px', fontSize: size + 'px' });
     const i = el(d, 'txi', {}, c.w);
-    fitLines([d],c.anchor??o.anchor,c.s,c.e+.04);
     const h = hidden.find(([a]) => a > c.s && a < c.e); const end = h ? h[0] : c.e;
     rev(i, c.s, { dur: 0.2, y: 26, blur: 10, out: end - 0.07, outDur: 0.1, outY: -4 });
   });
@@ -375,13 +353,7 @@ export function captions(list, hidden, o = {}) {
 // stacked hook: small italic line, big bold line under the chin
 export function stack(lines, o) {
   const { out, y = 1205 } = o; let yy = y;
-  const rows=lines.map(l=>{
-    const {d}=text(capsEl,l.html,{cls:(l.it?'it':'bdw')+' onface',
-      grouped:true,x:l.x??W/2,y:yy,size:l.size,t:l.t,out});
-    yy+=l.size*(l.it?.62:.5)+(l.gap??34);
-    return d;
-  });
-  if(rows.length) fitLines(rows,o.anchor,Math.min(...lines.map(l=>l.t)),out==null?DUR:out+.2);
+  lines.forEach((l) => { text(capsEl, l.html, { cls: (l.it ? 'it' : 'bdw') + ' onface', x: W / 2, y: yy, size: l.size, t: l.t, out }); yy += l.size * (l.it ? 0.62 : 0.5) + (l.gap ?? 34); });
 }
 
 /* ------------------------------------------------------------ dark glass card */

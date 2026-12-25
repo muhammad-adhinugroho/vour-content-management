@@ -139,7 +139,7 @@ extension View {
             ProgressView().controlSize(.small)
           }
           .frame(maxWidth: .infinity, maxHeight: .infinity)
-          .background(.primary.opacity(0.08), in: DeskUI.control)
+          .background(.primary.opacity(0.08), in: Capsule())
           .accessibilityElement(children: .ignore).accessibilityLabel(label).help(label)
         }
       }

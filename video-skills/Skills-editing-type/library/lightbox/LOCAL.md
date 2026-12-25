@@ -1,6 +1,6 @@
-# Sorotan produk
+# Lightbox
 
-TH07 gunakan tiga siklus ikon → layar → wajah. TH04 bingkai layar sekali saja. TH02 dan TH08 tampilkan nomor di luar area demo. Untuk iphone-pro.glb gunakan mesh Screen, flipY=false, rasio 1206×2622. Bila renderer hanya menerima gambar, render dahulu ke PNG atau klip.
+Bahasa rekaman: di Studio bahasa dideteksi otomatis. Di terminal, pakai --lang id pada words dan "lang": "id" di clip.json, atau ekspor LB_LANG=auto. TH07 gunakan tiga siklus ikon → layar → wajah. TH04 bingkai layar sekali saja. TH02 dan TH08 tampilkan nomor di luar area demo. Untuk iphone-pro.glb gunakan mesh Screen, flipY=false, rasio 1206×2622. Bila renderer hanya menerima gambar, render dahulu ke PNG atau klip.
 
 Root proyek `/Users/zero/Projects/Vour-Content-Management`. Buka `video-skills/Skills-editing-type/index.html` untuk membandingkan frame.
 
@@ -130,8 +130,17 @@ Pilih maksimal satu fokus per beat. Salin aset pilihan ke folder produksi. Perta
 - `assets/Cutouts/prop-crown-chrome.png` · Prioritas, premium · 736x688
 - `assets/Cutouts/prop-crown-ring-chrome.png` · Prioritas, premium · 735x965
 - `assets/Cutouts/shape-star4-chrome.png` · Kilau sudut · 736x719
+- `assets/Cutouts/statue-coding-desk.png` · Kerja, fokus dan belajar · 1024x1024
+- `assets/Cutouts/statue-philosopher-laptop.png` · Kerja, fokus dan belajar · 736x736
+- `assets/Cutouts/statue-thinker-laptop.png` · Kerja, fokus dan belajar · 1024x1024
 - `assets/Background/grid-clean-upscaled.jpg` · Bidang kartu · 2944x5232
 - `assets/Background/grid-window-shadow.jpg` · Bidang kartu · 736x1308
 - `assets/Models/coin-dollar.glb` · Harga dan biaya · 1 mesh
+- `assets/Models/gear-cog.glb` · Cara kerja · 4 mesh
 - `assets/Models/headphones.glb` · Podcast dan audio · 1 mesh
+- `assets/Models/lightbulb.glb` · Penemuan · 1 mesh
+- `assets/Models/magnifying.glb` · Penemuan · 4 mesh
+- `assets/Models/motherboard-cpu.glb` · Cara kerja · 1 mesh
 - `assets/Models/overlay-star-corners.mp4` · Kilau sudut · 720x720
+- `assets/Models/server-rack.glb` · Cara kerja · 17 mesh
+- `assets/Models/wrench.glb` · Cara kerja · 1 mesh

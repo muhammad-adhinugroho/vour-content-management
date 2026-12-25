@@ -11,12 +11,12 @@ import {
   ASSETS_DIR,
   REFS_DIR, EDITS_DIR, CANVAS_DIR,
   SFX_PACK_DIR,
-  VOUR_ADAPTIVE_ROOT,
   buildToolEnv,
   EDITING_LIBRARY_ROOT,
   resolveFfmpegBin,
   resolveFfprobeBin,
   resolvePythonBin,
+  resolveSkillDir,
   resolveYtDlpBin,
   VCM_ROOT,
 } from "../paths";
@@ -25,6 +25,9 @@ import { getAgentCatalog } from "../agents/cli-bridge";
 const execFileAsync = promisify(execFile);
 export const studioRoutes = new Hono();
 studioRoutes.get("/providers", async c => c.json({providers: await providerCatalog(c.req.query("refresh") === "1")}));
+
+/** Shown first, in this order. */
+const FEATURED = ["graphite", "lightbox"];
 
 studioRoutes.get("/styles", async (c) => {
   const styles: Array<{ slug: string; title: string; group: string; desc: string; skillDir: string; palette?: string[]; modes?: string[]; previews?: string[]; guide?: string }> = [];
@@ -37,9 +40,11 @@ studioRoutes.get("/styles", async (c) => {
       styles.push({
         slug,
         title: title || slug,
-        group: ["graphite", "lightbox"].includes(slug) ? "Featured" : "Base Styles",
+        group: FEATURED.includes(slug) ? "Featured" : "Base Styles",
         desc: desc || "",
         skillDir: path.join(EDITING_LIBRARY_ROOT, "library", slug),
+        // Both stage a filmed talk, so they are not offered for faceless edits.
+        ...(FEATURED.includes(slug) ? { modes: ["footage"] } : {}),
       });
     }
   }
@@ -64,8 +69,8 @@ studioRoutes.get("/styles", async (c) => {
     ["vour-editor", "Vour Editor", "16:9 fast documentary found-footage edit synced word-by-word."],
     ["papercut", "Papercut", "Graph-paper collage, halftone stickers, red keywords & synthesized SFX."],
   ]) {
-    const dir = path.join(os.homedir(), ".claude", "skills", slug);
-    if (existsSync(dir)) styles.push({ slug, title, group: "Standalone", desc, skillDir: dir });
+    const dir = resolveSkillDir(slug);
+    if (dir) styles.push({ slug, title, group: "Standalone", desc, skillDir: dir });
   }
 
   // Add Reverse-Engineered "My styles" from SQLite & custom-styles.json
@@ -82,27 +87,19 @@ studioRoutes.get("/styles", async (c) => {
     });
   }
 
-  const names: Record<string, string> = { storyboard: "Storyboard", graphite: "Graphite", lightbox: "Lightbox", canvas: "Canvas" };
-  const retired = new Set(["graphite", "lightbox", "canvas", "storyboard", "eclipse", "cortex", "amethyst"]);
+  const retired = new Set(["canvas", "storyboard", "eclipse", "amethyst"]);
   const guide = path.join(VCM_ROOT, "docs", "visual-styles.md");
-  const adaptive = existsSync(path.join(VOUR_ADAPTIVE_ROOT, "SKILL.md"))
-    ? [{
-        slug: "vour-adaptive", title: "Vour Adaptive", group: "Featured",
-        desc: "Talking head or screen + hands; the stage changes with what each line means.",
-        modes: ["footage", "screen"], skillDir: VOUR_ADAPTIVE_ROOT, previews: [], guide,
-      }]
-    : [];
-  const featured = [...adaptive, ...styles.filter(style => !retired.has(style.slug))].map(style => {
-    if (style.group !== "Featured" || !Object.hasOwn(names, style.slug)) return style;
-    const title = names[style.slug];
-    const previews = style.slug === "canvas"
-      ? ["short format 9x16", "long format 16x9"].map(format => path.join(REFS_DIR, "Canvas", `Example - ${format}.mp4`))
-      : [path.join(EDITS_DIR, "Comparisons", "Awareness-Duo", "exports", title + (style.slug === "storyboard" ? "-V1.mp4" : "-V2.mp4"))];
-    return { ...style, title, previews: previews.filter(file => existsSync(file)),
-      guide };
-  });
+  const rank = (slug: string) => (FEATURED.indexOf(slug) + 1 || FEATURED.length + 1);
+  const offered = styles
+    .filter((style) => !retired.has(style.slug))
+    .sort((a, b) => rank(a.slug) - rank(b.slug))
+    .map((style) => {
+      if (!FEATURED.includes(style.slug)) return style;
+      const example = path.join(REFS_DIR, "Styles", `${style.title}.mp4`);
+      return { ...style, guide, previews: existsSync(example) ? [example] : [] };
+    });
   const study = path.join(REFS_DIR, "VisualStudy", "index.html");
-  return c.json({ styles: featured, study: existsSync(study) ? study : null });
+  return c.json({ styles: offered, study: existsSync(study) ? study : null });
 });
 
 studioRoutes.get("/assets", (c) => {

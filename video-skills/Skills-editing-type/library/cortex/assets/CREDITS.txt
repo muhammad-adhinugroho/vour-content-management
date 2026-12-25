@@ -1,5 +1,0 @@
-brain.png	File:Brain Lateral (NIH BioArt 60).png	Public domain (NIH BioArt Source)	https://commons.wikimedia.org/wiki/File:Brain_Lateral_(NIH_BioArt_60).png
-selftest_bust.webp	File:Bust of Germanicus, front - Getty Museum (2021.66).jpg	CC0	https://commons.wikimedia.org/wiki/File:Bust_of_Germanicus,_front_-_Getty_Museum_(2021.66).jpg (cut out; used only by the selftest as a stand-in speaker)
-face_detection_yunet_2023mar.onnx	YuNet face detector, OpenCV Zoo	MIT	https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet
-fonts/Montserrat.ttf	Montserrat (variable)	SIL Open Font License 1.1	fonts/OFL-Montserrat.txt
-fonts/BarlowCondensed-*.ttf	Barlow Condensed	SIL Open Font License 1.1	fonts/OFL-Barlow.txt

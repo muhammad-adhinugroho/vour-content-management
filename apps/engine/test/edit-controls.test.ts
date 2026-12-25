@@ -23,7 +23,7 @@ async function addEdit(id: string, opts: { dir?: string; sessionId?: string; tit
   const now = Date.now();
   await getDb().execute({
     sql: `INSERT INTO edits (id, title, mode, style_slug, project_dir, status, duration_sec, active_version, created_at, updated_at, agent, model_id, last_session_id)
-          VALUES (?, ?, 'footage', 'vour-adaptive', ?, 'draft', 5, 'V1', ?, ?, 'claude', '', ?)`,
+          VALUES (?, ?, 'footage', 'graphite', ?, 'draft', 5, 'V1', ?, ?, 'claude', '', ?)`,
     args: [id, opts.title ?? "Original title", dir, now, now, opts.sessionId ?? ""],
   });
   return dir;
@@ -96,6 +96,7 @@ describe("edit controls", () => {
 printf '%s\\n' "$@" > "${log}"
 cat > "${log}.stdin"
 printf '%s\\n' '{"type":"system","subtype":"init","session_id":"sess-new"}'
+printf '%s\\n' '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t1","name":"Read","input":{"file_path":"/p/plan.js"}}]}}'
 printf '%s\\n' '{"type":"result","subtype":"success","result":"done","session_id":"sess-new"}'
 `);
       chmodSync(bin, 0o700);
@@ -130,6 +131,24 @@ printf '%s\\n' '{"type":"result","subtype":"success","result":"done","session_id
       await settle("fresh-continue");
       expect(readFileSync(log, "utf8")).not.toContain("--resume");
       expect(readFileSync(`${log}.stdin`, "utf8")).toMatch(/Continue where you left off/);
+    });
+
+    it("keeps the chat: notes, agent steps and the agent's reply survive the run and a reload", async () => {
+      await addEdit("chatty");
+      const note = await app.request("/api/edits/chatty/note", json("POST", { text: "Make the title bigger", time: 1.5, runAgent: true }));
+      expect(note.status).toBeLessThan(300);
+      await settle("chatty");
+      const chat = (await detail("chatty")).chat as Array<{ kind: string; text?: string; label?: string; ok?: boolean }>;
+      const kinds = chat.map((e) => e.kind);
+      expect(kinds[0]).toBe("note");
+      expect(chat[0].text).toBe("Make the title bigger");
+      expect(kinds).toContain("run");
+      expect(chat.find((e) => e.kind === "step")?.label).toBe("Reading plan.js");
+      const reply = chat.at(-1)!;
+      expect(reply).toMatchObject({ kind: "reply", text: "done", ok: true });
+      // stored on disk, so a restart or reopening the project still shows it
+      const onDisk = JSON.parse(readFileSync(path.join(edits, "chatty", ".final-phase-lite", "chat.json"), "utf8"));
+      expect(onDisk.length).toBe(chat.length);
     });
 
     it("404 for unknown edits", async () => {

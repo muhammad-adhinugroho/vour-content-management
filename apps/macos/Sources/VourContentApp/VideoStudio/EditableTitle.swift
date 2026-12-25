@@ -5,14 +5,23 @@ import VourContentCore
 struct EditableTitle: View {
   let title: String
   let save: (String) -> Void
+  @Environment(\.colorScheme) private var scheme
   @State private var editing = false
   @State private var draft = ""
   @FocusState private var focused: Bool
 
   var body: some View {
+    let theme: VCMTheme = scheme == .dark ? .dark : .light
+    let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
     Group {
       if editing {
         TextField("Title", text: $draft)
+          .textFieldStyle(.plain)
+          .font(.system(size: 13, weight: .medium))
+          .padding(.horizontal, 8)
+          .frame(height: DeskUI.toolbarControl)
+          .background(theme.card, in: shape)
+          .overlay(shape.strokeBorder(theme.lineStrong).allowsHitTesting(false))
           .studioTextField()
           .focused($focused)
           .onSubmit(commit)
@@ -21,8 +30,12 @@ struct EditableTitle: View {
           .onAppear { focused = true }
           .accessibilityLabel("Video title")
       } else {
-        Text(title).font(.headline).lineLimit(1)
+        Text(title)
+          .font(.system(size: 13, weight: .medium))
+          .foregroundStyle(theme.fg.opacity(0.9))
+          .lineLimit(1)
           .frame(maxWidth: .infinity, alignment: .leading)
+          .frame(height: DeskUI.toolbarControl)
           .windowDragArea()
           .highPriorityGesture(
             TapGesture(count: 2).onEnded {

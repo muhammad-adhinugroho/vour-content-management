@@ -76,7 +76,8 @@ def transcribe(wav16k, model=None, lang=None):
     m = WhisperModel(model or os.environ.get('LB_WHISPER', 'small.en' if lang == 'en' else 'small'), device='cpu', compute_type='int8')
     import soundfile as sf
     x, _ = sf.read(wav16k, dtype='float32')      # samples, not a path: opening files goes through PyAV, whose newest release breaks it (2026-11-30)
-    segs, _ = m.transcribe(x if x.ndim == 1 else x.mean(1), language=lang, word_timestamps=True, vad_filter=True)
+    segs, info = m.transcribe(x if x.ndim == 1 else x.mean(1), language=None if lang == 'auto' else lang, word_timestamps=True, vad_filter=True)
+    print(f'language: {info.language}')
     words, out = [], []
     for s in segs:
         out.append({'s': round(s.start, 3), 'e': round(s.end, 3), 'text': s.text.strip()})

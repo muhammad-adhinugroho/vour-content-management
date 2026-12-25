@@ -28,8 +28,10 @@ import {
   stopActiveRun,
 } from "../agents/cli-bridge";
 import { importAudio, saveNLEState, transcribe } from "../video/nle";
+import { deleteCaptionBlock, updateCaptionBlock } from "../video/captions";
 import { EDITS_DIR } from "../paths";
 import { isInside, moveToTrash } from "../video/trash";
+import { appendChat, loadChat } from "../agents/chat-log";
 
 export const editsRoutes = new Hono();
 
@@ -47,16 +49,16 @@ async function getEditRow(id: string) {
   return res.rows[0] ?? null;
 }
 
-type EditMode = "footage" | "faceless" | "screen";
+type EditMode = "footage" | "faceless";
 const parseMode = (value: unknown, fallback: EditMode): EditMode =>
-  value === "footage" || value === "faceless" || value === "screen" ? value : fallback;
-const defaultStyle = (mode: EditMode) => (mode === "faceless" ? "faceless-reel" : "vour-adaptive");
+  value === "footage" || value === "faceless" ? value : fallback;
+const defaultStyle = (mode: EditMode) => (mode === "faceless" ? "faceless-reel" : "graphite");
 
 async function scaffoldOr4xx(c: Context, run: () => ReturnType<typeof scaffoldProjectFromUpload>) {
   try {
     return await run();
   } catch (error) {
-    if (error instanceof ScaffoldError) return c.json({ error: error.message }, error.status);
+    if (error instanceof ScaffoldError) return c.json({ error: error.message }, 400);
     throw error;
   }
 }
@@ -209,6 +211,7 @@ editsRoutes.get("/:id", async (c) => {
     timeline,
     activeRun,
     lastSessionId: String(row.last_session_id ?? ""),
+    chat: existsSync(projectDir) ? loadChat(projectDir) : [],
     // Idle and not finished: either the agent was stopped, it failed, or it never started.
     canContinue: !activeRun && String(row.status) !== "ready" && existsSync(projectDir),
     progressSteps: PROGRESS_STEPS,
@@ -298,6 +301,7 @@ editsRoutes.post("/:id/note", async (c) => {
   const notes = loadNotes(projectDir);
   notes.push(note);
   saveNotes(projectDir, notes);
+  appendChat(projectDir, id, { kind: "note", text, time, noteId, ts: note.createdAt });
 
   if (body.stopAndSend) {
     stopActiveRun(id);
@@ -464,4 +468,35 @@ editsRoutes.post("/:id/transcribe", async (c) => {
     console.error(error);
     return c.json({ error: "Check for active voice audio and the local vour-editor speech tools." }, 422);
   }
+});
+
+editsRoutes.patch("/:id/captions/:captionId", async (c) => {
+  const row = await getEditRow(c.req.param("id"));
+  if (!row) return c.json({ error: "Edit not found" }, 404);
+  const projectDir = String(row.project_dir);
+  const captionId = decodeURIComponent(c.req.param("captionId"));
+  const body = await c.req.json().catch(() => ({}));
+  try {
+    const caption = updateCaptionBlock(projectDir, captionId, {
+      label: String(body.label ?? ""),
+      start: typeof body.start === "number" && Number.isFinite(body.start) ? body.start : undefined,
+      duration: typeof body.duration === "number" && Number.isFinite(body.duration) ? body.duration : undefined,
+    });
+    const timeline = await buildTimelineData(projectDir);
+    return c.json({ ok: true, caption, timeline });
+  } catch (error) {
+    return c.json({ error: error instanceof Error ? error.message : "Could not update caption." }, 400);
+  }
+});
+
+editsRoutes.delete("/:id/captions/:captionId", async (c) => {
+  const row = await getEditRow(c.req.param("id"));
+  if (!row) return c.json({ error: "Edit not found" }, 404);
+  const projectDir = String(row.project_dir);
+  const captionId = decodeURIComponent(c.req.param("captionId"));
+  if (!deleteCaptionBlock(projectDir, captionId)) {
+    return c.json({ error: "Caption not found" }, 404);
+  }
+  const timeline = await buildTimelineData(projectDir);
+  return c.json({ ok: true, timeline });
 });

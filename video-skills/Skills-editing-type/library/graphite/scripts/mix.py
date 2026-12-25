@@ -29,8 +29,6 @@ out = np.zeros((N, 2))
 fx = np.zeros((N, 2))
 OBJ_POP = {'tag': [0.26], 'free': [0.24], 'calendar': [0.18], 'phone': [0.18], 'tiles': [0.04, 0.13, 0.22],
            'clock': [0.17], 'card': [0.15], 'eyes': [0.10]}
-OBJ_POP.update({name: [0.2] for name in
-    'habits circle globe lens terminal browser server chip lock chain database mic'.split()})
 
 
 def T(d): return np.arange(int(d * SR)) / SR

@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 export HF_HUB_DISABLE_TELEMETRY=1 HF_HUB_DISABLE_XET=1 HF_HUB_DOWNLOAD_TIMEOUT=180
 export npm_config_audit=false npm_config_fund=false PYTHONUNBUFFERED=1
 mkdir -p analysis/setup
-if [ "$#" = 0 ]; then set -- gym-edits vlog-edits skylight graphite eclipse amethyst cortex lightbox eyeshine; fi
+if [ "$#" = 0 ]; then set -- gym-edits vlog-edits skylight graphite eclipse amethyst lightbox eyeshine; fi
 failed=0
 for name in "$@"; do
   cli=$(awk -F'|' -v n="$name" '$1==n {print $2}' profiles/styles.txt)

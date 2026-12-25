@@ -3,7 +3,7 @@ import {homedir} from 'node:os';
 import path from 'node:path';
 
 const groups = {
-  Favorit: ['vour-adaptive'],
+  Favorit: ['graphite','lightbox'],
   Lainnya: ['eyeshine','gym-edits','papercut','skylight','vlog-edits']
 };
 export function installedStyles(home=homedir()){

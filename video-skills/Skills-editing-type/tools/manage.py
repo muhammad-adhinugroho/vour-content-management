@@ -102,9 +102,6 @@ for name,s in styles.items():
     refs=[v for v in videos.values() if name in v['styles']]
     notes=['## Panduan proyek Vour Content Management','',s['guide'],'',
            'Baca [LOCAL.md](LOCAL.md) di direktori skill untuk memilih aset dan acuan frame. Gunakan saat sesuai brief. Ikuti bahasa rekaman, pilih model multibahasa untuk bahasa Indonesia. Simpan adaptasi di proyek keluaran. Jangan menyertakan watermark atau media referensi sebagai bahan render.','']
-    v2=root/'profiles'/f'{name}-v2.md'
-    if v2.exists():
-        notes[:0]=[v2.read_text().strip(),'']
     write(folder/'SKILL.md',f"---\nname: {name}\ndescription: {dump(s['description'])}\n---\n\n"+header+'\n\n'+'\n'.join(notes)+body)
     doc=['# '+s['title'],'',s['guide'],'',f'Root proyek `{vcm_root}`. Buka `video-skills/Skills-editing-type/index.html` untuk membandingkan frame.','', '## Acuan opsional']
     for v in refs:

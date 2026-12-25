@@ -108,14 +108,3 @@ export function bulb({ onAt, inAt = 0 }) {
     } };
   };
 }
-
-
-import {model3D} from './v2-models.js';
-// Use absolute timeline seconds for the first visible frame, spoken beat and exit.
-export function hero(parent,{id,s,e,beat,t=s,x=540,y=946,size=1020,...rest}) {
-  if(!(s<=t && t<e) || (beat!=null && !(t<=beat && beat<e))) throw Error('Invalid hero timing for '+id);
-  return obj(parent,{...rest,s,e,t,x,y,size,build:({M})=>{
-    const group=model3D(id,M);
-    return {group,anim:now=>group.userData.anim(now-t,e-t,beat==null?undefined:beat-t)};
-  }});
-}

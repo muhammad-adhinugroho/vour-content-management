@@ -89,12 +89,7 @@ function setup() {
 }
 function look(dir, at) { const o = path.join(dir, 'work', 'look'); fs.rmSync(o, { recursive: true, force: true }); hf(['snapshot', '--at', at, '-o', o, '--no-end'], { cwd: path.join(dir, 'comp'), stdio: ['ignore', 'ignore', 'inherit'] });
   const f = fs.readdirSync(o).filter((x) => /^frame-.*png$/.test(x)).sort().map((x) => path.join(o, x)); ff([...f.flatMap((x) => ['-i', x]), '-filter_complex', f.map((_, i) => `[${i}]scale=480:-1[p${i}]`).join(';') + ';' + f.map((_, i) => `[p${i}]`).join('') + (f.length > 1 ? `hstack=inputs=${f.length}` : 'null'), path.join(dir, 'work', 'look.jpg')]); console.log('work/look.jpg', f.length, 'stills'); }
-function checkCaptions(dir) {
-  const comp=path.join(dir,'comp');
-  if(isFile(path.join(comp,'caption-fit.js')))run('uv',['run','--with','playwright','python',path.join(S,'check-captions.py'),comp]);
-}
 function final(dir, rest) { const name = rest[0] && !rest[0].startsWith('--') ? rest.shift() : 'lightbox'; node('build.mjs', [dir]); node('cues.mjs', [dir]); py('mix.py', [dir, ...rest]);
-  if(cmd!=='selftest')checkCaptions(dir);
   hf(['render', '-o', path.join(dir, 'work', 'scenes.mp4'), '-q', 'delivery', '--quiet'], { cwd: path.join(dir, 'comp') }); fs.mkdirSync(path.join(dir, 'out'), { recursive: true }); const o = path.join(dir, 'out', name + '.mp4');
   ff(['-i', path.join(dir, 'work', 'scenes.mp4'), '-i', path.join(dir, 'work', 'mix.wav'), '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '320k', '-movflags', '+faststart', '-shortest', o]); console.log('wrote', o); }
 function mk(dir) { for (const s of ['raw', 'work', 'out', 'comp/assets']) fs.mkdirSync(path.join(dir, s), { recursive: true }); }
@@ -128,7 +123,7 @@ switch (cmd) {
   case 'words': py('words.py', [dir, ...rest]); break; case 'colour': py('colour.py', [dir, ...rest]); break; case 'cut': py('cut.py', [dir]); fs.rmSync(path.join(dir, 'work', 'words_raw.json'), { force: true }); py('snap.py', [dir]); break;
   case 'frame': py('frame.py', [dir, ...rest]); break; case 'matte': py('matte.py', [dir, ...rest]); break; case 'sprites': py('sprites.py', [dir]); break;
   case 'build': node('build.mjs', [dir]); break; case 'look': look(dir, rest[0] || '1,5,10'); break; case 'cues': node('cues.mjs', [dir]); break;
-  case 'render': checkCaptions(dir); hf(['render', '-o', path.join(dir, 'work', 'scenes.mp4'), '-q', 'delivery', '--quiet'], { cwd: path.join(dir, 'comp') }); break;
+  case 'render': hf(['render', '-o', path.join(dir, 'work', 'scenes.mp4'), '-q', 'delivery', '--quiet'], { cwd: path.join(dir, 'comp') }); break;
   case 'mix': node('cues.mjs', [dir]); py('mix.py', [dir, ...rest]); break; case 'final': final(dir, rest); break;
   case 'sheet': { const v = rest[0] || path.join(dir, 'work', 'scenes.mp4'); ff(['-i', v, '-vf', 'fps=1,scale=180:-1,tile=15x6', '-frames:v', '1', path.join(dir, 'work', 'sheet.jpg')]); console.log('work/sheet.jpg'); break; }
   default: console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(1, 20).map((l) => l.replace(/^\/\/ ?/, '')).join('\n'));
