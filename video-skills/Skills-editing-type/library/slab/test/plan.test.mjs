@@ -2,8 +2,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { FPS, arrivePx, leavePx, onFrame, pop, settle } from '../template/motion.js';
-import { PlanError, makePlan, readSay } from '../template/plan.js';
-import { KINDS, bars, calendar, call, cards, chat, cluster, code, compare, counter, fan, flow, guess, hub, meter, misspelt, needs, notes, object, pendant, price, prompt, repo, ring, sheet, site, slab, spotOf, swap, terminal, tile, timeline, trend, versus } from '../template/slab.js';
+import { PlanError, makePlan, propose, readSay } from '../template/plan.js';
+import { KINDS, bars, calendar, call, cards, chat, cluster, code, compare, counter, fan, flow, guess, hub, meter, misspelt, needs, notes, object, pendant, price, prompt, repo, ring, sheet, site, slab, song, spotOf, swap, terminal, tile, timeline, trend, versus } from '../template/slab.js';
 import { compose } from '../template/type.js';
 import { findPhrases } from '../../../../asset-kit/screen.js';
 
@@ -28,6 +28,12 @@ test('say: *one star* is italic too, and a lone star is a star', () => {
   assert.deepEqual(words('di *satu* berkas').map((w) => [w.text, w.italic]), [['di', false], ['satu', true], ['berkas', false]]);
   assert.deepEqual(words('dua * tiga **tebal** *miring*').map((w) => w.text), ['dua', '*', 'tiga', 'tebal', 'miring']);
   assert.deepEqual(words('kata *miring,* lalu *satu*, dua 5*3').map((w) => [w.text, w.italic]), [['kata', false], ['miring', true], ['lalu', false], ['satu', true], ['dua', false], ['5*3', false]]);
+});
+
+test('say: --- and === in the middle of a line divide it too, and never stand on the screen', () => {
+  assert.deepEqual(readSay('kalau ada yang **gagal,** --- suruh dia cari').map(texts), [['kalau ada yang gagal'], ['suruh dia cari']]);
+  const [page] = readSay('kamu baru pakai === (10%) potensinya'); assert.equal(page.above.length, 1); assert.equal(page.below.length, 1);
+  assert.match(misspelt([{ id: 'a', say: 'satu dua ---- tiga' }]).join(), /"----" would stand on the screen/);
 });
 
 test('say: titles, bullets, pages, and text above the picture', () => {
@@ -192,6 +198,8 @@ test('an object can hold, think, ask and carry labels, and stand on a slab', () 
   const g = one(slab('a.png', { guest: ['clawd-wince', 'dua'] })).scenes[0].show;
   assert.deepEqual(g.guest, { mark: 'clawd-wince', t: at(2) });
   assert.deepEqual(needs([{ id: 'a', say: 'x', show: slab('a.png', { guest: 'clawd-wince' }) }, { id: 'b', say: 'x', show: object('clawd-raise', { holds: 'claude', thinks: ['book', 'x'] }) }]), { marks: ['claude', 'book'], media: ['a.png'], objects: ['clawd-wince', 'clawd-raise'] });
+  const tall = (line, o) => KINDS.slab.size(slab(terminal(['$ ls', line]), o), {}).h;
+  assert.ok(tall('> Mencari penyebab bugnya', { guest: 'clawd-detective' }) > tall('> Mencari penyebab bugnya') + 80, 'long lines end above the one who stands on the corner'); assert.equal(tall('siap', { guest: 'clawd-detective' }), 330);
   assert.throws(() => one(object('clawd', { tags: ['a', 'b', 'c', 'd'] })), /object holds at most 3 tags, here are 4/);
 });
 
@@ -213,7 +221,7 @@ test('a prompt types itself while its words are said, and at a steady pace when 
   assert.equal(typed({ when: 'ketik' }), onFrame(slash[2].s - 0.14), 'a word that was asked for goes before the voice');
   assert.ok(Math.abs(typed({}) - (slash[4].s - 0.14)) < 0.02);
   assert.ok(Math.abs(typed({ when: 'clear' }) - (slash[4].s - 0.14)) < 0.02);
-  assert.ok(makePlan([{ id: 'a', say, show: prompt('/x', { when: 'komen' }) }], { words }).warnings.some((w) => /the prompt box is empty for 2\.\d s/.test(w)));
+  assert.ok(makePlan([{ id: 'a', say, show: prompt('/x', { when: 'komen' }) }], { words }).errors.some((w) => /the prompt box is empty for 2\.\d s/.test(w)));
   assert.throws(() => makePlan([{ id: 'a', say, show: prompt(' ') }], { words }), /prompt has no words/);
 });
 
@@ -439,6 +447,7 @@ test('what weak models filled their videos with is refused', () => {
   // blurred for a moment is a secret, for longer it is nothing to look at
   assert.match(errors([hub('claude', ['github', 'openai'], { secret: true })], { each: 12 }), /scene "s0": nothing is clear for \d\.\d s, 3\.6 s is the most/);
   assert.doesNotMatch(errors([hub('claude', ['github', 'openai'], { secret: true }), undefined], { each: 6 }), /nothing is clear/);
+  assert.match(errors([flow([['card:SOP', 'duabelas'], 'clawd-typing'])], { each: 12 }), /scene "s0": nothing is clear for \d\.\d s/, 'nor is a chain that waits');
   // a page that stands still has its words marked
   const page = (o) => slab('a.png', { focus: [['MIT license', 'satu']], ...o });
   assert.match(errors([page()], { each: 12 }), /scene "s0": the page stands still for \d\.\d s and nothing on it is marked/);
@@ -459,4 +468,74 @@ test('pictures for any topic: what came when, a number over time, a table, the n
   const wrong = (show) => misspelt([{ id: 'a', say, show }]).join();
   assert.match(wrong(cards([{ title: 'x' }])), /one card alone/); assert.match(wrong(calendar(1, 'Minggu Ini')), /is not a month/); assert.match(wrong(flow([['card:Kata 1', 'x'], ['card:Kata 2', 'y']])), /"Kata 1", "Kata 2" say nothing/);
   assert.match(wrong(compare(['openai', 'claude'], [['Harga', ['v']]])), /one cell for each column/); assert.match(wrong(timeline([{ date: '2022' }, { title: 'x' }])), /has a date and a title/); assert.equal(wrong(calendar(25, 'Desember')), '');
+});
+
+test('a sentence that a thing cannot explain gets a picture proposed that can be copied', () => {
+  assert.match(propose('Jangan pilih yang paling ramai, pilih sesuai kerjaan.'), /^versus\(\{ title: 'Paling ramai', text: '<.+>' \}, \{ title: 'Sesuai kerjaan', text: '<.+>' \}, \{ when: 'sesuai' \}\)$/);
+  assert.match(propose('Masalahnya bukan di AI-nya, tapi di prompt kamu.'), /title: 'AI-nya'.*title: 'Prompt kamu'.*when: 'prompt'/);
+  assert.match(propose('Kirim video ini ke orang tua kamu.'), /^chat\(\[\['me', '<.+>', 'Kirim'\]\]\)$/);
+  assert.match(propose('Suruh dia jadi guru kamu'), /^prompt\('<.+>', \{ when: 'Suruh' \}\)$/);
+  assert.match(propose('input data, balas email, dan bikin laporan.'), /^cards\(\[\{ title: 'Input data' \}, \{ title: 'Balas email' \}, \{ title: 'Bikin laporan' \}\]\)$/);
+  assert.match(propose('AI nggak akan ngambil kerjaan kamu.'), /^chat\(\[\['me', '<.+>'\], \['robot', '<.+>', 'ngambil'\]\]\)$/);
+  const words = voice('satu dua tiga empat'), errors = makePlan([{ id: 'a', say: 'satu dua', show: object('gift') }, { id: 'b', say: 'tiga empat', show: object('rocket') }], { words }).errors.join('\n');
+  assert.match(errors, /For "b": chat\(/, 'the message brings it along');
+  assert.match(misspelt([{ id: 'a', say: 'x', show: chat([['me', '<an ordinary question about it>'], ['robot', 'Ya', 'x']]) }]).join(), /"<an ordinary question about it>" is a blank/, 'and it is not copied unfilled');
+});
+
+test('two slogans are not a comparison', () => {
+  const wrong = (a, b) => misspelt([{ id: 'a', say: 'x', show: versus(a, b, { when: 'x' }) }]).join();
+  assert.match(wrong({ title: 'Tanpa AI', text: 'Kerja manual' }, { title: 'Pakai AI', text: 'Lebih cepat' }), /"Kerja manual" and "Lebih cepat" only claim it.*same ordinary task/);
+  assert.match(wrong({ title: 'Dulu' }, { title: 'Sekarang' }), /only claim it/);
+  assert.equal(wrong({ title: 'Biasa', text: 'Salin 40 baris dari email satu per satu' }, { title: 'Pakai AI', text: 'Tempel emailnya, tabelnya jadi' }), '');
+  assert.equal(wrong({ title: 'Biasa', note: '63 tokens' }, { title: 'Singkat', note: '20 tokens' }), '', 'numbers compare');
+  assert.equal(wrong({ title: 'Prompt biasa', picture: 'a.png' }, { title: 'Prompt lengkap', picture: 'b.png' }), '', 'pictures compare');
+  assert.match(wrong({ title: 'Biasa', image: 'a.png' }, { title: 'Lengkap', picture: 'b.png' }), /a card has no "image", only title, note, text, picture, mark/);
+});
+
+test('a prompt box that stays empty is refused, not only advised against', () => {
+  const words = voice('jadi mulai minggu ini pilih satu tugas lalu serahkan'), plan = (o) => makePlan([{ id: 'a', say: words.map((w) => w.w).join(' '), show: prompt('Rekap laporan', o) }], { words }).errors.join();
+  assert.match(plan({ when: 'pilih' }), /scene "a": the prompt box is empty for 1\.\d s.*Leave `when` out/); assert.equal(plan({}), '');
+});
+
+test('what an AI made is shown: a picture as an answer, two of them side by side, a song that is heard', () => {
+  const words = voice('kamu tulis kopi di meja lalu hasilnya begini dan sekarang dengarkan lagunya sebentar saja ya teman'), say = words.map((w) => w.w).join(' '), at = (i) => onFrame(words[i].s - 0.14);
+  const media = { 'a.png': { w: 1000, h: 1500 }, 'b.png': { w: 1000, h: 1500 }, 'wide.png': { w: 1600, h: 900 } }, plan = (show) => makePlan([{ id: 'a', say, show }], { words }), one = (show) => plan(show).scenes[0].show;
+  const talk = chat([['me', 'kopi di meja'], ['openai', 'a.png', 'begini']]), size = KINDS.chat.size(one(talk), media);
+  assert.deepEqual(needs([{ say, show: talk }]).media, ['a.png']);
+  assert.ok(size.rows[1].h > 400 && Math.abs((size.rows[1].w - 20) / (size.rows[1].h - 20) - 2 / 3) < 0.02, 'the picture keeps its shape');
+  const both = versus({ title: 'Biasa', picture: 'a.png' }, { title: 'Lengkap', picture: 'b.png' }, { when: 'begini' });
+  assert.deepEqual(needs([{ say, show: both }]).media, ['a.png', 'b.png']); assert.equal(KINDS.versus.size(one(both), media).beside, true, 'upright pictures stand side by side');
+  assert.ok(!KINDS.versus.size(one(versus({ title: 'Biasa', picture: 'wide.png' }, { title: 'Lengkap', picture: 'wide.png' }, { when: 'begini' })), media).beside, 'wide ones one above the other');
+  const tune = plan(song('lagu.mp3', { title: 'Hujan sore', when: 'dengarkan' }));
+  assert.equal(tune.scenes[0].show.t, at(10)); assert.deepEqual(needs([{ say, show: song('lagu.mp3', { cover: 'a.png' }) }]).media, ['lagu.mp3', 'a.png']);
+  assert.throws(() => one(song('lagu.mp3')), /the song "lagu\.mp3" has no word/);
+  assert.match(makePlan([{ id: 'a', say, show: song('lagu.mp3', { when: 'teman' }) }], { words }).errors.join(), /the song stands for only/, 'a song needs a moment to be heard');
+  assert.match(misspelt([{ id: 'a', say, show: song('lagu.png', { when: 'x' }) }]).join(), /song: it plays a sound/); assert.match(misspelt([{ id: 'a', say, show: slab('lagu.mp3') }]).join(), /is a sound.*song\('lagu\.mp3'/);
+});
+
+test('a picture nobody reads from is shown whole', () => {
+  const m = { 'up.png': { w: 1000, h: 1500, lines: [] }, 'wide.png': { w: 1600, h: 900, lines: [] }, 'page.png': { w: 1000, h: 1500, lines: Array(20).fill({}) }, 'part.jpg': { w: 1000, h: 1500, phone: true, lines: [] } }, size = (f, o) => KINDS.slab.size(slab(f, o), m);
+  const up = size('up.png'); assert.ok(Math.abs((up.w - 16) / (up.h - 16) - 2 / 3) < 0.01 && up.h > 800, JSON.stringify(up));
+  assert.equal(size('wide.png').w, 864); assert.equal(size('page.png').h, 560, 'a page of text scrolls'); assert.equal(size('part.jpg').h, 560); assert.equal(size('up.png', { zoom: [['x', 0.5, 0.5, 2]] }).h, 560, 'nor what is moved in on');
+});
+
+test('a list that goes on is a secret from its first scene, also when nobody wrote that down', () => {
+  const list = [{ title: 'Cahaya' }, { title: 'Sudut' }], words = voice('tambahkan dua hal Cahaya dulu lalu Sudut'), scenes = [{ id: 'a', say: 'tambahkan dua hal', show: cards(list) }, { id: 'b', say: 'Cahaya dulu', show: cards(list, { done: 0 }) }, { id: 'c', say: 'lalu Sudut', show: cards(list, { done: 1 }) }];
+  const plan = makePlan(scenes, { words }).scenes;
+  assert.deepEqual(plan[0].show.list.map((x) => x.reveal), [Infinity, Infinity], 'nothing is clear yet, or it would blur again after the cut');
+  assert.doesNotMatch(makePlan(scenes, { words }).errors.join(), /blurred for good/); assert.match(makePlan(scenes.slice(0, 2), { words: words.slice(0, 5) }).errors.join(), /scene "b": "Sudut" stays blurred for good, the list ends here/);
+  assert.deepEqual(makePlan(scenes.slice(0, 1), { words: words.slice(0, 3) }).scenes[0].show.list.map((x) => x.reveal), [undefined, undefined], 'a list of its own is simply there');
+});
+
+test('"Alat musik" waits for "alat musiknya", not for the first "musik"', () => {
+  const say = 'buka aplikasi musik AI lalu tulis tema suasana dan alat musiknya', words = voice(say), at = (i) => onFrame(words[i].s - 0.14), one = (show) => makePlan([{ id: 'a', say, show }], { words }).scenes[0].show;
+  assert.deepEqual(one(cards([{ title: 'Tema' }, { title: 'Suasana' }, { title: 'Alat musik' }])).list.map((x) => x.reveal), [at(6), at(7), at(9)]);
+  assert.equal(one(counter('3', { when: 'suasana' })).t, at(7)); assert.equal(one(prompt('x', { when: 'alat musik' })).keys[0], at(9), 'a word with -nya is found by the word');
+  assert.throws(() => one(prompt('x', { when: 'musi' })), /is not said here/);
+});
+
+test('the first notification is there from the cut, blurred until its word, and a prompt is a whole one', () => {
+  const words = voice('satu syarat jangan kasih akses ke data penting'), say = words.map((w) => w.w).join(' '), one = (show) => makePlan([{ id: 'a', say, show }], { words }).scenes[0].show.list[0];
+  const late = one(notes([{ title: 'Jangan beri akses', when: 'penting' }])); assert.ok(late.t < 0 && late.reveal === onFrame(words[7].s - 0.14)); assert.equal(one(notes([{ title: 'Jangan beri akses' }])).reveal, undefined);
+  assert.match(misspelt([{ id: 'a', say, show: prompt('Tugas malam ini: ...') }]).join(), /leaves out what matters/); assert.equal(misspelt([{ id: 'a', say, show: prompt('Rapikan halaman harga') }]).join(), '');
 });

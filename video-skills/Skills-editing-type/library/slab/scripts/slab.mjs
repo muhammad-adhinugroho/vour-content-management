@@ -81,7 +81,8 @@ function voice(dir) {
   const text = script && [resolve(script), join(dir, script)].find((f) => existsSync(f));
   if (script && !text) die(`no file ${script}`);
   const spelling = !text && existsSync(join(dir, 'work/script.md')) ? ['--spelling', join(dir, 'work/script.md')] : [];
-  run(py(), [join(HERE, 'voice.py'), dir, ...(text ? ['--script', text] : [file, '--transcribe', TRANSCRIBE, ...spelling]), ...(language ? ['--language', language] : []), ...(keep ? ['--keep-pauses'] : [])]);
+  const attached = join(dir, 'assets/media/attachments.json'), song = existsSync(attached) && json(attached).attachments.some((a) => a.kind === 'audio');      // a long pause is there to hear it
+  run(py(), [join(HERE, 'voice.py'), dir, ...(text ? ['--script', text] : [file, '--transcribe', TRANSCRIBE, ...spelling]), ...(language ? ['--language', language] : []), ...(keep ? ['--keep-pauses'] : []), ...(song ? ['--song'] : [])]);
 }
 
 /** "klod kod=Claude Code": the times of the words that were heard are shared out over the right ones. */
@@ -156,18 +157,20 @@ function sheet(dir) {
 }
 
 /** One scene of every kind, built under the same rules as any edit. Agents copy what this picture shows, so it is never made by hand. */
-/** The sheet goes into a public repository and the mascots may not: the robot of this style stands in the place of each. */
+/** The sheet goes into a public repository, the mascots and Google's own icons may not: the robot of this style stands in the place of each mascot. */
 function standIns(dir) {
   const own = join(SKILL, 'assets', 'objects'), size = json(join(own, 'sizes.json')).robot, ids = [...new Set(readdirSync(join(SKILL, 'examples')).flatMap((n) => readFileSync(join(SKILL, 'examples', n, 'scenes.js'), 'utf8').match(/\bclawd(-[a-z]+)*\b/g) ?? []))];
   mkdirSync(dir, { recursive: true });
   for (const id of ids) for (const end of ['', '-cast']) copyFileSync(join(own, `robot${end}.webp`), join(dir, `${id}${end}.webp`));
   writeFileSync(join(dir, 'sizes.json'), JSON.stringify(Object.fromEntries(ids.map((id) => [id, size])))); writeFileSync(join(dir, 'words.txt'), ids.map((id) => `${id} | claude`).join('\n'));
-  env.VCM_MASCOTS_DIR = dir;
+  env.VCM_MASCOTS_DIR = env.VCM_LOGOS_DIR = dir;                                 // and the kit's own free drawings in the place of Google's
 }
 function gallery(out = join(SKILL, 'reference', 'scenes.jpg')) {
   const dir = join(tmpdir(), 'slab-gallery'), from = join(SKILL, 'examples', 'gallery');
   rmSync(dir, { recursive: true, force: true }); create(dir); if (out) standIns(join(dir, 'stand-ins'));
-  for (const [file, to] of [['scenes.js', 'comp'], ['words.json', 'work'], ['page.jpg', 'assets/media']]) copyFileSync(join(from, file), join(dir, to, file));
+  for (const [file, to] of [['scenes.js', 'comp'], ['words.json', 'work'], ...readdirSync(from).filter((f) => /\.(jpg|txt)$/.test(f)).map((f) => [f, 'assets/media'])]) copyFileSync(join(from, file), join(dir, to, file));
+  // a tune of its own, plucked one note after another: sounds are not kept in the repository
+  run('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', "aevalsrc='0.4*sin(2*PI*t*220*pow(2,(mod(floor(t*3)*5,12))/12))*exp(-5*mod(t,1/3))*(0.45+0.55*abs(sin(t*0.9)))':s=44100:d=20", '-ac', '1', join(dir, 'assets/media/lagu.wav')]);
   build(dir);
   if (!out) return;
   look(dir);
@@ -255,7 +258,8 @@ if (isMain(import.meta.url)) {
       await needTech();
       const { draftScenes } = await import('./draft.mjs');
       mkdirSync(join(dir, 'comp'), { recursive: true }); writeFileSync(file, draftScenes(json(join(dir, 'work/words.json')).words, existsSync(attached) ? json(attached).attachments.map((a) => titled(dir, a)) : [], objectWords(), mascotWords()));
-      console.log(readFileSync(file, 'utf8')); break;
+      console.log(readFileSync(file, 'utf8'));
+      console.log(`Next: give every scene the picture that explains its sentence ("What to show" in the guide), in ${file}\nThen:  node ${join(HERE, 'slab.mjs')} build ${dir}\nThere is nothing to read in scripts/ or template/: the build names whatever is written wrong, all of it at once, and how it is written right.`); break;
     }
     case 'read': await needTech(); readPictures(dir, rest[0]); break;
     case 'build': build(dir); break;

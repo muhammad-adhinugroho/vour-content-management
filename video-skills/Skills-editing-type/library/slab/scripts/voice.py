@@ -1,6 +1,6 @@
 """Prepares the voice an edit is cut to, and the time of every word.
 
-    python voice.py <project dir> <recording> [--language id] [--keep-pauses] [--spelling script.md] --transcribe <transcribe.py>
+    python voice.py <project dir> <recording> [--language id] [--keep-pauses] [--song] [--spelling script.md] --transcribe <transcribe.py>
     python voice.py <project dir> --script script.md        no recording yet: words at a natural pace over silence
 
 Writes work/voice.wav (48 kHz mono), work/words.json {"words": [{"w", "s", "e"}]} and work/words.txt to read through.
@@ -33,8 +33,9 @@ def loudness(x):
     return 20 * np.log10(np.sqrt((x[:n * STEP].reshape(n, STEP) ** 2).mean(1)) + 1e-7)
 
 
-def tighten(x, longest=0.34, keep=0.22):
-    """Shortens every pause over `longest` seconds to `keep`, and cuts the silence before and after the voice."""
+def tighten(x, longest=0.34, keep=0.22, meant=None):
+    """Shortens every pause over `longest` seconds to `keep`, and cuts the silence before and after the voice.
+    meant: a pause between words of at least this many seconds is there on purpose, for a song, and stays."""
     db = loudness(x)
     floor, voice = np.percentile(db, 8), np.percentile(db, 90)
     quiet = db < max(floor + 6, voice - 30)
@@ -48,7 +49,7 @@ def tighten(x, longest=0.34, keep=0.22):
     for a, b in runs:
         long = (b - a) / 100
         edge = a == 0 or b == len(db)
-        if long <= (0.1 if edge else longest):
+        if long <= (0.1 if edge else longest) or (meant and not edge and long >= meant):
             continue
         # most of what stays goes after the last sound: endings are soft, beginnings are not
         after, before = (0.0, 0.05) if a == 0 else (0.3, 0.0) if b == len(db) else (keep * 0.62, keep * 0.38)
@@ -94,9 +95,13 @@ NUMBERS = {w: str(n) for names in ('nol satu dua tiga empat lima enam tujuh dela
            for n, w in enumerate(names.split())}
 
 
+"""A direction in a script, such as (jeda 3 detik) or [pause 2 s]: nobody reads it out, it is a silence that is meant."""
+PAUSE = re.compile(r'[(\[]\s*(?:jeda|diam|pause)\b[^)\]\d]*(\d+(?:[.,]\d+)?)?[^)\]]*[)\]]', re.I)
+
+
 def written(text):
     """The words of a script as they are read out: no headings, no list signs, dashes between words are pauses."""
-    text = re.sub(r'(?m)^\s*#.*$', '', text)
+    text = re.sub(r'(?m)^\s*#.*$', '', PAUSE.sub(' ', text))
     text = re.sub(r'(?m)^\s*[-*>]\s+', '', re.sub(r'\[([^\]]+)\]\([^)]+\)', r'\1', text))
     return [w for w in re.sub(r'\s*[\u2013\u2014]\s*', ', ', text).split() if re.search(r'\w', w)]
 
@@ -130,14 +135,44 @@ def follow(words, script):
     return out, changed
 
 
+def rests(words, x, text):
+    """Gives every (jeda 3 detik) of the script its length in the recording: a voice that is generated or in a hurry makes it shorter.
+    Returns the words, the sound, and the seconds that were added."""
+    plain = lambda w: re.sub(r'\W', '', w.lower())
+    parts, heard, want, marks = PAUSE.split(text), [plain(w['w']) for w in words], [], []
+    for k in range(0, len(parts), 2):
+        want += [plain(w) for w in written(parts[k])]
+        if k + 1 < len(parts):
+            marks.append((len(want), float((parts[k + 1] or '2').replace(',', '.'))))
+    at = {b + i: a + i for a, b, n in SequenceMatcher(None, heard, want, autojunk=False).get_matching_blocks() for i in range(n)}
+    words, added = [dict(w) for w in words], 0.0
+    for before, long in reversed(marks):
+        i, j = at.get(before - 1), at.get(before)
+        if i is None or j != i + 1:
+            continue                                                                  # said differently here: leave it
+        more = long - (words[j]['s'] - words[i]['e'])
+        if more < 0.05:
+            continue
+        cut, fade = int((words[i]['e'] + words[j]['s']) / 2 * SR), int(0.006 * SR)
+        a, b = x[:cut].copy(), x[cut:].copy()
+        a[-fade:] *= np.linspace(1, 0, fade, dtype=np.float32); b[:fade] *= np.linspace(0, 1, fade, dtype=np.float32)
+        x, added = np.concatenate([a, np.zeros(int(more * SR), np.float32), b]), added + more
+        for w in words[j:]:
+            w['s'], w['e'] = round(w['s'] + more, 3), round(w['e'] + more, 3)
+    return words, x, added
+
+
 def paced(text):
     """Times for words nobody has spoken yet: by syllables, with a breath at commas and full stops."""
-    t, words = 0.15, []
-    for w in written(text):
-        beats = len(re.findall(r'[aiueoyAIUEOY]+', w)) + 2 * len(re.findall(r'\d', w)) or max(1, len(w) // 2)
-        long = 0.09 + 0.15 * beats
-        words.append({'w': w, 's': round(t, 3), 'e': round(t + long, 3)})
-        t += long + (0.42 if re.search(r'[.?!]["”)]*$', w) else 0.22 if re.search(r'[,;:]$', w) else 0.03)
+    t, words, parts = 0.15, [], PAUSE.split(text)                # text, seconds, text, seconds, ... text
+    for k in range(0, len(parts), 2):
+        for w in written(parts[k]):
+            beats = len(re.findall(r'[aiueoyAIUEOY]+', w)) + 2 * len(re.findall(r'\d', w)) or max(1, len(w) // 2)
+            long = 0.09 + 0.15 * beats
+            words.append({'w': w, 's': round(t, 3), 'e': round(t + long, 3)})
+            t += long + (0.42 if re.search(r'[.?!]["”)]*$', w) else 0.22 if re.search(r'[,;:]$', w) else 0.03)
+        if k + 1 < len(parts):
+            t += float((parts[k + 1] or '2').replace(',', '.'))
     return words
 
 
@@ -146,6 +181,7 @@ def main():
     ap.add_argument('project'); ap.add_argument('recording', nargs='?')
     ap.add_argument('--language'); ap.add_argument('--script'); ap.add_argument('--spelling'); ap.add_argument('--transcribe')
     ap.add_argument('--keep-pauses', action='store_true')
+    ap.add_argument('--song', action='store_true', help='a song is attached: long pauses are left for it')
     a = ap.parse_args()
     work = os.path.join(a.project, 'work'); os.makedirs(work, exist_ok=True)
     out = os.path.join(work, 'voice.wav')
@@ -162,7 +198,7 @@ def main():
                      '"from faster_whisper import WhisperModel; WhisperModel(\'small\')"\n  English speech works without it:  --language en')
         x = decode(a.recording)
         if not a.keep_pauses:
-            x, cut = tighten(x)
+            x, cut = tighten(x, meant=1.2 if a.song else None)
             print(f'pauses: {cut:.1f} s taken out')
         sf.write(out, x, SR)
         cmd = [sys.executable, a.transcribe, a.project, '--src', out] + (['--language', a.language] if a.language else [])
@@ -173,10 +209,15 @@ def main():
             sys.exit('voice: no words were heard in this recording')
         print(f'{snap(words, x)} words moved to where their sound starts')
         if a.spelling:
-            done = follow(words, written(open(a.spelling, encoding='utf-8').read()))
+            text = open(a.spelling, encoding='utf-8').read()
+            done = follow(words, written(text))
             print('the script is not what is being read: the words stay as they were heard' if not done else
                   f'{done[1]} words spelled as in the script. Where the voice says something else, what was heard stays')
             words = done[0] if done else words
+            if done and PAUSE.search(text):
+                words, x, more = rests(words, x, text)
+                sf.write(out, x, SR)
+                print(f'pauses the script asks for: {more:.1f} s added')
     json.dump({'words': words}, open(os.path.join(work, 'words.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=0)
     lines, line = [], []
     for w in words:

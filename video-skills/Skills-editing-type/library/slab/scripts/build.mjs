@@ -3,9 +3,9 @@ import { spawnSync } from 'node:child_process';
 import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { ASSET_KIT, KIT_DIR, MASCOTS, SKILL, die, isMain, mascotWords, objectWords, probe, run, watermark } from './env.mjs';
-import { PlanError, makePlan, plain, withWord } from '../template/plan.js';
-import { KINDS, misspelt, needs, spotOf } from '../template/slab.js';
+import { ALONE, ASSET_KIT, KIT_DIR, MASCOTS, SKILL, die, isMain, mascotWords, objectWords, probe, run, watermark } from './env.mjs';
+import { PlanError, bare, makePlan, plain, propose, readSay, withWord } from '../template/plan.js';
+import { KINDS, isFigure, isSound, misspelt, needs, spotOf } from '../template/slab.js';
 import { named } from './draft.mjs';
 import { askPage } from './page.mjs';
 const { BRAND_CATALOG, brandInfo, findBrands } = await import(pathToFileURL(join(ASSET_KIT, 'brands.mjs')).href);
@@ -72,7 +72,7 @@ export const flatIcons = (ids, isFlat) => ids.filter((id) => !id.startsWith('ico
 });
 /** What the user attached and is not on screen, or too little: the references show screens 40% of the time. scenes: of the plan. */
 export function attachedAdvice(scenes, files) {
-  const on = (sc) => (sc.show?.file ? [sc.show.file.replace(/-part\d+(?=\.jpg$)/, '')] : (sc.show?.files ?? []).map((f) => f.mark)).some((f) => files.includes(f)), long = (list) => list.reduce((s, sc) => s + sc.end - sc.start, 0);
+  const on = (sc) => { const v = JSON.stringify(sc.show ?? null).replace(/-part\d+(?=\.jpg")/g, ''); return files.some((f) => v.includes(JSON.stringify(f))); }, long = (list) => list.reduce((s, sc) => s + sc.end - sc.start, 0);
   const shown = JSON.stringify(scenes.map((sc) => [sc.show, sc.corners, sc.ghost])).replace(/-part\d+(?=\.jpg")/g, ''), share = Math.round((100 * long(scenes.filter(on))) / long(scenes));
   const out = files.filter((f) => !shown.includes(JSON.stringify(f))).map((f) => `${f} is attached but no scene shows it.`);
   if (files.length && !out.length && share < 20) out.push(`the attached material is on screen ${share}% of the time, in the references 40%. Show another part of it where it proves what is said.`);
@@ -92,6 +92,37 @@ const OBJECTS = join(SKILL, 'assets', 'objects'), SHADOW_ROOM = 170;
 export const objectFiles = (id, dir) => [id, `${id}-cast`].map((n) => ['webp', 'png'].map((x) => `${n}.${x}`).find((f) => existsSync(join(dir, f))));
 export const objectSizes = () => Object.fromEntries([OBJECTS, MASCOTS].flatMap((dir) => Object.entries(json(join(dir, 'sizes.json'), {})).map(([id, [w, h]]) => [id, { w, h, dir }])));
 const CAPS = /const caps = (\[.*?\]);\n/s;
+
+/* ------------------------------------------------------------ what a picture means */
+
+/** Whether one of these words is what the voice says: "kerjaan" for "kerja", "telepon" for "teleponnya". */
+export const meant = (words, said) => words.map(plain).filter((w) => w.length > 2).some((w) => (said.length > 2 && w.startsWith(said.slice(0, 5)) && w.length < said.length + 4) || said.startsWith(w));
+/** The spoken words of a scene. */
+const spoken = (sc) => readSay(sc.say).flatMap((p) => [...p.above, ...p.below]).flatMap((b) => b.units.map((u) => u.spoken)), wordOf = (when) => plain(String(when).replace(/[#+][\d.]+$/, ''));
+/** Poses that say something of their own: the rest (working, thinking, pointing) fits most sentences. */
+const MOODS = /-(out|sleep|nap|angry|wince|hoodie|chef|summer|christmas|halloween|paraglide|headphones|rocket|coffee|phone|camera)$/;
+/** A thing or a mascot that stands alone and is not what is said. known: Map(id -> words); poses: [{id, words}] of the mascots. */
+export function strays(scenes, known, poses) {
+  const wrong = [], advice = [], text = scenes.map((sc) => sc.say).join(' '), claude = /\bclaude\b/i.test(text) && !/\b(chatgpt|openai|gemini|deepseek|copilot|grok|llama|qwen)\b/i.test(text);
+  for (const sc of scenes) {
+    const v = sc.show, pages = readSay(sc.say), all = spoken(sc).map(plain).filter(Boolean), marks = v?.kind === 'object' ? v.items : v?.kind === 'tile' ? [v.mark] : [], id = String(marks[0] ?? '').replace(/^icon:/, ''), alone = bare({ show: v && { ...v, items: marks.map((mark) => ({ mark })) }, pages });
+    const fits = poses.map((p) => ({ id: p.id, word: spoken(sc).find((w) => p.words.includes(plain(w))) ?? spoken(sc).find((w) => meant(p.words, plain(w))) })).filter((p) => p.word && p.id !== 'clawd').slice(0, 3), named = fits.map((p) => `'${p.id}' ("${p.word.replace(/[^\p{L}\p{N}-]+/gu, '')}")`).join(', ');
+    const figures = v ? [v.from, Array.isArray(v.guest) ? v.guest[0] : v.guest, ...(v.steps ?? []).map((x) => (Array.isArray(x) ? x[0] : x)), ...(alone ? [] : marks)].filter((m) => typeof m === 'string' && isFigure(m)) : [];
+    const own = v?.kind === 'object' && isFigure(id) && [...(v.badges ?? []), v.holds].flat().find((b) => typeof b === 'string' && /^claude/.test(b));
+    if (own) wrong.push(`scene "${sc.id}": the mascot is Claude Code already, "${own}" on it says the same again. Leave it out.`);
+    const centre = v?.kind === 'hub' && typeof v.center === 'string' ? v.center.replace(/^icon:/, '') : null;
+    if (centre && known.has(centre) && !isFigure(centre) && !['robot', 'people'].includes(centre) && !all.some((w) => meant([centre, ...known.get(centre)], w))) wrong.push(`scene "${sc.id}": "${centre}" stands in the middle and nobody says it. There stands who or what the sentence is about: a logo, 'robot' for AI, 'people', or its word: 'text:...'.`);
+    if (v?.kind === 'hub' && ['robot', 'people'].includes(centre) && v.around.length < 3 && v.around.every((x) => /^text:/.test(String(Array.isArray(x) ? x[0] : x)))) wrong.push(`scene "${sc.id}": ${v.around.length > 1 ? 'two words' : 'a word'} beside "${centre}" only repeat${v.around.length > 1 ? '' : 's'} the sentence. Show what the sentence says:\n  ${propose(spoken(sc).join(' '))}`);
+    if (alone && isFigure(id)) { if (!all.some((w) => meant(known.get(id) ?? [], w))) wrong.push(`scene "${sc.id}": "${id}" does nothing that is said here. ${named ? `These do: ${named}.` : 'Let it do something: says, thinks, holds or tags.'}`); }
+    else if (alone && marks.length === 1 && !/^(text|logo):/.test(id) && !isPicture(id) && (known.has(id) || !brandInfo(id))) {
+      const said = v.when === undefined ? all : [wordOf(v.when)], instead = `Show what the sentence says:\n  ${propose(spoken(sc).join(' '))}`;
+      if (claude && fits.length && !['bookmark', 'gift'].includes(id)) wrong.push(`scene "${sc.id}": in a video about Claude its mascot does this, not a "${id}": ${named}.`);
+      else if (!ALONE.has(id)) wrong.push(`scene "${sc.id}": "${id}" is a sign that could stand in any video, so alone it explains nothing in this one. ${instead}`);
+      else if (!said.some((w) => meant(ALONE.get(id), w))) wrong.push(`scene "${sc.id}": nobody reads "${v.when === undefined ? spoken(sc).slice(0, 4).join(' ') : v.when}" in the picture "${id}". A thing may stand alone only on the word that names it (${ALONE.get(id).slice(0, 4).join(', ')}). ${instead}`);
+    } else for (const f of new Set(figures)) if (fits.length && MOODS.test(f) && !fits.some((p) => p.id === f) && !all.some((w) => meant(known.get(f) ?? [], w))) advice.push(`scene "${sc.id}": "${f}" is there, and what is said would be ${named}.`);
+  }
+  return { wrong, advice };
+}
 
 /* ------------------------------------------------------------ build */
 
@@ -118,6 +149,17 @@ export function numbersIn(text) {
   end(); return out;
 }
 
+/** What is measured in a text, a number with its unit, in digits or in words: "dua kali", "3 jam", "Rp50.000" -> [{text, key: '2 kali'}]. */
+const UNIT = { '%': '%', persen: '%', percent: '%', detik: 's', second: 's', seconds: 's', menit: 'min', minute: 'min', minutes: 'min', jam: 'h', hour: 'h', hours: 'h', hari: 'd', day: 'd', days: 'd', minggu: 'w', week: 'w', weeks: 'w', bulan: 'mo', month: 'mo', months: 'mo', tahun: 'y', year: 'y', years: 'y', kali: 'x', x: 'x', times: 'x', token: 'tok', tokens: 'tok', rupiah: 'rp', dolar: '$', dollar: '$', dollars: '$' };
+export function measured(text) {
+  const out = [], all = String(text).toLowerCase().replace(/(rp|\$)\s*(\d[\d.,]*)/g, (_, c, n) => ` ${n.replace(/[.,]$/, '')} ${c === '$' ? 'dolar' : 'rupiah'} `).replace(/(\d)\s*(%|x\b|[a-z])/g, '$1 $2').split(/\s+/).map((w) => w.replace(/^[^\p{L}\d%]+|[^\p{L}\d%]+$/gu, '')).filter(Boolean);
+  all.forEach((w, i) => {
+    const unit = Object.hasOwn(UNIT, w) && UNIT[w]; if (!unit) return;
+    for (let k = Math.min(5, i); k > 0; k--) { const part = all.slice(i - k, i), n = [...numbersIn(part.join(' '))]; if (n.length && part.every((x) => numbersIn(x).size || /^(puluh|belas|ratus|ribu|juta|miliar|hundred|thousand|million|billion)$/.test(x))) { out.push({ text: [...part, w].join(' '), key: `${Math.max(...n)} ${unit}` }); break; } }
+  });
+  return out;
+}
+
 /** Ends the build with everything that is wrong, one line each. */
 const refuse = (list) => die(`${list.length > 1 ? `${list.length} things have` : 'one thing has'} to change before this can be rendered:\n${list.map((p) => `  x ${p}`).join('\n')}`);
 
@@ -138,7 +180,8 @@ export async function build(dir) {
   });
   if (!Array.isArray(scenes)) die('comp/scenes.js must have  export const scenes = [...]');
   const spelling = misspelt(scenes).map((m) => { const sc = scenes.find((x) => m.startsWith(`scene "${x?.id}"`)); return sc ? withWord(m, String(sc.say).replace(/[*_()[\]{}|#]|---|===/g, ' ').trim().split(/\s+/)) : m; });
-  if (spelling.length) refuse(spelling);
+  const known = new Map([...objectWords(), ...mascotWords()].map((o) => [o.id, o.words]));
+  if (spelling.length) refuse([...spelling, ...strays(scenes.filter((sc) => sc?.id && typeof sc.say === 'string' && !spelling.some((m) => m.startsWith(`scene "${sc.id}"`))), known, mascotWords()).wrong]);
 
   // what the scenes name, sorted into logos, pictures, icons and recordings
   const lost = [], home = (id, key) => `scene "${scenes.find((sc) => needs([sc])[key].includes(id))?.id}": `;
@@ -163,13 +206,14 @@ export async function build(dir) {
   });
   // a picture that comes on a word it does not mean is a riddle; one that stood for a chapter has been explained
   for (const sc of scenes) if (sc.corners && sc.corners !== '?' && !brandInfo(sc.corners.replace(/^logo:/, ''))) lost.push(`scene "${sc.id}": corners cut what is in them in half, so they take a logo or '?', not "${sc.corners}".`);
-  const known = new Map([...objectWords(), ...mascotWords()].map((o) => [o.id, o.words])), chapters = new Set(scenes.map((sc) => sc.show?.kind === 'pendant' && sc.show.item));
+  const chapters = new Set(scenes.map((sc) => sc.show?.kind === 'pendant' && sc.show.item));
   for (const sc of scenes) for (const x of [...(sc.show?.around ?? []), ...(['ring', 'cluster'].includes(sc.show?.kind) ? sc.show.items : [])]) {
     if (!Array.isArray(x) || typeof x[1] !== 'string' || chapters.has(x[0]) || /^text:/.test(x[0]) || isPicture(x[0]) || brandInfo(x[0])) continue;
     const id = x[0].replace(/^icon:/, ''), said = plain(x[1].replace(/[#+].*$/, '')), means = [id, ...id.split('-'), ...(known.get(id) ?? [])].map(plain).filter((w) => w.length > 2);
     if (!means.some((w) => w.startsWith(said.slice(0, 5)) || said.startsWith(w))) lost.push(`scene "${sc.id}": nobody reads "${x[1]}" in the picture "${x[0]}". Write the word: ['text:${x[1][0].toUpperCase()}${x[1].slice(1).replace(/[#+].*$/, '')}', '${x[1]}'], or show an example of it with cards or chat.`);
   }
-  for (const f of want.media) if (isPicture(f)) pictures.add(find(f));
+  const { wrong: stray, advice: poses } = strays(scenes, known, mascotWords()); lost.push(...stray);
+  for (const f of want.media) if (isPicture(f)) pictures.add(find(f)); else if (isSound(f)) find(f);
   if (lost.length) refuse(lost);
   if (scenes.some((s) => s.show?.window === 'repo')) logos.push('github');
   let credits;
@@ -227,6 +271,26 @@ export async function build(dir) {
     const drawn = v?.kind === 'bars' ? v.rows.map((r) => r.value) : v?.kind === 'trend' ? v.points.map((p) => p.value) : ['counter', 'price'].includes(v?.kind) ? [v.to, ...(v.kind === 'price' ? [v.from] : [])].flatMap((x) => [...numbersIn(x)].slice(0, 1)) : v?.kind === 'calendar' ? [Number(v.day)] : [], made = drawn.filter((n) => !given_.has(Math.abs(n)));
     if (made.length) missed.push(`scene "${id}": ${v.kind}: ${[...new Set(made)].slice(0, 3).join(', ')} ${made.length > 1 ? 'are' : 'is'} neither said nor on an attachment. Draw only numbers that are${v.kind === 'calendar' ? '; for a plan or a day without a date: timeline' : v.kind === 'counter' || v.kind === 'price' ? '' : ', or show the same without numbers: versus, compare, cards, or guess for how a model picks a word'}.`);
   }
+  // "3 jam" against "15 menit" on two cards is a measurement: it is said or attached, or it is made up
+  const known_ = new Set([words.map((w) => w.w).join(' '), ...texts].flatMap(measured).map((m) => m.key));
+  for (const { id, show: v } of plan.scenes) if (['versus', 'cards'].includes(v?.kind)) {
+    const made = (v.kind === 'versus' ? [v.before, v.after] : v.list).flatMap((x) => [x.note, x.text]).filter((x) => x !== undefined).flatMap(measured).filter((m) => !known_.has(m.key) && !m.key.startsWith('1 ')).map((m) => m.text);
+    if (made.length) missed.push(`scene "${id}": ${v.kind}: "${[...new Set(made)].slice(0, 3).join('", "')}" ${made.length > 1 ? 'are' : 'is'} neither said nor on an attachment, so it is made up. Say what is done differently instead: 'Salin isi email satu per satu' and 'Cek dan kirim draf dari AI'.`);
+  }
+  // "dua jam" under a counter that says "2 jam" is the same number twice
+  for (const { id, show: v, pages } of plan.scenes) if (v?.kind === 'counter') {
+    const shown = pages.flatMap((p) => [...p.above, ...p.below]).flatMap((b) => b.units.flatMap((u) => u.words)).filter((w) => !w.hidden).map((w) => w.text), [n] = numbersIn(v.to);
+    const again = [1, 2, 3, 4].flatMap((k) => shown.flatMap((_, i) => { const part = shown.slice(i, i + k); return part.length === k && numbersIn(part.join(' ')).has(n) ? [part.join(' ')] : []; }))[0];
+    if (n !== undefined && again && !plan.errors.some((e) => e.startsWith(`scene "${id}": "${v.to}" stands`))) missed.push(`scene "${id}": "${v.to}" stands on the picture, and "${again}" in the text says it again. Put it in ( ), with what belongs to it: heard, not shown.`);
+  }
+  if (scenes.length > 3 && !scenes[0].show) missed.push(`scene "${scenes[0].id}": the video opens with only text. The first second decides who stays: show what the sentence says.\n  ${propose(spoken(scenes[0]).join(' '))}`);
+  for (const { id, show: v } of plan.scenes) for (const [line] of v?.window === 'terminal' ? v.lines : []) {
+    const made = !line.startsWith('$ ') && [...line.matchAll(/(?:^|\s)(\d[\d.,]*)(?=\s|%|$)/g)].some((m) => ![...numbersIn(m[1])].some((n) => given_.has(n)));
+    if (made) missed.push(`scene "${id}": terminal: "${line}" is the output of something nobody ran: its number is neither said nor on an attachment. Say it without a number, or show the command alone.`);
+  }
+  // a picture, a recording or a song the user made and attached is what the video is about: it is seen. Pages are proof, of those enough is shown
+  const results = given.filter((a) => ['image', 'video', 'audio'].includes(a.kind)).map((a) => a.file), shownFiles = new Set(want.media.concat(want.marks)), unseen = results.length <= 5 ? results.filter((f) => !shownFiles.has(f)) : [];
+  for (const f of unseen) missed.push(`${f} was attached to be seen, and no scene shows it. ${isSound(f) ? `song('${f}', { when: 'kata' }) plays it` : /\.(mp4|mov|m4v|webm)$/i.test(f) ? `slab('${f}') shows it, phones(['${f}']) an upright one` : `slab('${f}') shows it whole, ['openai', '${f}', 'kata'] in a chat as the answer to a prompt, versus({ title: '...', picture: '${f}' }, ...) beside another`}.`);
   if (missed.length) refuse(missed);
 
   // recordings, cut to the seconds they are on screen
@@ -242,7 +306,16 @@ export async function build(dir) {
   }
   const videos = clips.map((c, i) => `<div class="rec" id="rec-${c.id}"><video id="clip-${c.id}" class="clip" src="assets/shots/${c.id}.mp4" data-start="${c.sc.start.toFixed(4)}" data-duration="${(c.sc.end - c.sc.start).toFixed(4)}" data-track-index="${2 + i}" muted playsinline></video></div>`).join('\n');
 
-  const page = { handle: watermark(), words: data.words, dur: data.dur, brands, marks, objects, media: Object.fromEntries(Object.entries(media).map(([f, { file, ...m }]) => [f, m])) };
+  // a song: the part that is heard, as the shape of its sound; the mixer plays the same part (work/songs.json)
+  const songs = plan.scenes.filter((sc) => sc.show?.kind === 'song').map((sc) => {
+    const m = media[sc.show.file], long = sc.end - sc.show.t, pcm = spawnSync('ffmpeg', ['-v', 'error', '-i', m.file, '-vn', '-ac', '1', '-ar', '8000', '-f', 'f32le', '-'], { maxBuffer: 1 << 28 }).stdout, x = new Float32Array(pcm.buffer, pcm.byteOffset, pcm.length >> 2);
+    const loud = (a, b) => Math.sqrt(x.subarray(a, b).reduce((s, v) => s + v * v, 0) / Math.max(1, b - a)), blocks = Array.from({ length: Math.floor(x.length / 800) }, (_, i) => loud(i * 800, i * 800 + 800)), top = Math.max(...blocks);
+    if (!(top > 0.001)) die(`${sc.show.file} has no sound in it`);
+    const from = sc.show.from ?? Math.max(0, blocks.findIndex((b) => b > top * 0.15)) / 10, n = 48, bars = Array.from({ length: n }, (_, i) => loud(...[i, i + 1].map((k) => Math.floor((from + (long * k) / n) * 8000)))), most = Math.max(...bars, 1e-6);
+    if (from + long > m.dur + 0.05) notes.push(`scene "${sc.id}": ${sc.show.file} ends ${(from + long - m.dur).toFixed(1)} s before the scene. Start earlier in it (from).`);
+    return { index: sc.index, file: m.file, t: sc.show.t, end: sc.end, from, dur: m.dur, peaks: bars.map((b) => Math.round((100 * b) / most) / 100) };
+  });
+  const page = { songs: Object.fromEntries(songs.map(({ index, peaks, from, dur }) => [index, { peaks, from, dur }])), handle: watermark(), words: data.words, dur: data.dur, brands, marks, objects, media: Object.fromEntries(Object.entries(media).map(([f, { file, ...m }]) => [f, m])) };
   writeFileSync(join(comp, 'index.html'), `<!doctype html>
 <html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=1080, height=1920"><title>Slab</title>
 <script>window.__hfTimelinesBuilding = true; // the renderer waits until stage.js has loaded fonts and pictures</script>
@@ -271,11 +344,12 @@ start(edit, { ...${JSON.stringify(page).replaceAll('</', '<\\/')}, caps }).then(
   const label = (sc) => sc.pages.flatMap((p) => [...p.above, ...p.below]).flatMap((b) => b.units.flatMap((u) => u.words)).filter((w) => !w.hidden).map((w) => w.text).join(' ').slice(0, 60);
   writeFileSync(join(work, 'scenes.json'), JSON.stringify(plan.scenes.map((sc) => ({ id: sc.id, label: label(sc) || sc.id, start: sc.start, end: sc.end, cut: sc.cut, show: sc.show?.kind ?? 'text' })), null, 1));
   writeFileSync(join(work, 'cues.json'), JSON.stringify(plan.cues));
+  writeFileSync(join(work, 'songs.json'), JSON.stringify(songs.map(({ file, t, end, from }) => ({ file, t, end, from }))));
 
   const attached = json(join(dir, 'assets', 'media', 'attachments.json'), { attachments: [] }).attachments.filter((a) => a.kind !== 'text').map((a) => a.file);
   const solid = needs(scenes.map((sc) => ({ ...sc, say: '', show: sc.show && { ...sc.show, carry: undefined } }))).marks;      // not the small ones in lists and on lines
   if (edits.lost?.length) notes.push(`these caption edits had no line to go to and are gone: ${edits.lost.join(' / ')}`);
-  return { plan, credits, kept: edits.kept, notes: [...plan.warnings, ...attachedAdvice(plan.scenes, attached), ...flatIcons(solid, (id) => marks[id].type === 'icon'), ...notes] };
+  return { plan, credits, kept: edits.kept, notes: [...plan.warnings, ...poses, ...attachedAdvice(plan.scenes, attached), ...flatIcons(solid, (id) => marks[id].type === 'icon'), ...notes] };
 }
 
 if (isMain(import.meta.url)) {
@@ -290,5 +364,6 @@ if (isMain(import.meta.url)) {
   for (const n of [...notes, ...(page?.notes ?? [])]) console.log(`! ${n}`);
   const problems = [...plan.errors, ...(page?.problems ?? [])];
   if (problems.length) refuse(problems);
+  console.log(`Every rule is kept. Next:  slab.mjs look ${dir}  and one look at work/look.jpg: does each picture say its sentence? Then  slab.mjs final ${dir}`);
   if (credits.length) console.log(`credits for the video's description:\n  ${credits.join('\n  ')}`);
 }

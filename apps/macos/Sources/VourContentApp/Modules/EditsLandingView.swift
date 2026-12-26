@@ -43,7 +43,7 @@ struct EditsLandingView: View {
   /// What an edit can show besides the footage; the engine checks each file again (attachments.ts).
   private static let materialExtensions = Set(
     """
-    mp4 mov m4v webm png jpg jpeg webp txt md json yaml yml toml csv js mjs ts jsx tsx vue svelte html css scss
+    mp4 mov m4v webm png jpg jpeg webp mp3 wav m4a aac flac ogg txt md json yaml yml toml csv js mjs ts jsx tsx vue svelte html css scss
     py rb go rs php java kt swift c h cpp cs sql sh diff log
     """.split(whereSeparator: \.isWhitespace).map(String.init))
   static let materialLimit = 20
@@ -327,7 +327,7 @@ struct EditsLandingView: View {
       Text("Material to show (optional)").font(.headline)
       Button { add(pickFiles()) } label: {
         Label(
-          "Drop screen recordings, screenshots or code, or browse",
+          "Drop recordings, pictures, songs or code, or browse",
           systemImage: "rectangle.stack.badge.plus"
         )
         .frame(maxWidth: .infinity, minHeight: 52).contentShape(Rectangle())
@@ -354,7 +354,7 @@ struct EditsLandingView: View {
         }
       }
       if !refused.isEmpty {
-        Text("Not added: \(refused.joined(separator: ", ")). Use a video, picture, text or code file, up to \(Self.materialLimit).")
+        Text("Not added: \(refused.joined(separator: ", ")). Use a video, picture, song, text or code file, up to \(Self.materialLimit).")
           .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
       }
       TextField("Links to show, one per line: a repo, an article, a docs page", text: $links, axis: .vertical)

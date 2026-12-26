@@ -42,7 +42,7 @@ gear | gear roda mesin sistem system proses process otomatis engine pengaturan s
 envelope | email surel surat pesan kirim mail inbox newsletter
 pin | lokasi tempat peta location map alamat
 camera | foto kamera photo camera screenshot jepret
-phone | hp ponsel handphone phone mobile smartphone
+phone | telepon hp ponsel handphone phone mobile smartphone
 laptop | laptop kerja kerjakan bekerja work komputer
 document | dokumen document berkas file laporan report artikel halaman
 coffee | kopi santai istirahat coffee break pagi

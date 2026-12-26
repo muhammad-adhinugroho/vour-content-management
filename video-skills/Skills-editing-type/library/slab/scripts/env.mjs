@@ -16,6 +16,30 @@ export const SFX_PACK = join(VIDEO_SKILLS, 'VourEditor', 'skill', 'vour-editor',
 const wordsIn = (dir) => (existsSync(join(dir, 'words.txt')) ? readFileSync(join(dir, 'words.txt'), 'utf8') : '').split('\n').filter(Boolean).map((l) => l.split('|')).map(([id, words]) => ({ id: id.trim(), words: words.trim().split(' ') }));
 /** The objects of this style and the words they stand for, English and Indonesian: [{id, words}]. */
 export const objectWords = () => wordsIn(join(SKILL, 'assets', 'objects'));
+/** The objects that may stand alone in a scene, and the words that name the very thing: a book for "buku", not for "belajar". Every
+ *  other one is a sign for an idea (a target, a brain, a rocket for "fast"): in a hub or on a card it helps, alone it explains nothing. */
+export const ALONE = new Map(`gift gratis free hadiah kado gift bonus reset
+bookmark save simpan bookmark tandai
+book buku book novel
+folder folder
+key key token kunci api
+card kartu card
+banknotes uang cash money gaji rupiah dolar
+coins koin coin uang
+receipt tagihan struk nota kuitansi bill invoice receipt
+envelope surat amplop email surel letter
+camera kamera camera foto photo
+phone hp ponsel handphone phone smartphone telepon
+document dokumen document berkas laporan surat
+coffee kopi ngopi coffee
+wallet dompet wallet
+cart keranjang belanjaan cart
+microphone mikrofon mic microphone rekaman
+newspaper koran newspaper
+spreadsheet spreadsheet excel tabel
+box kotak paket box package
+trash sampah trash
+pencil pensil pencil`.split('\n').map((l) => l.split(' ')).map(([id, ...words]) => [id, words]));
 /** The poses of the mascots on this computer, the same way. */
 export const mascotWords = () => wordsIn(MASCOTS);
 /** The creator's name for the bottom of every video: the first line of video-skills/watermark.txt, or nothing. */

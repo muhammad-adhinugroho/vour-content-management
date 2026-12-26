@@ -74,11 +74,11 @@ final class EditsLandingTests: XCTestCase {
   func testMaterialKeepsWhatAnEditCanShowOnce() {
     func url(_ name: String) -> URL { URL(fileURLWithPath: "/tmp/" + name) }
     let first = EditsLandingView.addMaterial(
-      [url("rec.MOV"), url("shot.png"), url("app.vue"), url("run.exe"), url(".env")], to: [])
-    XCTAssertEqual(first.files, [url("rec.MOV"), url("shot.png"), url("app.vue")])
+      [url("rec.MOV"), url("shot.png"), url("app.vue"), url("tune.mp3"), url("run.exe"), url(".env")], to: [])
+    XCTAssertEqual(first.files, [url("rec.MOV"), url("shot.png"), url("app.vue"), url("tune.mp3")])
     XCTAssertEqual(first.refused, ["run.exe", ".env"])
     let again = EditsLandingView.addMaterial([url("shot.png"), url("b.md")], to: first.files)
-    XCTAssertEqual(again.files.count, 4)
+    XCTAssertEqual(again.files.count, 5)
     XCTAssertEqual(again.refused, [])
     let many = EditsLandingView.addMaterial((0..<25).map { url("s\($0).png") }, to: [])
     XCTAssertEqual(many.files.count, EditsLandingView.materialLimit)

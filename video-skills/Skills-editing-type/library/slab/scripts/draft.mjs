@@ -2,12 +2,11 @@
 // It is a start that already builds; the edit is made by going through it scene by scene.
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { ASSET_KIT } from './env.mjs';
-import { plain } from '../template/plan.js';
-import { linesOf } from '../template/slab.js';
+import { ALONE, ASSET_KIT } from './env.mjs';
+import { plain, propose } from '../template/plan.js';
+import { isSound, linesOf } from '../template/slab.js';
 const { findBrands } = await import(pathToFileURL(join(ASSET_KIT, 'brands.mjs')).href);
 const { logoOf } = await import(pathToFileURL(join(ASSET_KIT, 'tech.mjs')).href);
-const { rankIcons } = await import(pathToFileURL(join(ASSET_KIT, 'catalog.mjs')).href);
 
 const JOINS = new Set('dan tapi tetapi jadi karena yang untuk dengan supaya lalu terus kalau atau sehingga and but so because that which to for with then if or when'.split(' '));
 const SMALL = new Set(`${[...JOINS].join(' ')} di ke dari pada ini itu saya aku kamu kita kalian kami nya juga sudah akan bisa ada tidak nggak gak nah guys nih ya sih dong coba mau buat lagi semua seluruh hari
@@ -33,8 +32,11 @@ export function phrases(words) {
   close();
   // a scrap of a phrase goes with its neighbour
   for (let i = 0; i < out.length; i++) {
-    const p = out[i], short = p.length < 3 || p.at(-1).e - p[0].s < 0.9, next = out[i + 1];
-    if (short && next && p.length + next.length <= 12) { out.splice(i, 2, [...p, ...next]); i--; }
+    const p = out[i], short = p.length < 3 || p.at(-1).e - p[0].s < 0.9, next = out[i + 1], was = out[i - 1], ends = (g) => /[.?!]$/.test(g.at(-1).w);
+    // "..., hasilnya begini." and "Caranya gampang." belong to what was said before them; "Jangan A, pilih B." is one thought, and one picture
+    if (short && was && ends(p) && was.length + p.length <= 12) { out.splice(i - 1, 2, [...was, ...p]); i -= 1; }
+    else if (/^(jangan|bukan|don.?t|not)$/i.test(plain(p[0].w)) && !ends(p) && next && p.length + next.length <= 12) { out.splice(i, 2, [...p, ...next]); }
+    else if (short && next && p.length + next.length <= 12) { out.splice(i, 2, [...p, ...next]); i--; }
     else if (short && !next && i && out[i - 1].length + p.length <= 12) { out.splice(i - 1, 2, [...out[i - 1], ...p]); break; }
   }
   return out;
@@ -59,10 +61,13 @@ const js = (s) => `'${String(s).replaceAll('\\', '\\\\').replaceAll("'", "\\'")}
 /** What a phrase could show, as code. files: attachments not used yet, in the order the user added them; objects: those not shown yet. */
 function picture(words, brands, files, objects, subject) {
   const line = words.map((w) => w.w).join(' '), keys = words.map((w) => plain(w.w));
-  const file = files.findIndex((f) => plain(f.file.replace(/\.\w+$/, '')).length > 2 && f.file.toLowerCase().split(/[^a-z0-9]+/).some((part) => part.length > 3 && keys.includes(part)));
+  const asks = /\b(tulis|ketik|prompt|minta|write|type|ask)\b/i.test(line), file = files.findIndex((f) => !isSound(f.file) && !(asks && f.kind === 'image') && plain(f.file.replace(/\.\w+$/, '')).length > 2 && f.file.toLowerCase().split(/[^a-z0-9]+/).some((part) => part.length > 3 && keys.includes(part)));
+  const tune = files.findIndex((f) => isSound(f.file)), pictures = files.some((f) => !isSound(f.file)), hear = words.find((w) => (pictures ? /^(dengar\w*|lagu\w*|musik\w*|listen|hear|song|music)$/i : /^(dengar\w*|hasil\w*|begini|listen|hear|result)$/i).test(plain(w.w)));
+  if (tune >= 0 && hear) return { use: 'song', code: `song(${js(files.splice(tune, 1)[0].file)}, { when: ${js(plain(hear.w))} })` };
   const point = /\b(lihat|liat|cek|buka|hasil\w*|begini|tampil\w*|look|see|open|check|here|result)\b/i.test(line);
-  if (files.length && (file >= 0 || point)) {
-    const f = files.splice(Math.max(0, file), 1)[0];
+  const next = file >= 0 ? file : files.findIndex((f) => !isSound(f.file));
+  if (next >= 0 && (file >= 0 || point)) {
+    const f = files.splice(next, 1)[0];
     const opts = [...(f.title ? [`focus: [[${js(f.title)}, ${js(words[0].w.replace(/[^\p{L}\p{N}]+$/u, ''))}]]`] : []), ...(brands.length ? [`badges: [${js(brands[0].id)}]`] : [])];      // points at its title for now
     return { use: 'slab', code: `slab(${js(f.file)}${opts.length ? `, { ${opts.join(', ')} }` : ''})` };
   }
@@ -72,16 +77,19 @@ function picture(words, brands, files, objects, subject) {
     return { use: 'calendar', code: `calendar(${day}, ${js(words[month].w.replace(/[^\p{L}]/gu, ''))}${year ? `, ${year}` : ''}, { when: ${js(day)} })` };
   }
   // several products round the one the video is about, or round a robot when that is one of them
+  // "Gemini nyambung ke Gmail dan Google Docs": the one that does it stands in the middle. "ChatGPT, Claude, atau Gemini" is a list
+  const first = brands[0]?.said.split(' ').length, does = brands.length > 2 && brands[0].at < 2 && !/[,;]$/.test(words[first - 1].w);
+  if (does) return { use: 'hub', code: `hub(${js(brands[0].id)}, [${brands.slice(1, 8).map((b) => js(b.id)).join(', ')}])` };
   if (brands.length > 1) return { use: 'hub', code: `hub(${js(!subject || brands.some((b) => b.id === subject) ? 'robot' : subject)}, [${brands.slice(0, 7).map((b) => js(b.id)).join(', ')}])` };
-  if (brands.length) return { use: 'tile', idle: true, code: `tile(${js(brands[0].id)})` };
+  const pose = objects.findIndex((o) => o.id.startsWith('clawd-') && o.words.some((w) => keys.includes(w)));      // the mascot does what is said, where its logo would only stand
+  if (brands.length && !(pose >= 0 && /^claude/.test(brands[0].id))) return { use: 'tile', idle: true, code: `tile(${js(brands[0].id)})` };
   const kinds = [...new Set(keys.filter((k) => FILES.has(k)))];
   if (kinds.length) return { use: 'files', code: `files([${kinds.slice(0, 6).map((k) => js(k.toUpperCase())).join(', ')}])` };
   const reset = words.find((w) => /^(reset|kuota|limit|quota)/i.test(w.w));
   if (reset) return { use: 'meter', code: `meter({ from: 0.05, to: 1, when: ${js(plain(reset.w))} })` };
   const telling = keys.filter((k) => k.length > 2 && !SMALL.has(k)), at = objects.findIndex((o) => telling.includes(o.id) || o.words.some((w) => telling.includes(w))), [thing] = at < 0 ? [] : objects.splice(at, 1);
   if (thing) return { use: 'object', idle: true, code: `object(${js(thing.id)}, { when: ${js(telling.find((k) => k === thing.id || thing.words.includes(k)))} })` };
-  const icon = rankIcons(telling.filter((k) => k.length > 4))[0];
-  return icon?.score >= 3 ? { use: 'tile', idle: true, code: `tile(${js(icon.id)})` } : null;
+  return null;
 }
 
 /** The text of a phrase, its one or two weighty words in bold. */
@@ -112,8 +120,9 @@ function chaptersOf(groups) {
 /** The source of a scenes.js. attachments: [{file, kind, title}], the files of assets/media/attachments.json and the largest words on each. objects, mascots: [{id, words}];
  *  the mascot is Claude Code's, so it only comes into a video that is about Claude. */
 export function draftScenes(words, attachments = [], objects = [], mascots = []) {
-  const files = attachments.filter((a) => a.kind !== 'text'), left = [...(named(words).some((b) => /^claude/.test(b.id)) ? mascots : []), ...objects], used = new Set(), ids = new Set();
-  const groups = phrases(words), list = chaptersOf(groups), subject = named(words)[0]?.id, room = Math.ceil(groups.length / 8);
+  const files = attachments.filter((a) => a.kind !== 'text'), left = [...(named(words).some((b) => /^claude/.test(b.id)) ? [...mascots].sort((a, b) => (a.id === 'clawd') - (b.id === 'clawd')) : []), ...objects.filter((o) => ALONE.has(o.id)).map((o) => ({ ...o, words: ALONE.get(o.id) }))], used = new Set(), ids = new Set();
+  const groups = phrases(words), list = chaptersOf(groups), often = (id) => groups.filter((g) => named(g).some((b) => b.id === id)).length, [lead, ...rivals] = named(words).map((b) => b.id), subject = rivals.some((id) => often(id) >= often(lead) && often(lead) > 1) ? undefined : lead, room = Math.ceil(groups.length / 8);
+  const about = named(words).some((b) => /^claude/.test(b.id)), does = (group) => { const hit = about && mascots.flatMap((m) => { const w = group.map((x) => plain(x.w)).find((k) => m.words.includes(k)); return w && m.id !== 'clawd' ? [`'${m.id}' ("${w}")`] : []; })[0]; return hit ? `, or a screen with the mascot that does it: slab(..., { guest: ${hit.replace(/ \(.*/, '')} })` : ''; };
   let idle = 0, before = false;                                                 // things that only stand there: few, and never two in a row (rules() in plan.js)
   const scenes = groups.map((group, i) => {
     const brands = named(group), n = list?.at.indexOf(i) ?? -1;
@@ -127,7 +136,7 @@ export function draftScenes(words, attachments = [], objects = [], mascots = [])
     const base = plain(group.map((w) => plain(w.w)).filter((k) => k.length > 3 && !SMALL.has(k))[0] ?? '').replace(/^\d+/, '').normalize('NFKD').replace(/[^a-z0-9]/g, '') || `bagian${i + 1}`;
     let id = base; for (let n = 2; ids.has(id); n++) id = `${base}-${n}`;
     ids.add(id);
-    return `  { id: ${js(id)}, say: \`${pages(group).map((p) => say(p, brands)).join('\n      ---\n      ')}\`${show ? `, show: ${show.code}` : ''} },${empty ? '      // what shows this sentence? see "What to show"' : ''}`;
+    return `  { id: ${js(id)}, say: \`${pages(group).map((p) => say(p, brands)).join('\n      ---\n      ')}\`${show ? `, show: ${show.code}` : ''} },${!show && n < 0 ? `      // what shows this sentence? perhaps: ${propose(group.map((w) => w.w).join(' '))}${does(group)}` : ''}`;
   });
   return `import { ${[...used].sort().join(', ') || 'slab'} } from './slab.js';\n\nexport const scenes = [\n${scenes.join('\n')}\n];\n`;
 }

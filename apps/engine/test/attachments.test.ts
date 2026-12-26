@@ -30,6 +30,7 @@ describe("material attached to a new edit", () => {
     ff("-f", "lavfi", "-i", "color=s=90x160:r=30:d=1", at("take.mp4"));
     ff("-f", "lavfi", "-i", "color=s=128x80:r=30:d=2", at("screen.mov"));
     ff("-f", "lavfi", "-i", "color=s=64x40", "-frames:v", "1", at("shot.png"));
+    ff("-f", "lavfi", "-i", "sine=f=440:d=3", at("tune.mp3"));
     writeFileSync(at("app.ts"), "const a = 1;\n");
     await bootEngine();
   });
@@ -51,6 +52,17 @@ describe("material attached to a new edit", () => {
     expect(readdirSync(media).sort()).toEqual(["Rekaman-Layar-25-Des.mov", "app.ts", "attachments.json", "evil-2.png", "evil.png"]);
     expect(readFileSync(path.join(projectDir, "raw/take.mp4"))).toEqual(readFileSync(at("take.mp4")));
     expect(readdirSync(at("workspace/edits/_uploads")).filter((d) => d.startsWith("attach-"))).toEqual([]);
+  });
+
+  it("takes a song that is talked about, and tells the agent it is not the voice", async () => {
+    const res = await post({}, [file("tune.mp3", "Lagu Hujan.mp3")]);
+    expect(res.status).toBe(201);
+    const { projectDir } = await res.json();
+    const [song] = JSON.parse(readFileSync(path.join(projectDir, "assets/media/attachments.json"), "utf8")).attachments;
+    expect(song).toMatchObject({ file: "Lagu-Hujan.mp3", kind: "audio" });
+    expect(song.duration).toBeCloseTo(3, 0);
+    expect(describeMaterial({ attachments: [song], missed: [], notes: "" })).toMatch(/Lagu-Hujan\.mp3 \(song or sound, 3[\d.]* s: it is talked about, it is not the voice/);
+    expect((await post({}, [new File(["no sound"], "x.mp3")])).status).toBe(400);
   });
 
   it("accepts a single attachment and an edit without any", async () => {

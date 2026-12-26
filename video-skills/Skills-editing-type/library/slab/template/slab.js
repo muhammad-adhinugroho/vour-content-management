@@ -14,6 +14,7 @@
  *  badges: [mark, mark] at the top left and bottom right corner · crack: when, the slab breaks like glass
  *  from: 'clawd-typing' or 'github': who it belongs to or who works on it, standing above on a line
  *  guest: 'clawd-typing' or [object, when], an object that stands on the lower right corner
+ *  A picture without focus, select or zoom is shown whole, whatever its shape: what an AI made, a photo, a drawing.
  *  recordings: from (second to start at), speed */
 export const slab = (what, o = {}) => ({ kind: 'slab', ...(typeof what === 'string' ? { file: what } : what), ...o });
 /** lines: ['const a = 1', ['say(a)', when]]. The first are there, the others typed one after another or on their word.
@@ -62,9 +63,12 @@ export const prompt = (text, o = {}) => ({ kind: 'prompt', text, ...o });
  *  what comes later stays blurred. A timeline has done too. */
 export const cards = (list, o = {}) => ({ kind: 'cards', list, ...o });
 /** The same thing twice, the second better: before and after, without and with. Each is {title, note, text, mark}, note is a number
- *  or a short word at its right; the second one lands on `when`, dark. Texts and numbers from an attachment or as they are said. */
+ *  or a short word at its right; the second one lands on `when`, dark. Texts and numbers from an attachment or as they are said.
+ *  Two pictures instead of texts: versus({title: 'Prompt biasa', picture: 'a.png'}, {title: 'Prompt lengkap', picture: 'b.png'}, {when}).
+ *  Without a number or a picture both texts are written out, the same ordinary task done both ways: "faster" shows nothing. */
 export const versus = (before, after, o = {}) => ({ kind: 'versus', before, after, ...o });
-/** A conversation. chat([['me', 'the question'], ['claude', 'the answer', when]]): 'me' stands at the right, a logo at the left. */
+/** A conversation. chat([['me', 'the question'], ['claude', 'the answer', when]]): 'me' stands at the right, a logo at the left.
+ *  A message can be a picture the user attached, shown whole: ['openai', 'hasil.png', when], what came out of the prompt above it. */
 export const chat = (list, o = {}) => ({ kind: 'chat', list, ...o });
 /** A spreadsheet that works: sheet({name: 'biaya.xlsx', head: ['Pos', 'Biaya'], rows: [['Sewa', 1200000]], total: ['Total', '=SUM(B2:B2)'],
  *  when: 'rumus', done: 'jalan'}). The formula is typed from `when` on, at `done` its real result stands there. */
@@ -72,6 +76,10 @@ export const sheet = (o) => ({ kind: 'sheet', ...o });
 /** A web page that is designed before your eyes. It starts as the page every AI makes; type, color and layout each say on which word
  *  that part changes. title: a few words for its headline. same: 3 shows three of them that look alike, and nothing changes. */
 export const site = (title, o = {}) => ({ kind: 'site', title, ...o });
+/** A song or a sound the user attached: it is heard from `when` to the end of the scene, soft under the voice and full where the voice
+ *  is silent, while its real waveform runs along. song('lagu.mp3', {title: 'Hujan sore', when: 'begini', cover: 'cover.png'}).
+ *  cover: a picture or an object, headphones when there is none · from: the second of the song to start at. */
+export const song = (file, o = {}) => ({ kind: 'song', file, ...o });
 /** File cards: files(['PDF', 'EPUB']) */
 export const files = (names, o = {}) => ({ kind: 'files', names, ...o });
 /** Bars with the numbers that are said: bars([['Claude', 80, when], ['GPT', 72]], {unit: '%'}) */
@@ -104,6 +112,11 @@ export const draw = (paint, o = {}) => ({ kind: 'draw', paint, w: 600, h: 400, .
 /* ------------------------------------------------------------ times, sizes and sounds of each picture (no page needed) */
 
 const isPair = (x) => Array.isArray(x);
+/** The name of a picture, of a sound. */
+const isShot = (x) => typeof x === 'string' && /^\S+\.(png|jpe?g|webp)$/i.test(x);
+export const isSound = (x) => typeof x === 'string' && /\.(mp3|wav|m4a|aac|flac|ogg)$/i.test(x);
+/** A picture that nobody reads from and that is not moved in on: it is shown whole. */
+export const isWhole = (v, m) => Boolean(v.file && m?.w && !m.phone && !m.narrow && !v.focus && !v.select && !v.zoom && !v.click && v.h === undefined && (m.video || (m.lines?.length ?? 0) < 8));
 const asItem = (x) => (isPair(x) ? { mark: x[0], when: x[1], ...(x[2] ?? {}) } : typeof x === 'object' ? { ...x } : { mark: x });
 /** A step of a chain that is a plate with words on it, and one that is the mascot itself. */
 export const plateOf = (mark) => /^card:(.+)$/s.exec(mark)?.[1] ?? null;
@@ -259,7 +272,8 @@ export const KINDS = {
     media: (v) => (v.file ? [v.file] : []),
     size(v, media) {
       const w = v.w ?? 864, top = v.from ? ABOVE : 0, m = media[v.file] ?? { w: 16, h: 9 };
-      const h = v.h ?? (v.window === 'repo' ? (v.facts?.length ? 460 : 340) : v.window ? Math.max(330, Math.min(620, 130 + v.lines.length * 62)) : Math.round(Math.max(380, Math.min(560, (w * m.h) / m.w))));
+      if (isWhole(v, m)) { const k = Math.min((w - 16) / m.w, 884 / m.h); return { w: Math.round(m.w * k) + 16, h: Math.round(m.h * k) + 16 + top }; }
+      const h = v.h ?? (v.window === 'repo' ? (v.facts?.length ? 460 : 340) : v.window ? Math.max(330, Math.min(620, 130 + v.lines.length * 62 + (v.guest && v.lines.some((l) => String(isPair(l) ? l[0] : l).length > 21) ? 160 : 0))) : Math.round(Math.max(380, Math.min(560, (w * m.h) / m.w))));
       return { w, h: h + top };
     },
     sounds: (v) => [
@@ -347,14 +361,26 @@ export const KINDS = {
   versus: {
     time: (v, c) => ({ ...v, t: due(v.when, c, `the card "${v.after.title}"`, [v.after.title]) }),
     marks: (v) => [v.before.mark, v.after.mark].filter(Boolean),
-    size(v) { const [a, b] = [v.before, v.after].map((x) => 128 + (x.text ? linesOf(x.text, 38, 764) * 50 + 26 : 0)); return { w: 864, h: a + 38 + b, a, b }; },
+    media: (v) => [v.before.picture, v.after.picture].filter(Boolean),
+    size(v, media = {}) {
+      const both = [v.before, v.after], shot = (x, w) => { const m = media[x.picture] ?? { w: 1, h: 1 }; return Math.round((w * m.h) / m.w); };
+      if (both.every((x) => x.picture && shot(x, 100) > 84)) { const high = Math.min(700, Math.max(...both.map((x) => shot(x, 386)))); return { w: 864, h: 132 + high, beside: true, high }; }      // upright: side by side
+      const [a, b] = both.map((x) => 128 + (x.picture ? Math.min(430, shot(x, 832)) + 4 : x.text ? linesOf(x.text, 38, 764) * 50 + 26 : 0)); return { w: 864, h: a + 38 + b, a, b };
+    },
     sounds: (v) => [[v.t, 'drop']],
   },
   chat: {
     most: { list: 5 },
-    time: (v, c) => ({ ...v, list: v.list.map(([who, text, w], i) => ({ who, text, t: i || w !== undefined ? due(w, c, `the message "${text}"`, [text], "[who, text, 'kata']") : c.start - 1 })) }),
+    time: (v, c) => ({ ...v, list: v.list.map(([who, text, w], i) => ({ who, text, t: i || w !== undefined ? due(w, c, `the ${isShot(text) ? 'picture' : 'message'} "${text}"`, isShot(text) ? [] : [text], "[who, text, 'kata']") : c.start - 1 })) }),
     marks: (v) => [...new Set(v.list.map(([who]) => who).filter((w) => w !== 'me'))],
-    size(v) { const rows = v.list.map(({ text }) => { const lines = linesOf(text, 44, 572), h = lines * 54 + 52; return { h, w: lines > 1 ? 660 : Math.min(660, Math.round(broad(text) * 44 + 92)) }; }); return { w: 864, h: rows.reduce((s, r) => s + r.h + 28, -28), rows }; },
+    media: (v) => v.list.map(([, text]) => text).filter(isShot),
+    size(v, media = {}) {
+      const rows = v.list.map(({ text }) => {
+        if (isShot(text)) { const m = media[text] ?? { w: 1, h: 1 }, k = Math.min(600 / m.w, 560 / m.h); return { shot: true, w: Math.round(m.w * k) + 20, h: Math.round(m.h * k) + 20 }; }
+        const lines = linesOf(text, 44, 572), h = lines * 54 + 52; return { h, w: lines > 1 ? 660 : Math.min(660, Math.round(broad(text) * 44 + 92)) };
+      });
+      return { w: 864, h: rows.reduce((s, r) => s + r.h + 28, -28), rows };
+    },
     sounds: (v) => v.list.map((m) => [m.t, 'item']),
   },
   sheet: {
@@ -379,7 +405,7 @@ export const KINDS = {
   },
   notes: {
     most: { list: 4 },
-    time: (v, c) => ({ ...v, list: v.list.map((n, i) => ({ ...n, t: i || n.when !== undefined ? due(n.when, c, `the notification "${n.title ?? n.text}"`, [n.title, n.text]) : c.start - 1 })) }),
+    time: (v, c) => ({ ...v, list: v.list.map((n, i) => ({ ...n, ...(i ? { t: due(n.when, c, `the notification "${n.title ?? n.text}"`, [n.title, n.text]) } : alone(n.when === undefined ? c.start : c.at(n.when), c)) })) }),
     marks: (v) => v.list.map((n) => n.mark).filter(Boolean),
     size: (v) => ({ w: 864, h: 250 + (v.list.length - 1) * 34 }),
     sounds: (v) => v.list.slice(1).map((n) => [n.t, 'drop']),
@@ -412,6 +438,13 @@ export const KINDS = {
     time(v, c) { const keys = keysOf(v, c); return { ...v, keys, sent: keys.at(-1) + 0.25 }; },
     size: (v) => ({ w: 880, h: v.text.length > 60 ? 420 : 330 }),
     sounds: (v) => [[v.keys[0], 'type'], [v.sent, 'click']],
+  },
+  song: {
+    time: (v, c) => ({ ...v, t: due(v.when, c, `the song "${v.file}"`, v.title ? [v.title] : []), end: c.end }),
+    marks: (v) => (isShot(v.cover) ? [] : [v.cover ?? 'headphones']),
+    media: (v) => [v.file, ...(isShot(v.cover) ? [v.cover] : [])],
+    size: () => ({ w: 864, h: 560 }),
+    sounds: (v) => [[v.t, 'click']],
   },
   files: {
     most: { names: 6 },
@@ -525,6 +558,7 @@ const FORM = {
   cards: ["cards([{ mark: 'microsoft-word', title: 'Word', text: 'bikin dan edit' }], { from: 'clawd' })", ['list'], 'from secret done'],
   versus: ["versus({ title: 'Manual', text: '...' }, { title: 'Pakai AI', text: '...' }, { when: 'kata' })", ['before', 'after'], 'when'],
   chat: ["chat([['me', 'the question'], ['claude', 'the answer', 'kata']])", ['list'], ''],
+  song: ["song('lagu.mp3', { title: 'Hujan sore', when: 'kata' })", ['file'], 'title when cover from'],
   sheet: ["sheet({ head: ['Pos', 'Biaya'], rows: [['Sewa', 1200000]], total: ['Total', '=SUM(B2:B2)'], when: 'kata' })", ['head', 'rows', 'total'], 'name when done'],
   site: ["site('Kopi pagi', { type: 'kata', color: 'kata', layout: 'kata' })", ['title'], 'type color layout same'],
   phones: ["phones(['a.png', 'b.mp4'])", ['files'], 'speed'],
@@ -547,6 +581,7 @@ const FORM = {
 };
 const LISTS = ['around', 'items', 'under', 'steps', 'list', 'files', 'names', 'rows', 'head', 'total', 'focus', 'select', 'zoom', 'badges', 'tags', 'facts', 'lines', 'columns', 'points', 'words', 'texts'];
 const MONTH = /^(jan|feb|mar|apr|mei|may|jun|jul|agu|aug|sep|okt|oct|nov|des|dec)/i;
+const CARD = ['title', 'note', 'text', 'picture', 'mark'], WIDTH = 38;
 const SCENE = 'id say show cut corners ghost grid label'.split(' ');
 /** Everything that is wrong with how the scenes are written, in words that say how it is written right. */
 export function misspelt(scenes) {
@@ -555,6 +590,7 @@ export function misspelt(scenes) {
     const say = (why) => out.push(`scene "${sc?.id ?? `number ${i + 1}`}": ${why}`);
     if (!sc || typeof sc !== 'object') return say('is not a scene. Write { id: \'a-name\', say: `the words`, show: ... }.');
     if (typeof sc.say !== 'string') return say('has no words. say: `the words that are heard during it`.');
+    const line = /(?:^|\s)(-{4,}|={4,}|==)(?=\s|$)/.exec(sc.say); if (line) say(`"${line[1]}" would stand on the screen. A new text is ---, the place of the picture ===, each on a line of its own.`);
     if (!sc.id) say('has no id. Give it a short name of its own.'); else if (ids.has(sc.id)) say('this id is used twice.');
     ids.add(sc.id);
     for (const k of Object.keys(sc)) if (!SCENE.includes(k)) say(`a scene has no "${k}". It has: ${SCENE.slice(0, -1).join(', ')}. What belongs to the picture goes into its own { }.`);
@@ -582,9 +618,20 @@ export function misspelt(scenes) {
     if (v.kind === 'compare' && (v.columns.length < 2 || v.rows.some((x) => !isPair(x) || !isPair(x[1]) || x[1].length !== v.columns.length || x[1].some((y) => typeof y !== 'string')))) return bad(`two or three columns, and every row is [title, [one cell for each column], word]. A cell is 'v', 'x' or a short word.`);
     if (v.kind === 'guess' && (v.words.length < 2 || v.words.some((x) => typeof x !== 'string'))) return bad('two or three words in quotes, the one it takes first.');
     if (v.kind === 'calendar' && !MONTH.test(String(v.month))) return bad(`"${v.month}" is not a month. A calendar is for a date that is said; for "minggu ini" show what is done in it.`);
+    const blank = JSON.stringify(v, (k, x) => (typeof x === 'function' ? undefined : x)).match(/"<([^<>"]{6,})>"/);
+    if (v.kind === 'prompt' && /(\.\.\.|…)\s*$/.test(v.text)) return say(`prompt: "${v.text}" leaves out what matters. Type a real one, an ordinary task from beginning to end.`);
+    if (blank && !v.window) return say(`${v.kind}: "<${blank[1]}>" is a blank. Write what stands there, in the language of the voice.`);
     const written = [...(v.list ?? []), ...(v.steps ?? []), ...(v.around ?? []), ...(v.items ?? [])].flatMap((x) => (typeof x === 'string' ? [x] : isPair(x) ? [x[0], x[2]?.label] : [x?.title, x?.label])).filter((x) => typeof x === 'string').map((x) => x.replace(/^(card|text):/, '')), blanks = written.filter((x) => /^(kata|poin|point|langkah|step|item|data|contoh|hasil|fitur|word|example)\s*[0-9a-c]$/i.test(x));
     if (blanks.length > 1) say(`${v.kind}: "${blanks.slice(0, 2).join('", "')}" say nothing. Write what they are: a real word, a real step, a real example.`);
-    if (v.kind === 'versus' && !(v.before.title && v.after.title)) return bad('both have a title.');
+    if (v.kind === 'versus') {
+      const both = [v.before, v.after], other = both.flatMap((x) => Object.keys(x ?? {})).find((k) => !CARD.includes(k)), claims = (x) => !x.picture && x.note === undefined && String(x.text ?? '').trim().split(/\s+/).length < 4;
+      if (!both.every((x) => x?.title)) return bad('both have a title.');
+      if (other) return bad(`a card has no "${other}", only ${CARD.join(', ')}.`);
+      if (both.every(claims)) return say(`versus: "${v.before.text ?? v.before.title}" and "${v.after.text ?? v.after.title}" only claim it. Write out the same ordinary task done both ways, a whole line each, so the viewer sees the difference: { title: '${v.before.title}', text: 'Salin isi email ke tabel, satu per satu' }.`);
+    }
+    if (v.kind === 'song' && !isSound(v.file)) return bad('it plays a sound of assets/media, an mp3, wav or m4a the user attached.');
+    if (v.kind === 'slab' && isSound(v.file)) return say(`${v.file} is a sound. show: song('${v.file}', { title: '...', when: 'kata' }).`);
+    if (v.window && v.window !== 'repo') { const long = v.lines.map((x) => String(isPair(x) ? x[0] : x)).find((x) => x.length > WIDTH); if (long) return say(`${v.window}: "${long}" has ${long.length} characters, a phone shows ${WIDTH} in a line. Break it into two lines or shorten it.`); }
     const twice = (v.kind === 'cards' || v.kind === 'notes' || v.kind === 'timeline') && v.list.find((x) => /^text:.{4,}/.test(x.mark ?? ''));
     if (twice) return say(`${v.kind}: "${twice.mark.slice(5)}" beside the title says it twice. Leave the mark out, or take an object or a logo.`);
     if (v.kind === 'cards' && v.list.length < 2) return say('cards: one card alone only repeats the sentence under it. Put all the points into one list and keep it from scene to scene: done: 0, then done: 1, done: 2. Or show the thing itself.');

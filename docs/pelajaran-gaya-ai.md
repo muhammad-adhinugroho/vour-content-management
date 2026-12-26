@@ -97,6 +97,32 @@ Diuji dengan enam naskah: sejarah AI, cara kerja, tips prompt, perbandingan apli
 | Kepala robot terpotong di sudut layar | `corners` memotong isinya dengan sengaja | `corners` hanya untuk logo atau `'?'` | `scripts/build.mjs` |
 | Satu kartu yang mengulang teks di bawahnya, tiga kali | Tidak ada daftar yang bertahan antaradegan | Semua poin dalam satu daftar yang terus tampil: `done` | `misspelt()` |
 
+## Gambar yang biasa saja, hasil buatan AI, dan pose maskot
+
+| Yang terlihat | Sebab aslinya | Aturan | Penjaga |
+|---|---|---|---|
+| Papan target untuk "pilih sesuai kerjaan", robot menggeleng untuk "ngambil kerjaan", siluet orang untuk "kirim ke orang tua" | Benda sendirian boleh asal tidak terlalu banyak; tidak ada yang memeriksa artinya | Benda sendirian hanya bila ia memang hal yang diucapkan (`ALONE`: kado, buku, HP, dan sejenisnya). Tanda untuk sebuah gagasan ditolak | `strays()` di `scripts/build.mjs`, `ALONE` di `scripts/env.mjs` |
+| Setelah ditolak, model memilih benda lain yang sama lemahnya | Pesannya hanya menyebut daftar jenis gambar | Pesan membawa gambar pengganti yang bisa disalin, dengan kata dari kalimat itu; bagian `< >` yang belum diisi ditolak | `propose()` di `template/plan.js`, `misspelt()` |
+| Draf otomatis memakai tas kerja untuk "kerjaan" | Draf memilih benda dari satu kata | Draf hanya memakai benda dari `ALONE`; kalimat lain mendapat usulan gambar | `scripts/draft.mjs` |
+| "Kerja manual" lawan "Lebih cepat" | Kartu perbandingan boleh berisi slogan | Perbandingan memuat contoh tugas yang sama, angka, atau gambar | `misspelt()` |
+| Kotak prompt kosong hampir dua detik, kode terlalu kecil | Hanya saran, jadi dilewati | Menjadi aturan | `rules()`, `misspelt()` |
+| Gambar hasil AI terpotong di papan, atau diganti teks "Ini gambarnya" | Papan selalu 380-560 px tingginya, dan percakapan hanya menerima teks | Gambar yang tidak dibaca tampil utuh; hasil bisa menjadi jawaban di `chat` atau berdampingan di `versus` | `isWhole()` di `template/slab.js` |
+| Topik musik hanya punya gambar headphone | Lagu tidak bisa dilampirkan maupun diperdengarkan | `song` memutar lagu lampiran dengan gelombang aslinya, pelan di bawah suara. Jeda 2 detik atau lebih dibiarkan untuknya | `played()` di `scripts/mix.py`, `tighten()` di `scripts/voice.py` |
+| Hasil yang dilampirkan pengguna tidak muncul di video | Hanya saran | Gambar, rekaman, dan lagu lampiran harus tampil | `scripts/build.mjs` |
+| Maskot yang sama terus, atau pose yang tidak sesuai kalimatnya | Panduan hanya menunjuk ke gambar daftar pose, dan model murah tidak selalu melihatnya | Panduan menulis setiap pose dan artinya; pose yang tidak ada di kalimat ditolak dan yang cocok disebutkan | `strays()` |
+| "Jeda 3 detik" di naskah hanya 1,6 detik di rekaman, lalu ikut dipotong | Suara buatan memendekkan jeda, dan perapih jeda memotong sisanya | Jeda yang tertulis di naskah dipenuhi panjangnya oleh alat | `rests()` di `scripts/voice.py` |
+| "12 tests passed" di terminal, padahal tidak ada yang dijalankan | Hanya grafik yang diperiksa angkanya | Angka di keluaran terminal juga harus diucapkan atau ada di lampiran | `scripts/build.mjs` |
+| Daftar jernih di satu adegan lalu buram lagi di adegan berikutnya, atau poin terakhir tidak pernah jernih | `done` ditulis per adegan, tidak ada yang melihat daftarnya sebagai satu kesatuan | Daftar yang berlanjut buram sejak adegan pertama dan jernih semua di adegan terakhir | `makePlan()` dan `rules()` di `template/plan.js` |
+| "2 jam" di penghitung dan "dua jam" di teks | Yang dibandingkan hurufnya, bukan angkanya | Satu angka tampil satu kali, juga bila dieja | `scripts/build.mjs` |
+| Video dibuka dengan teks saja | Panduan memintanya, tidak ada yang menolak | Adegan pertama selalu punya gambar | `scripts/build.mjs` |
+| Layar hampir kosong saat jawaban di percakapan belum keluar | Tempatnya sudah dipesan, isinya belum boleh terlihat | Tiga titik "sedang mengetik" sampai jawabannya datang | `chat` di `template/visuals.js` |
+| Kartu "Satu syarat" baru muncul di kata terakhir, jadi 2,5 detik hanya ada teks | Hanya gambar buatan tangan yang diperiksa isinya di awal adegan | Semua gambar sudah ada paling lambat 0,8 detik setelah potongan; yang belum disebut tampil buram | `start()` di `template/stage.js` |
+| "Alat musik" jernih saat "aplikasi musik" diucapkan | "musiknya" tidak dikenali sebagai "musik", jadi dipakai kata yang lebih awal | Akhiran -nya, -mu, -ku dikenali | `moments()` di `template/plan.js` |
+| "3 jam" lawan "15 menit" dan "dua kali lebih cepat" di kartu perbandingan, padahal tidak ada yang mengukurnya | Hanya angka di grafik dan terminal yang diperiksa | Ukuran di kartu (waktu, persen, harga), angka beserta satuannya, juga harus diucapkan atau ada di lampiran | `scripts/build.mjs` |
+| Tanda `---` ikut tampil di layar | Hanya dikenali bila berdiri di barisnya sendiri; di tengah kalimat dianggap kata | Dikenali juga di tengah baris; bentuk lain yang mirip ditolak | `readSay()` di `template/plan.js`, `misspelt()` |
+| Gembok di tengah diagram, maskot memakai logonya sendiri | Pusat diagram dan lencana tidak diperiksa | Yang di tengah adalah yang dibicarakan; maskot sudah berarti Claude Code | `strays()` |
+| DeepSeek membaca kode empat menit sebelum mulai | Keluaran perintah tidak menyebut langkah berikutnya | Setiap perintah menutup dengan langkah berikutnya | `draft` di `scripts/slab.mjs` |
+
 ## Menambah pelajaran
 
 Tambah satu baris hanya bila sebabnya sudah terbukti dan penjaganya sudah ada. Pemeriksa baru harus menangkap kesalahan aslinya yang dimunculkan kembali, dan tidak menuduh `examples/` serta video yang sudah benar. Kalau tidak bisa diperiksa mesin, tulis sebagai langkah di "Before you hand it over" pada `originals/slab/SKILL.upstream.md`.

@@ -3,7 +3,8 @@
     python mix.py <project dir> --kit <EditKit> --pack <71 SFX PACK> [--music file] [--music-db -24]
                   [--sfx full|soft|none] [--lufs -14]
 
-Reads work/voice.wav and work/cues.json ([{"t", "k"}], written by the build), writes work/mix.wav.
+Reads work/voice.wav, work/cues.json ([{"t", "k"}]) and work/songs.json ([{"file", "t", "end", "from"}], the songs a scene plays),
+both written by the build, and writes work/mix.wav. A song is full where nobody speaks and soft under the voice.
 The effects come from the creator's own kit (assets/EditKit); the pack in the repo stands in when it is not there.
 """
 import argparse, json, os, re, subprocess, sys
@@ -58,6 +59,30 @@ def integrated(path):
     return float(re.findall(r'I:\s+(-?[\d.]+|-inf) LUFS', r.stderr)[-1].replace('-inf', '-99'))
 
 
+def speaking(voice):
+    """How much the voice is heard at each sample, 0 to 1: it opens 0.12 s before a word and closes softly after it."""
+    step = SR // 100
+    level = np.sqrt((voice[:len(voice) // step * step].reshape(-1, step) ** 2).mean(1))
+    if not len(level) or level.max() < 1e-4:
+        return np.zeros(len(voice), np.float32)
+    on = np.convolve((level > level.max() * 0.06).astype(np.float32), np.ones(41), 'same') > 0        # the breath between two words is not silence
+    soft = np.convolve(np.pad(on.astype(np.float32), 12, 'edge'), np.ones(25) / 25, 'valid')
+    return np.interp(np.arange(len(voice)) / step, np.arange(len(soft)) + 0.5, soft).astype(np.float32)
+
+
+def played(s, n, speech):
+    """One song from its second `from`, as loud as the voice where nobody speaks and 14 dB softer under it."""
+    at, long = int(s['t'] * SR), int(max(0, min(n / SR, s['end'] + 0.25) - s['t']) * SR)
+    x = decode(s['file'])[int(s.get('from', 0) * SR):][:long]
+    if not len(x):
+        return at, x
+    x = x * (10 ** (-19 / 20) / (np.sqrt((x ** 2).mean()) + 1e-9))
+    x *= (10 ** (-14 * speech[at:at + len(x)] / 20))[:, None]
+    up, down = min(len(x), int(0.05 * SR)), min(len(x), int(0.45 * SR))
+    x[:up] *= np.linspace(0, 1, up, dtype=np.float32)[:, None]; x[-down:] *= np.linspace(1, 0, down, dtype=np.float32)[:, None]
+    return at, x
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('project'); ap.add_argument('--kit', default=''); ap.add_argument('--pack', default='')
@@ -103,6 +128,13 @@ def main():
         fx = np.tanh(fx / 0.3) * 0.3
     mix = mix + fx
 
+    listed = os.path.join(work, 'songs.json')
+    songs = json.load(open(listed, encoding='utf-8')) if os.path.isfile(listed) else []
+    speech = speaking(voice) if songs else None
+    for s in songs:
+        at, x = played(s, n, speech)
+        mix[at:at + len(x)] += x
+
     if a.music:
         bed = decode(a.music); bed = np.tile(bed, (n // len(bed) + 1, 1))[:n]
         bed *= 10 ** ((-18 + a.music_db) / 20) / (np.sqrt((bed ** 2).mean()) + 1e-9)
@@ -116,7 +148,8 @@ def main():
     gain = a.lufs - level if spoken else 0.0
     subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-y', '-i', raw, '-af', f'volume={gain:.2f}dB,alimiter=limit=0.82:attack=3:release=60:level=false', '-ar', str(SR), '-c:a', 'pcm_s16le', out], check=True)
     os.remove(raw)
-    print(f'mix: {used} effects{", music" if a.music else ""}, {integrated(out):.1f} LUFS' + ('' if spoken else ' (no voice yet)'))
+    extra = (f', {len(songs)} song' + ('s' if len(songs) > 1 else '') if songs else '') + (', music' if a.music else '')
+    print(f'mix: {used} effects{extra}, {integrated(out):.1f} LUFS' + ('' if spoken else ' (no voice yet)'))
 
 
 if __name__ == '__main__':

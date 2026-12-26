@@ -13,6 +13,8 @@ const H = 1920, TOP = 130, MIDDLE = 880;
 let BOTTOM = 1560;
 /** Baseline of a line box that is as high as its font size (Inter Tight). */
 const BASE = 0.864;
+/** The longest a scene may stand without its picture, in seconds. */
+const EMPTY = 0.8;
 const FROM_SIDE = 99, FROM_BELOW = 72;
 const GLYPHS = {
   '*': '<path d="M50 4C54 36 64 46 96 50C64 54 54 64 50 96C46 64 36 54 4 50C36 46 46 36 50 4Z"/>',
@@ -261,8 +263,12 @@ export async function start({ scenes, handle }, data) {
   const at = (t) => { let dim = 0; for (const s of stage) dim = Math.max(dim, frame(s, t)); shade.style.opacity = dim.toFixed(3); icons?.renderAt(t); };
   const clock = { t: 0 }, tl = gsap.timeline({ paused: true });
   tl.to(clock, { t: plan.dur, duration: plan.dur, ease: 'none', onUpdate: () => at(clock.t) }, 0);
-  // a picture drawn by hand is the only one that can leave its scene empty
-  for (const s of stage) if (s.sc.show?.kind === 'draw') { frame(s, s.sc.start + 0.25); if (!seen(s.box.querySelector('.visual'))) s.say('nothing is drawn yet when the scene starts. Show it from the cut and let it act on its word.'); }
+  // a picture that only comes late leaves a hole over the words: it is there soon after the cut, and acts or clears up on its word
+  if (window.__slabInspect) for (const s of stage) {
+    const visual = s.box.querySelector('.visual'), from = s.sc.start, end = Math.min(s.sc.end - 0.1, from + 6); if (!visual) continue;
+    let t = from + 0.2; for (; t < end; t += 0.1) { frame(s, t); if (seen(visual)) break; }
+    if (t - from > EMPTY) s.wrong(`nothing but text is on the screen for ${(t - from).toFixed(1)} s, the picture comes too late. Give what comes first an earlier word, or none: then it is there from the cut.`);
+  }
   if (window.__slabInspect) stage.forEach((s) => { inspect(s, at); watch(s, (t) => frame(s, t)); });                  // only when the build asks: it is not needed to play
   at(0);
   window.__slab = { notes, problems, scenes: plan.scenes.map((sc) => ({ id: sc.id, start: sc.start, end: sc.end, cut: sc.cut })) };

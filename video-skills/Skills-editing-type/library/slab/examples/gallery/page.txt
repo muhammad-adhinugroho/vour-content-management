@@ -1,0 +1,3 @@
+What the page behind the comparison says, as an attached page would come with its text:
+Normal agent: 63 tokens
+Caveman agent: 20 tokens

@@ -7,11 +7,11 @@ import { resolveFfprobeBin } from "../paths";
 
 const execFileAsync = promisify(execFile);
 
-/** Material the user adds to an edit besides the footage: screen recordings, screenshots, code, and pages to show. */
+/** Material the user adds to an edit besides the footage: screen recordings, screenshots, songs, code, and pages to show. */
 export type Attachment = {
   /** File name in the project's assets/media. */
   file: string;
-  kind: "video" | "image" | "text" | "page";
+  kind: "video" | "image" | "audio" | "text" | "page";
   width?: number;
   height?: number;
   duration?: number;
@@ -28,6 +28,8 @@ export class AttachmentError extends Error {}
 
 const VIDEO = [".mp4", ".mov", ".m4v", ".webm"];
 const IMAGE = [".png", ".jpg", ".jpeg", ".webp"];
+/** A song or a sound that is talked about, such as one an AI made. The voice of the edit is uploaded on its own. */
+const AUDIO = [".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg"];
 const TEXT = [
   ".txt", ".md", ".json", ".yaml", ".yml", ".toml", ".csv", ".js", ".mjs", ".ts", ".jsx", ".tsx", ".vue", ".svelte", ".html", ".css", ".scss",
   ".py", ".rb", ".go", ".rs", ".php", ".java", ".kt", ".swift", ".c", ".h", ".cpp", ".cs", ".sql", ".sh", ".diff", ".log",
@@ -56,18 +58,24 @@ export async function checkAttachments(uploads: AttachmentUpload[]): Promise<(At
   const out: (Attachment & { from: string })[] = [];
   for (const { name, path: from } of uploads) {
     const ext = path.extname(name).toLowerCase();
-    const kind = VIDEO.includes(ext) ? "video" : IMAGE.includes(ext) ? "image" : TEXT.includes(ext) ? "text" : null;
-    if (!kind) throw new AttachmentError(`${name} cannot be attached. Use a video, a PNG, JPG or WebP picture, or a text or code file.`);
+    const kind = VIDEO.includes(ext) ? "video" : IMAGE.includes(ext) ? "image" : AUDIO.includes(ext) ? "audio" : TEXT.includes(ext) ? "text" : null;
+    if (!kind) throw new AttachmentError(`${name} cannot be attached. Use a video, a PNG, JPG or WebP picture, a song or sound, or a text or code file.`);
     if (kind === "text") {
       if (statSync(from).size > MAX_TEXT_BYTES || readFileSync(from).includes(0)) throw new AttachmentError(`${name} is not a text file under 1 MB.`);
       out.push({ file: plainName(name, taken), kind, from });
       continue;
     }
-    const args = ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height:format=duration", "-of", "json", from];
+    const args = ["-v", "error", "-select_streams", kind === "audio" ? "a:0" : "v:0", "-show_entries", "stream=codec_type,width,height:format=duration", "-of", "json", from];
     const probe = await execFileAsync(resolveFfprobeBin(), args).then(({ stdout }) => JSON.parse(stdout), () => null);
     const size = probe?.streams?.[0];
+    const seconds = Math.round(Number(probe?.format?.duration ?? 0) * 100) / 100;
+    if (kind === "audio") {
+      if (!size || !(seconds > 0)) throw new AttachmentError(`${name} could not be read as a sound.`);
+      out.push({ file: plainName(name, taken), kind, duration: seconds, from });
+      continue;
+    }
     if (!size?.width) throw new AttachmentError(`${name} could not be read as a ${kind === "video" ? "video" : "picture"}.`);
-    const duration = kind === "video" ? { duration: Math.round(Number(probe.format?.duration ?? 0) * 100) / 100 } : {};
+    const duration = kind === "video" ? { duration: seconds } : {};
     out.push({ file: plainName(name, taken), kind, width: size.width, height: size.height, ...duration, from });
   }
   return out;
@@ -143,7 +151,7 @@ export function describeMaterial({ attachments, missed, notes }: Material): stri
   if (attachments.length) {
     const lines = attachments.map((a) => {
       const size = a.width ? `, ${a.width}x${a.height}` : "";
-      const what = { video: `screen recording or video${size}, ${a.duration} s`, image: `picture${size}`, text: "text or code", page: `screenshot of ${a.url}${size}` }[a.kind];
+      const what = { video: `screen recording or video${size}, ${a.duration} s`, image: `picture${size}`, audio: `song or sound, ${a.duration} s: it is talked about, it is not the voice of this edit`, text: "text or code", page: `screenshot of ${a.url}${size}` }[a.kind];
       const further = a.further?.length ? `; its text in large letters, whole lines, from the beginning on: ${a.further.join(", ")}` : "";
       return `- assets/media/${a.file} (${what})${further}${a.text ? `; everything it says: ${a.text}` : ""}`;
     });

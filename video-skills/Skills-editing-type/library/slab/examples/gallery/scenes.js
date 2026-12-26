@@ -1,6 +1,6 @@
 // One scene of every kind of picture, with the call that makes it: the source of reference/scenes.jpg (slab.mjs gallery).
 // Agents copy what they see here. Every scene has to pass the rules, and to explain its own words.
-import { bars, calendar, call, cards, chat, code, compare, counter, fan, files, flow, guess, hub, meter, notes, object, pendant, price, prompt, repo, sheet, site, slab, swap, terminal, timeline, trend, versus } from './slab.js';
+import { bars, calendar, call, cards, chat, code, compare, counter, fan, files, flow, guess, hub, meter, notes, object, pendant, price, prompt, repo, sheet, site, slab, song, swap, terminal, timeline, trend, versus } from './slab.js';
 
 export const scenes = [
   { id: 's1', label: "slab('page.jpg', { focus, badges })", say: `repo ini **resmi**`, show: slab('page.jpg', { focus: [['Resep kopi yang bisa dibuat', 'repo']], select: [['Resep kopi yang bisa dibuat', 'resmi']], badges: ['github'] }) },
@@ -46,5 +46,8 @@ v langsung jalan
   { id: 's34', label: "compare(columns, rows)", say: `dua **coding** cuma satu bikin gambar`, show: compare(['openai', 'claude'], [['Coding', ['v', 'v'], 'coding'], ['Bikin gambar', ['v', 'x'], 'bikin']]) },
   { id: 's35', label: "guess(text, words)", say: `dia **pilih** Jakarta dulu`, show: guess('Ibu kota Indonesia adalah', ['Jakarta', 'Bandung', 'Medan']) },
   { id: 's36', label: "call(name, { from, end })", say: `angkat atau **tutup** saja teleponnya`, show: call('Anak', { from: 'Nomor tidak dikenal', end: 'tutup' }) },
-  { id: 's37', label: "cards([...], { done: 1 })", say: `kedua kasih **konteks** yang jelas`, show: cards([{ title: 'Peran', text: 'admin toko kopi' }, { title: 'Konteks', text: 'promo hari Jumat' }, { title: 'Bentuk', text: 'tiga kalimat' }], { done: 1 }) },
+  { id: 's37', label: "cards([...], { done: 2 })", say: `ketiga kasih **bentuk** yang jelas`, show: cards([{ title: 'Peran', text: 'admin toko kopi' }, { title: 'Konteks', text: 'promo hari Jumat' }, { title: 'Bentuk', text: 'tiga kalimat' }], { done: 2 }) },
+  { id: 's38', label: "chat([..., [who, 'hasil.jpg']])", say: `tulis promptnya lalu **hasilnya** begini`, show: chat([['me', 'secangkir kopi di meja, sinar pagi dari jendela'], ['openai', 'kopi-lengkap.jpg', 'hasilnya']]) },
+  { id: 's39', label: "versus({ picture }, { picture })", say: `yang biasa lawan yang **lengkap**`, show: versus({ title: 'Prompt biasa', picture: 'kopi-biasa.jpg' }, { title: 'Prompt lengkap', picture: 'kopi-lengkap.jpg' }, { when: 'lawan' }) },
+  { id: 's40', label: "song('lagu.wav', { title })", say: `**dengarkan** lagunya sebentar saja ya`, show: song('lagu.wav', { title: 'Hujan sore', when: 'dengarkan' }) },
 ];

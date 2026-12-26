@@ -1,7 +1,7 @@
 // Draws the pictures of slab.js. Everything solid is lit the same way: from the top left, with one long soft shadow.
 // Each function gets its box (g), its picture with times (v) and the drawing tools (ui), and registers what moves.
 import { FPS, clamp, easeInOut, float, lerp, pop, settle } from './motion.js';
-import { ABOVE, CLUSTER, isFigure, plateOf, spotOf } from './slab.js';
+import { ABOVE, CLUSTER, isFigure, isWhole, plateOf, spotOf } from './slab.js';
 import { picture } from './assets/tech/pictures.js';
 import { findPhrases, screenWindow } from './assets/tech/screen.js';
 
@@ -205,7 +205,7 @@ function screenshot(view, v, ui, W, H) {
   ui.each((t) => {
     const k = clamp((t - ui.start) / long), c = camera(first ? between(whole, first, near + (1 - near) * 0.22 * clamp((t - ui.start) / Math.max(0.5, wait)) ** 1.5) : whole, stops, t);
     // nothing to read: the page scrolls, or comes a little closer when all of it is already on the slab
-    const go = !first && v.still !== true && room > 70 ? Math.min(room, 95 * long) * (k * k * (3 - 2 * k)) : 0, z = c.z * (1 + 0.045 * k);
+    const go = !first && v.still !== true && room > 70 ? Math.min(room, 95 * long) * (k * k * (3 - 2 * k)) : 0, z = c.z * (1 + (!first && room < 3 ? 0 : 0.045) * k);
     // it comes closer round what is read, and at an edge of the page round that edge, so no letter is pushed out of the slab
     const still = (from, room, all) => { const q = room * clamp(from / Math.max(1, all * c.z - room)); return (q + from) * (z / c.z) - q; };
     page.style.transform = `translate(${px(-still(c.x, W, W))},${px(-go - (first ? (H * 0.47 + c.y) * (z / c.z) - H * 0.47 : still(c.y, H, ph)))}) scale(${z.toFixed(4)})`;
@@ -225,7 +225,7 @@ function recording(view, v, ui, W, H) {
 /** Code, a terminal or a repo card. What is selected in a dark window turns white, as in the references. */
 function windowed(view, v, ui, W, H) {
   const win = screenWindow(view, v.window, { ...v, x: 0, y: 0, w: W, h: H, size: 40, logo: v.window === 'repo' ? ui.data.marks.github?.tileSrc : undefined }), size = parseFloat(win.layer.style.fontSize);
-  if (size < 31.5) ui.note(`the text in "${v.title}" is ${Math.round(size)} px high, a phone needs 32: at most 38 characters a line, 9 lines.`);
+  if (size < 31) ui.wrong(`the text in "${v.title}" is ${Math.round(size)} px high, a phone needs 32: at most 38 characters a line, 9 lines.`);
   for (const [words, t] of v.select ?? []) for (const b of win.find(words)) opens(el(win.layer, v.window === 'repo' ? 'selected' : 'picked', { left: b.x, top: b.y, width: b.w, height: b.h, lineHeight: `${b.h}px` }, v.window === 'repo' ? '' : words), t, ui);
   ui.each((t) => win.update(t));
 }
@@ -304,12 +304,18 @@ function plate(g, text, x, y, { t, reveal }, ui, seed = 0) {
   ui.each((now) => { box.style.visibility = now >= t - 1e-6 ? 'inherit' : 'hidden'; box.style.transform = `translateY(${px(float(now, seed, 5))}) scale(${(pop(now - t) * jump(now)).toFixed(4)})`; });
 }
 
-/** A card with a heading, a number at its right and a text below, for versus. */
-function side(g, v, y, h, dark, ui) {
-  const box = ui.solid(g, { x: 0, y, w: 864, h, r: 34, dark, shadow: 118, name: v.title }), left = v.mark ? 132 : 46;
-  if (v.mark) ui.mark(el(box, '', { position: 'absolute', left: 40, top: 36, width: 66, height: 66 }), v.mark, 62, { ink: dark ? '#ffffff' : undefined });
-  const note = v.note === undefined ? null : el(box, 'side-note', {}, String(v.note)), room = 864 - left - (note ? note.offsetWidth + 76 : 46);
-  ui.fit(box, 'side-title', { left, width: room }, v.title);
+/** A picture of the user, whole, in a box w x h. */
+function shot(parent, file, css, ui) {
+  const d = el(parent, 'shot', { ...css, backgroundImage: `url(${ui.data.media[file].src})` }); d.dataset.whole = file; return d;
+}
+
+/** A card with a heading, a number at its right and a text or a picture below, for versus. */
+function side(g, v, { x = 0, y = 0, w = 864, h }, dark, ui) {
+  const box = ui.solid(g, { x, y, w, h, r: 34, dark, shadow: 118, name: v.title }), small = w < 800, edge = small ? 28 : 46, left = v.mark ? edge + 86 : edge;
+  if (v.mark) ui.mark(el(box, '', { position: 'absolute', left: edge - 6, top: 36, width: 66, height: 66 }), v.mark, 62, { ink: dark ? '#ffffff' : undefined });
+  const note = v.note === undefined ? null : el(box, 'side-note', { right: edge }, String(v.note)), room = w - left - (note ? note.offsetWidth + 30 : 0) - edge;
+  ui.fit(box, 'side-title', { left, width: room, ...(small ? { fontSize: 42 } : {}) }, v.title);
+  if (v.picture) { shot(box, v.picture, { left: 16, top: 116, width: w - 32, height: h - 132 }, ui); return { box, note }; }
   if (v.text) { const text = ui.fit(box, 'side-text', { height: h - 134 }, v.text); return { box, note, text }; }
   return { box, note };
 }
@@ -359,6 +365,7 @@ export const DRAW = {
     else if (ui.data.media[v.file].video) recording(view, v, ui, W, H);
     else screenshot(view, v, ui, W, H);
     if (v.crack !== undefined) shatter(box, w, h, v.crack, ui);
+    else if (isWhole(v, ui.data.media[v.file])) ui.each((t) => { box.style.transform = `scale(${(1 + 0.028 * clamp((t - ui.start) / (ui.end - ui.start))).toFixed(4)})`; });      // shown whole, so the slab comes closer instead of the picture
     const spots = [[84, -52, 170], [w - 84, h + 46, 158]];
     (v.badges ?? []).forEach((b, i) => ui.badge(g, b.mark, { x: spots[i][0], y: spots[i][1], d: spots[i][2], t: b.t, move: 9, seed: i + 0.5 }));
     if (v.guest) {
@@ -479,8 +486,8 @@ export const DRAW = {
     });
   },
 
-  versus(g, v, ui, { a, b }) {
-    const first = side(g, v.before, 0, a, false, ui), then = side(g, v.after, a + 38, b, true, ui);
+  versus(g, v, ui, { a, b, beside, h }) {
+    const first = side(g, v.before, beside ? { w: 418, h } : { h: a }, false, ui), then = side(g, v.after, beside ? { x: 446, w: 418, h } : { y: a + 38, h: b }, true, ui);
     // the long one is written out word by word, as an answer comes in
     if (first.text) {
       const parts = v.before.text.split(/(?<=\s)/); first.text.textContent = '';
@@ -499,8 +506,14 @@ export const DRAW = {
     let y = 0;
     v.list.forEach((m, i) => {
       const me = m.who === 'me', { h, w: bw } = rows[i], x = me ? w - bw : 118, box = ui.solid(g, { x, y, w: bw, h, r: 40, dark: me, shadow: 92, name: m.text.slice(0, 30) });
-      ui.fit(box, 'said', { height: h - 40 }, m.text);
+      if (rows[i].shot) shot(box, m.text, { left: 10, top: 10, width: bw - 20, height: h - 20, borderRadius: 32 }, ui); else ui.fit(box, 'said', { height: h - 40 }, m.text);
       const face = me ? null : ui.badge(g, m.who, { x: 48, y: y + 48, d: 96, t: m.t, size: 0.62 });
+      // an answer that is still to come is being written: the three dots everybody knows, and nothing of what it says
+      const from = Math.max(ui.start, v.list[i - 1]?.t ?? ui.start) + (i ? 0.3 : 0);
+      if (!me && m.t - from > 0.5) {
+        const wait = ui.solid(g, { x: 118, y, w: 178, h: 106, r: 40, shadow: 70, name: 'an answer being written' }), dots = [0, 1, 2].map((k) => el(wait, 'chat-dot', { left: 40 + k * 38 }));
+        ui.each((t) => { wait.style.visibility = t >= from && t < m.t - 1e-6 ? 'inherit' : 'hidden'; wait.style.transform = `scale(${pop(t - from).toFixed(4)})`; dots.forEach((d, k) => { d.style.opacity = (0.35 + 0.65 * Math.max(0, Math.sin(t * 6 - k * 0.9))).toFixed(3); }); });
+      }
       ui.each((t) => { const left = settle(t - m.t, 20); box.style.visibility = t >= m.t - 1e-6 ? 'inherit' : 'hidden'; box.style.transform = `translateY(${px(70 * left)}) scale(${(1 - 0.12 * left).toFixed(4)})`; if (face) face.box.style.zIndex = 1; });
       y += h + 28;
     });
@@ -533,6 +546,21 @@ export const DRAW = {
     });
   },
 
+  song(g, v, ui, { w, h }) {
+    const { peaks, from, dur } = ui.data.songs[ui.seed], box = ui.solid(g, { w, h, r: 46, shadow: 122, name: v.title ?? v.file }), n = peaks.length, step = (w - 96) / n;
+    if (ui.data.media[v.cover]) shot(box, v.cover, { left: 48, top: 48, width: 212, height: 212, borderRadius: 28 }, ui); else ui.mark(el(box, 'song-cover', { left: 48, top: 48, width: 212, height: 212 }), v.cover ?? 'headphones', 160);
+    ui.fit(box, 'song-title', { left: 304, width: w - 352 }, v.title ?? v.file.replace(/\.\w+$/, '').replaceAll(/[-_]+/g, ' '));
+    const button = el(box, 'song-button', { left: 304, top: 152 }), clock = el(box, 'song-clock', { left: 432, top: 152 }), time = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+    button.innerHTML = '<svg viewBox="0 0 100 100"><path d="M38 28L74 50L38 72Z" fill="#fff"/></svg><svg viewBox="0 0 100 100"><path d="M36 30V70M64 30V70" stroke="#fff" stroke-width="13" stroke-linecap="round"/></svg>';
+    const bars = peaks.map((_, i) => el(box, 'song-bar', { left: 48 + i * step, top: 300, width: step * 0.62, height: 212 }));
+    ui.each((t) => {
+      const on = t >= v.t, up = on ? 1 - settle(t - v.t, 16) : 0, gone = clamp((t - v.t) / (v.end - v.t));
+      [...button.children].forEach((d, i) => { d.style.visibility = (i === 1) === on ? 'inherit' : 'hidden'; }); button.style.transform = `scale(${(1 + (on ? 0.12 * Math.sin(Math.PI * clamp((t - v.t) / 0.3)) : 0)).toFixed(4)})`;
+      clock.textContent = `${time(from + (on ? t - v.t : 0))} / ${time(dur)}`;
+      bars.forEach((d, i) => { const near = Math.exp(-(((i + 0.5) / n - gone) ** 2) * 900), k = lerp(0.05, clamp(peaks[i] * (1 + (on ? 0.22 * near * Math.sin(t * 21 + i) : 0)), 0.05, 1), up); d.style.transform = `scaleY(${k.toFixed(4)})`; d.style.background = on && (i + 0.5) / n <= gone ? '#252525' : '#cbcbcb'; });
+    });
+  },
+
   phones(g, v, ui, { h }) {
     v.files.forEach((f, i) => {
       const box = ui.solid(g, { x: i * 288, y: 0, w: 270, h, r: 46, dark: true, shadow: 96 }), m = ui.data.media[f.mark], view = el(box, 'view', { left: 9, top: 9, width: 252, height: h - 18, borderRadius: 38 });
@@ -547,13 +575,14 @@ export const DRAW = {
     v.list.forEach((note, i) => {
       const card = ui.solid(g, { x: 0, y: (n - 1) * 34, w: 864, h: 232, r: 40, shadow: i === n - 1 ? 110 : 60 });
       card.dataset.layoutAllowOverlap = card.dataset.layoutAllowOcclusion = '';
-      if (note.mark) { const pic = el(card, '', { position: 'absolute', left: 40, top: 48, width: 136, height: 136 }); ui.mark(pic, note.mark, 118); }
-      const text = el(card, 'note', { left: note.mark ? 208 : 52 });
+      const face = el(card, 'card-face'), jump = ui.reveal(face, note.reveal, 11);      // the first one is there from the cut, blurred until its word
+      if (note.mark) { const pic = el(face, '', { position: 'absolute', left: 40, top: 48, width: 136, height: 136 }); ui.mark(pic, note.mark, 118); }
+      const text = el(face, 'note', { left: note.mark ? 208 : 52 });
       el(text, 'note-title', {}, note.title); if (note.text) el(text, 'note-text', {}, note.text);
       ui.each((t) => {
         const left = settle(t - note.t, 20), deeper = v.list.slice(i + 1).reduce((s, x) => s + (t < x.t ? 0 : 1 - settle(t - x.t, 20)), 0);
         card.style.visibility = t >= note.t ? 'inherit' : 'hidden';
-        card.style.transform = `translateY(${px(-150 * left - 34 * deeper)}) scale(${(1 + 0.05 * left - 0.035 * deeper).toFixed(4)})`;
+        card.style.transform = `translateY(${px(-150 * left - 34 * deeper)}) scale(${(1 + 0.05 * left - 0.035 * deeper + (jump(t) - 1) * 0.25).toFixed(4)})`;
       });
     });
   },
