@@ -11,26 +11,88 @@ amplop | amplop envelope surat
 uang | uang duit gaji upah rupiah cash money wage
 dompet | dompet wallet
 koin | koin receh tabungan menabung nabung coins savings
-koper | koper tas briefcase
+koper | koper briefcase tas-kerja
 surat-kontrak | kontrak perjanjian formulir surat contract
 palu-hakim | hukum pengadilan sidang hakim undang-undang denda sanksi court law
-nasi-bungkus | nasi nasi-bungkus makan-siang bekal warteg rice
+nasi-bungkus | nasi nasi-bungkus makan-siang bekal
 mi-instan | mi mie mi-instan mie-instan noodles
 gorengan | gorengan digoreng fried
 sayur | sayur sayuran salad vegetables
 buah | buah buah-buahan apel pisang fruit !dua-buah !tiga-buah !empat-buah !lima-buah !buah-hati !buah-bibir !buah-dari
 gula | gula pemanis sugar manis-manis minuman-manis makanan-manis
-gelas-air | air air-putih segelas water !air-mata !air-terjun
+gelas-air | air air-putih segelas water !air-mata !air-terjun !bayar-air !tagihan-air
 obat | obat pil vitamin suplemen medicine pills
 termometer | termometer demam fever suhu-badan suhu-tubuh body-temperature
-tensimeter | tensi tekanan-darah hipertensi darah-tinggi cek-darah blood-pressure
+tensimeter | tensi tekanan-darah hipertensi darah-tinggi blood-pressure
 timbangan | timbangan berat-badan menimbang weight
 sepatu-lari | sepatu shoes
 ranjang | ranjang kasur tempat-tidur bed
 koran | koran berita newspaper news
 rumah | rumah kontrakan kos kost house home !rumah-sakit !rumah-makan !rumah-tangga !pekerjaan-rumah
 motor | motor ojek ojol motorcycle
-lampu-tidur | lampu lamp cahaya-lampu !lampu-merah !lampu-hijau
-payung | payung hujan umbrella rain !payung-hukum
+lampu-tidur | lamp cahaya-lampu !lampu-merah !lampu-hijau lampu !lampu-padam
+payung | payung umbrella !payung-hukum hujan rain !jas-hujan !hujan-deras
 kunci | kunci-rumah keys kunci-motor kunci-mobil kunci-pintu kunci-kamar kunci-kos house-key
-helm-proyek | helm pabrik buruh proyek konstruksi helmet
+helm-proyek | pabrik buruh proyek konstruksi helmet helm-proyek
+kartu-kredit | kartu-kredit kartu-debit kartu-atm credit-card
+struk | struk nota bon kuitansi receipt
+keranjang-belanja | keranjang sembako belanja-bulanan supermarket minimarket bahan-pokok kebutuhan-pokok groceries
+kalkulator | kalkulator hitung-hitungan anggaran budget calculator
+beras | beras rice
+telur | telur eggs
+minyak-goreng | minyak-goreng minyak cooking-oil
+cabai | cabai cabe sambal chili
+mobil | mobil car
+kereta | kereta krl stasiun train
+pesawat | pesawat penerbangan bandara flight plane
+pompa-bensin | bensin bbm solar spbu bahan-bakar fuel
+masker | masker face-mask
+stetoskop | stetoskop stethoscope
+suntikan | suntik suntikan disuntik vaksin imunisasi cek-darah ambil-darah vaccine injection
+rokok | rokok asbak puntung cigarettes
+boba | boba minuman-kekinian bubble-tea
+es-teh | es-teh teh iced-tea
+burger | burger junk-food fast-food makanan-cepat-saji kentang-goreng
+camilan | camilan cemilan keripik snack ngemil chips
+tiket | tiket boarding-pass ticket
+paspor | paspor visa passport
+helm-motor | helm !helm-proyek
+jas-hujan | jas-hujan mantel raincoat
+kulkas | kulkas fridge refrigerator
+kipas-angin | kipas kipas-angin
+bohlam | listrik bohlam token-listrik mati-lampu lampu-padam electricity
+tabung-gas | elpiji lpg tabung-gas gas-melon gas-elpiji
+cincin | cincin tunangan melamar-pacar ring
+kado | kado hadiah bingkisan gift
+boneka | boneka mainan toys
+tas-sekolah | tas ransel tas-sekolah backpack !tas-kerja
+toga | toga ijazah gelar degree
+tv | tv televisi sinetron television
+kamera-cctv | cctv kamera-pengawas diawasi merekam
+gembok | gembok digembok dikunci terkunci password kata-sandi padlock
+piring-kotor | piring cuci-piring piring-kotor dishes
+sapu | sapu broom
+tempat-sampah | sampah tempat-sampah dibuang trash
+mesin-cuci | mesin-cuci washing-machine
+kompor | kompor stove
+tanaman | tanaman pohon menyiram nyiram plant
+sabun | sabun cuci-tangan mencuci-tangan soap
+gigi | gigi sakit-gigi dokter-gigi tooth !gosok-gigi !sikat-gigi !pasta-gigi !menggosok-gigi !menyikat-gigi
+emas | emas logam-mulia gold
+warung | warung warteg umkm kios toko jualan stall
+gedung-kantor | perusahaan gedung perkantoran kantor-pusat company
+mesin-atm | atm transfer rekening bank tarik-tunai cash-machine !kartu-atm
+bus | bus halte
+kasur-lipat | kasur-lipat kasur-gulung
+galon | galon isi-ulang
+kotak-obat | p3k kotak-obat pertolongan-pertama first-aid
+ac | ac pendingin-ruangan air-conditioner
+router | wifi internet kuota router
+kalender | kalender tanggal jadwal januari februari maret april mei juni juli agustus september oktober november desember tahun-baru bulan-depan calendar schedule minggu-depan berturut-turut tiap-hari setiap-hari every-day next-week
+buku-catatan | catatan buku-catatan daftar-tugas to-do notes notebook
+celengan | celengan piggy-bank
+sikat-gigi | sikat-gigi gosok-gigi odol pasta-gigi toothbrush
+dumbel | dumbel barbel dumbbell
+sepeda | sepeda bicycle bike
+botol-minum | botol botol-minum tumbler
+matras | matras yoga-mat

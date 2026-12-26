@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { FPS, arrivePx, leavePx, onFrame, pop, settle } from '../template/motion.js';
 import { PlanError, makePlan, propose, readSay } from '../template/plan.js';
-import { KINDS, bars, calendar, call, cards, chat, cluster, code, compare, counter, fan, flow, guess, hub, meter, misspelt, needs, notes, object, pendant, price, prompt, repo, ring, sheet, site, slab, song, spotOf, swap, terminal, tile, timeline, trend, versus } from '../template/slab.js';
+import { ACTING, KINDS, PLATES, bars, becomes, belt, calendar, call, cards, chat, clock, cluster, code, collect, compare, counter, develop, fan, flow, guard, guess, hub, meter, misspelt, needs, network, night, notes, object, pendant, pick, pile, price, prompt, race, repo, ring, scan, sheet, site, slab, song, spotOf, stream, swap, terminal, tile, timeline, trail, trend, versus, weigh, wipe, work } from '../template/slab.js';
 import { compose } from '../template/type.js';
 import { findPhrases } from '../../../../asset-kit/screen.js';
 
@@ -471,14 +471,21 @@ test('pictures for any topic: what came when, a number over time, a table, the n
 });
 
 test('a sentence that a thing cannot explain gets a picture proposed that can be copied', () => {
-  assert.match(propose('Jangan pilih yang paling ramai, pilih sesuai kerjaan.'), /^versus\(\{ title: 'Paling ramai', text: '<.+>' \}, \{ title: 'Sesuai kerjaan', text: '<.+>' \}, \{ when: 'sesuai' \}\)$/);
-  assert.match(propose('Masalahnya bukan di AI-nya, tapi di prompt kamu.'), /title: 'AI-nya'.*title: 'Prompt kamu'.*when: 'prompt'/);
-  assert.match(propose('Kirim video ini ke orang tua kamu.'), /^chat\(\[\['me', '<.+>', 'Kirim'\]\]\)$/);
+  assert.equal(propose('Jangan pilih yang paling ramai, pilih sesuai kerjaan.'), "weigh('text:Paling ramai', 'text:Sesuai kerjaan', { heavy: 'right', when: 'sesuai' })");
+  assert.equal(propose('Masalahnya bukan di AI-nya, tapi di prompt kamu.'), "weigh('text:AI-nya', 'text:Prompt kamu', { heavy: 'right', when: 'prompt' })");
+  assert.match(propose('Kirim video ini ke orang tua kamu.'), /^stream\('robot', \['phone'\]/);
   assert.match(propose('Suruh dia jadi guru kamu'), /^prompt\('<.+>', \{ when: 'Suruh' \}\)$/);
-  assert.match(propose('input data, balas email, dan bikin laporan.'), /^cards\(\[\{ title: 'Input data' \}, \{ title: 'Balas email' \}, \{ title: 'Bikin laporan' \}\]\)$/);
-  assert.match(propose('AI nggak akan ngambil kerjaan kamu.'), /^chat\(\[\['me', '<.+>'\], \['robot', '<.+>', 'ngambil'\]\]\)$/);
+  assert.match(propose('input data, balas email, dan bikin laporan.'), /^collect\(\[\['text:Input data', 'input'\], \['text:Balas email', 'balas'\], \['text:Bikin laporan', 'bikin'\]\], 'robot'\)$/);
+  assert.match(propose('AI nggak akan ngambil kerjaan kamu.'), /^becomes\('text:<.+>', 'text:<.+>', \{ when: 'ngambil' \}\)$/, 'nothing in it can be played as it is: blanks to be filled in');
+  // the words of the sentence decide who does what, and what is used up is not proposed again
+  assert.equal(propose('jangan kasih dia akses ke data penting', { claude: true, things: [['database', 'data']] }), "guard(['database'], { from: 'clawd', when: 'akses' })");
+  assert.equal(propose('Kamu tidur, Claude Code tetap kerja sampai pagi', { claude: true }), "night('clawd-typing', { morning: 'pagi' })");
+  assert.match(propose('Kerjaan yang berulang paling cepat kena', { not: ['belt'] }), /^race\(/); assert.equal(propose('gitar jadi berubah piano', { things: [['guitar', 'gitar'], ['piano', 'piano']] }), "becomes('guitar', 'piano', { when: 'piano' })");
   const words = voice('satu dua tiga empat'), errors = makePlan([{ id: 'a', say: 'satu dua', show: object('gift') }, { id: 'b', say: 'tiga empat', show: object('rocket') }], { words }).errors.join('\n');
-  assert.match(errors, /For "b": chat\(/, 'the message brings it along');
+  assert.match(propose('Rekam rapatnya, kirim suaranya ke AI'), /^stream\('people', \['robot'\]/, 'to the AI, not from it'); assert.match(propose('AI kirim pengingat tiap pagi'), /^night|^stream\('robot'/);
+  assert.equal(propose('lalu minta tiga hal: keputusan, tugas, dan tenggat waktu.'), "collect([['text:Keputusan', 'keputusan'], ['text:Tugas', 'tugas'], ['text:Tenggat waktu', 'tenggat']], 'robot')", 'the list, not a clock for one word of it');
+  assert.match(errors, /For "b": becomes\(/, 'the message brings it along');
+  assert.match(misspelt([{ id: 'a', say: 'x', show: becomes('text:<how it was>', 'text:Ya', { when: 'x' }) }]).join(), /"<how it was>" is a blank/);
   assert.match(misspelt([{ id: 'a', say: 'x', show: chat([['me', '<an ordinary question about it>'], ['robot', 'Ya', 'x']]) }]).join(), /"<an ordinary question about it>" is a blank/, 'and it is not copied unfilled');
 });
 
@@ -538,4 +545,60 @@ test('the first notification is there from the cut, blurred until its word, and 
   const words = voice('satu syarat jangan kasih akses ke data penting'), say = words.map((w) => w.w).join(' '), one = (show) => makePlan([{ id: 'a', say, show }], { words }).scenes[0].show.list[0];
   const late = one(notes([{ title: 'Jangan beri akses', when: 'penting' }])); assert.ok(late.t < 0 && late.reveal === onFrame(words[7].s - 0.14)); assert.equal(one(notes([{ title: 'Jangan beri akses' }])).reveal, undefined);
   assert.match(misspelt([{ id: 'a', say, show: prompt('Tugas malam ini: ...') }]).join(), /leaves out what matters/); assert.equal(misspelt([{ id: 'a', say, show: prompt('Rapikan halaman harga') }]).join(), '');
+});
+
+/* ------------------------------------------------------------ pictures in which something happens */
+
+/** Every act once, on "satu dua tiga empat lima enam tujuh delapan": the word it turns on is always said late. */
+const ACTS = {
+  work: work('robot', { done: 'enam' }), scan: scan('code', { finds: ['bug', 'enam'] }), collect: collect([['document', 'tiga'], ['envelope', 'enam']], 'folder'), belt: belt([['document', 'tiga'], ['envelope', 'enam']]), guard: guard(['database'], { when: 'enam' }),
+  stream: stream('robot', [['phone', 'enam']]), trail: trail([['pencil', 'satu'], ['robot', 'enam']]), night: night('robot', { morning: 'enam' }), clock: clock({ when: 'enam' }), pick: pick(['document', 'envelope', 'receipt'], { take: 'envelope', when: 'enam' }),
+  weigh: weigh(['text:A', 'tiga'], ['text:B', 'lima'], { when: 'enam' }), wipe: wipe('a.png', 'b.png', { when: 'enam' }), develop: develop('a.png', [['Cahaya', 'tiga'], ['Sudut', 'enam']]), race: race([['robot', 'AI'], ['people', 'Manual']], { when: 'enam' }),
+  network: network({ in: 'text:Tanya', out: 'text:Jawab', when: 'enam' }), becomes: becomes('guitar', 'piano', { when: 'enam' }), pile: pile('envelope', { when: 'lima', clear: 'enam' }),
+};
+const EIGHT = 'satu dua tiga empat lima enam tujuh delapan';
+test('every act turns on its word, has a size, and is heard', () => {
+  assert.deepEqual(Object.keys(ACTS).sort(), [...ACTING].sort(), 'an act without a test');
+  for (const [kind, show] of Object.entries(ACTS)) {
+    const said = voice(EIGHT)[5].s - 0.14, { scenes: [sc], cues } = makePlan([{ id: 'a', say: EIGHT, show }], { words: voice(EIGHT) }), v = sc.show;
+    const turn = { work: v.done, trail: v.steps?.[1]?.t, night: v.morning, collect: v.items?.[1]?.reveal, belt: v.at?.[1], stream: Array.isArray(v.to) ? v.to[0].reveal : 0, develop: v.steps?.[1]?.t, pile: v.clear }[kind] ?? v.t;
+    assert.ok(Math.abs(turn - said) < 0.05, `${kind}: turns at ${turn}, its word is said at ${said}`);
+    const size = KINDS[kind].size(show, {}, {}); assert.ok(size.w <= 1080 && size.h > 300 && size.h < 1000, `${kind}: ${size.w}x${size.h}`);
+    assert.ok(cues.some((c) => c.t >= said - 0.9), `${kind} is not heard`); assert.ok(needs([{ say: '', show }]).marks.length + needs([{ say: '', show }]).media.length > 0 || kind === 'clock', `${kind} needs nothing staged`);
+  }
+});
+test('an act whose word is not given stops the build, with a word of the scene to copy', () => {
+  for (const show of [scan('code'), scan('text', { finds: 'bug' }), guard(['database']), clock(), pick(['document', 'envelope', 'receipt'], { take: 'envelope' }), weigh('text:A', 'text:B'), wipe('a.png', 'b.png'), race([['robot', 'AI'], ['people', 'Manual']]), network({ out: 'text:Jawab' }), becomes('guitar', 'piano')]) {
+    assert.throws(() => makePlan([{ id: 'a', say: EIGHT, show }], { words: voice(EIGHT) }), (e) => /has no word/.test(e.message) && !/'kata'/.test(e.message), show.kind);
+  }
+  const sc = makePlan([{ id: 'a', say: EIGHT, show: collect([['text:Tiga', 'tiga'], ['text:Tujuh', 'tujuh']], 'robot') }], { words: voice(`${EIGHT} sembilan`).slice(0, 8) }).scenes[0].show;
+  assert.ok(sc.items.every((i, k) => sc.fly[k] > i.said), 'nothing flies off before it is named'); assert.ok(sc.fly[0] - sc.items[0].said >= 0.45, 'a word stays until it has been read');
+});
+test('how an act is written is checked, and the right way is named', () => {
+  const wrong = (show) => misspelt([{ id: 'a', say: 'x', show }]).join('\n');
+  assert.match(wrong(pick(['a', 'b'], { when: 'x' })), /three or more.*weigh or becomes/); assert.match(wrong(trail([['pencil', 'x']])), /at least two steps/); assert.match(wrong(scan('halaman', { when: 'x' })), /'code', 'text', 'table' or a picture/);
+  assert.match(wrong(work('robot', { makes: 'video' })), /'code', 'text' or 'table'/); assert.match(wrong(weigh('text:A', 'text:B', { heavy: 'kanan', when: 'x' })), /'left' or 'right'/); assert.match(wrong(race([['robot', 'AI'], ['people', 'Manual']], { wins: 2, when: 'x' })), /0, 1 or 2/);
+  assert.match(wrong(trail([['pencil', 'x', { label: 'Tulis semua tugas kamu di sini dulu' }], 'robot'])), /is a sentence\. One to three words/); assert.match(wrong(wipe('a', 'b.png', { when: 'x' })), /pictures of assets\/media/);
+  for (const show of Object.values(ACTS)) assert.equal(wrong(show), '', show.kind);
+});
+test('plates with words are few, acts carry the video, and none of them wears out', () => {
+  const words = Array.from({ length: 24 }, (_, i) => `kata${i}`), say = (i) => words.slice(i * 3, i * 3 + 3).join(' '), long = { words: voice(words.join(' ')).map((w, i) => ({ ...w, s: i * 0.9 + 0.3, e: i * 0.9 + 0.9 })) };
+  const plan = (shows) => makePlan(shows.map((show, i) => ({ id: `s${i}`, say: say(i), show: show?.(words[i * 3 + 1]) })), long).errors.join('\n');
+  const card = () => cards([{ title: 'A' }, { title: 'B' }]), text = undefined, turn = (w) => becomes('guitar', 'piano', { when: w }), time = (w) => clock({ when: w }), good = [turn, time, turn, card, text, text, text, text];
+  assert.doesNotMatch(plan(good), /plate|something happens|played|twice in a row/);
+  assert.match(plan([turn, card, time, card, text, turn, text, text]), /2 scenes are plates with words on them \("s1", "s3"\); 8 scenes may have 1/); assert.match(plan([text, text, text, text, card, text, text, turn]), /something happens in 1 of 8 scenes, 2 is the least/);
+  assert.match(plan([turn, turn, text, time, text, text, text, text]), /scenes "s0", "s1": becomes twice in a row/); assert.match(plan([turn, time, turn, text, turn, text, text, text]), /becomes is played 3 times \("s0", "s2", "s4"\), 2 is the most/);
+  assert.ok(PLATES.every((k) => KINDS[k] && !ACTING.includes(k)));
+});
+test('two sentences never stand in one text: the screen has no full stops', () => {
+  const words = voice('Claude tetap kerja. Caranya gampang.'), errors = (say) => makePlan([{ id: 'a', say }], { words }).errors.join('\n');
+  assert.match(errors('Claude tetap kerja. Caranya gampang.'), /"kerja" ends a sentence and "Caranya" begins the next.*---/); assert.match(errors('Claude tetap **kerja.**\n Caranya gampang.'), /ends a sentence/);
+  assert.equal(errors('Claude tetap kerja.\n---\nCaranya gampang.'), ''); assert.equal(errors('Claude tetap kerja. (Caranya gampang.)'), '', 'what is only heard does not run into it');
+});
+
+test('a tick on a mistake, labels that name nothing and a choice nobody has are refused', () => {
+  const wrong = (say, show) => misspelt([{ id: 'a', say, show }]).join();
+  assert.match(wrong('AI jawab dengan yakin, padahal salah', work('robot', { makes: 'text', done: 'salah' })), /green tick, and on "salah" that says it went right.*finds: \['warning', 'salah'\]/); assert.equal(wrong('laporannya langsung selesai', work('robot', { done: 'selesai' })), '');
+  assert.match(wrong('tanya ulang dengan cara berbeda', becomes('text:Pertanyaan A', 'text:Pertanyaan B', { when: 'berbeda' })), /"Pertanyaan A", "Pertanyaan B" say nothing/); assert.equal(wrong('dari versi 1 ke versi 2', becomes('text:Versi 1', 'text:Versi 2', { when: '2' })), '', 'what is said may be written');
+  assert.match(wrong('kamu pernah ketipu jawaban AI?', pick(['text:Pernah', 'text:Ketipu', 'text:Jawaban AI'])), /pieces of the sentence.*corners: '\?'/); assert.equal(wrong('kamu tim pagi, siang, atau malam?', pick(['text:Pagi', 'text:Siang', 'text:Malam'])), '');
 });

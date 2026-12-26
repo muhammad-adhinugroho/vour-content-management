@@ -1,7 +1,7 @@
 // node --test test/*.test.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { FPS, arrivePx, gather, inkOf, leavePx, rise } from '../template/motion.js';
+import { FPS, arrivePx, gather, inkOf, leavePx, rise, textLeft } from '../template/motion.js';
 import { PlanError, makePlan } from '../template/plan.js';
 import { boxes, misspelt, needs, person, points, thing } from '../template/life.js';
 import { COLUMN, compose } from '../template/type.js';
@@ -102,4 +102,9 @@ test('a clock shows the time that is said, and only that', () => {
   assert.match(misspelt([{ id: 'a', say: 'jam dua', show: thing('jam', { when: 'jam' }) }])[0], /which time.*clock: '02:00'/);
   assert.match(misspelt([{ id: 'a', say: 'jam dua', show: thing('hp', { clock: '02:00' }) }])[0], /only a clock/);
   assert.match(misspelt([{ id: 'a', say: 'jam dua', show: thing('jam', { clock: '2 pagi' }) }])[0], /'02:00'/);
+});
+
+test('an old text is gone before the first word of the new one', () => {
+  const { scenes: [sc] } = plan([{ id: 'a', say: 'kamu bukan malas\n---\ntargetnya yang kebesaran', show: person('orang') }]), next = sc.pages[0].end - 1 / FPS, first = sc.pages[1].below.concat(sc.pages[1].above).flatMap((b) => b.units.flatMap((u) => u.words))[0].t;
+  assert.equal(round(next), round(first)); assert.equal(round(textLeft(first, next)), 0); assert.ok(textLeft(first - 2 / FPS, next) > 0); assert.equal(round(textLeft(first - 6 / FPS, next)), 1);
 });

@@ -56,17 +56,18 @@ export function makePlan(scenes, data) {
   // the field of dots opens the video and lies behind bare text; the corners are framed about every third scene, never two in a row
   list.forEach((sc, i) => {
     sc.dots ??= i === 0 || !sc.show;
-    const bare = (x) => x && (!x.show || x.show.kind === 'boxes'), small = ['thing', 'amount'].includes(sc.show?.kind);      // a person or a page reaches into the corners
-    sc.framed ??= bare(sc) ? i > 0 && !list[i - 1].framed : small && i > 2 && !list[i - 1].framed && !list[i - 2].framed && !bare(list[i + 1]);
+    // the corners: something of the topic, out of focus; where the edit has nothing, the black shapes. A chain fills the page itself, and near a page only what belongs to it stands
+    const full = sc.show?.kind === 'chain', page = ['clip', 'photo', 'map', 'ribbon', 'close'].includes(sc.show?.kind);
+    sc.near = sc.framed === undefined && !full; sc.framed ??= !full && !page; sc.light ??= i % 2 === (sc.show ? 0 : 1) || full || page;
   });
   return { dur, scenes: list, caps, cues: soundsOf(list) };
 }
 
-/* ------------------------------------------------------------ sounds: few and soft */
+/* ------------------------------------------------------------ sounds: every cut, everything that comes, and what a thing sounds like */
 
 const CUT_SOUND = { up: 'slide', left: 'slide', down: 'slide', right: 'slide', in: 'zoom', out: 'zoom', blur: 'blur', fade: 'blur' };
 function soundsOf(scenes) {
-  const cues = [], cue = (t, k) => cues.push({ t: round(t), k });
+  const cues = [], cue = (t, k, until) => cues.push({ t: round(t), k, ...(until ? { until: round(until) } : {}) });
   for (const sc of scenes) {
     if (CUT_SOUND[sc.cut]) cue(sc.start, CUT_SOUND[sc.cut]);
     for (const b of sc.pages.flatMap((p) => [...p.above, ...p.below])) {
@@ -74,7 +75,7 @@ function soundsOf(scenes) {
       if (b.type === 'bullet') cue(words[0].t, 'point'); else if (heavy) cue(heavy.t, 'heavy');
       for (const g of new Set(words.map((w) => w.label).filter(Boolean))) cue(words.find((w) => w.label === g).t, 'box');
     }
-    for (const [t, k] of KINDS[sc.show?.kind]?.sounds?.(sc.show) ?? []) if (t > sc.start - 1e-6) cue(t, k);
+    for (const [t, k, until] of KINDS[sc.show?.kind]?.sounds?.(sc.show) ?? []) if (t > sc.start - 1e-6) cue(t, k, until);
   }
   return cues.sort((a, b) => a.t - b.t);
 }

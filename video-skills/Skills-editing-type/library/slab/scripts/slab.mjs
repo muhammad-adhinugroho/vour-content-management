@@ -22,7 +22,7 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { fixWords, options, steps } from '../../../../faceless-kit/steps.mjs';
-import { ASSET_KIT, FACELESS_KIT, HYPERFRAMES, KIT_DIR, SKILL, TRANSCRIBE, die, env, isMain, mascotWords, objectWords, probe, python, run } from './env.mjs';
+import { ASSET_KIT, FACELESS_KIT, HYPERFRAMES, KIT_DIR, OWN_SOUNDS, SKILL, TRANSCRIBE, die, env, isMain, mascotWords, objectWords, probe, python, run } from './env.mjs';
 export { fixWords };
 
 /** The reader of pictures, for the commands that need it: a new project can be made without the asset kit. */
@@ -50,13 +50,16 @@ function doctor() {
   ];
   for (const [name, ok, fix] of rows) console.log(`  ${ok ? 'OK     ' : 'MISSING'} ${name}${ok ? '' : `\n          ${fix}`}`);
   console.log(`  ${icons ? 'OK     ' : 'WITHOUT'} icons and sounds of the creator (assets/EditKit)${icons ? '' : ': badges take logos, pictures and letters, sounds come from the 71 SFX PACK'}`);
+  const own = json(join(HERE, 'sounds.json')), wanted = [...new Set([...Object.values(own.own), ...Object.values(own.things)].flatMap((s) => s.files))], there = existsSync(OWN_SOUNDS) ? readdirSync(OWN_SOUNDS).map((f) => f.replace(/\.\w+$/, '')) : [], gone = wanted.filter((n) => !there.includes(n));
+  console.log(`  ${gone.length ? 'WITHOUT' : 'OK     '} sound effects of the creator (assets/Sounds)${gone.length ? `: ${gone.length} of ${wanted.length} are missing, the kit stands in` : ''}`);
   console.log(`  ${speech ? 'OK     ' : 'WITHOUT'} speech model for Indonesian and other languages${speech ? '' : ': faster-whisper small, about 480 MB; ask the user before downloading it'}`);
   return rows.every((r) => r[1]);
 }
 
 function listObjects(words) {
   const want = words.flatMap((w) => w.toLowerCase().split(/\s+/)), hits = [...objectWords(), ...mascotWords()].filter((o) => !want.length || want.some((w) => o.id === w || o.words.includes(w)));
-  for (const o of hits) console.log(`${o.id.padEnd(12)} ${o.words.join(', ')}`);
+  const does = Object.fromEntries(readFileSync(join(SKILL, 'assets/objects/does.txt'), 'utf8').trim().split('\n').map((l) => l.split(' | ')));
+  for (const o of hits) console.log(`${o.id.padEnd(12)} ${o.words.join(', ')}${does[o.id] ? `\n${' '.repeat(13)}on its word: ${does[o.id]}` : ''}`);
   if (hits.some((o) => o.id.startsWith('clawd'))) console.log('clawd... is the mascot of Claude Code: only when Claude or Claude Code is the subject');
   if (!hits.length) console.log('no object for these words; try  kit icons <words>');
 }
@@ -65,9 +68,8 @@ function listObjects(words) {
 function standIns(dir) {
   const own = join(SKILL, 'assets', 'objects'), size = json(join(own, 'sizes.json')).robot, ids = [...new Set(readdirSync(join(SKILL, 'examples')).flatMap((n) => readFileSync(join(SKILL, 'examples', n, 'scenes.js'), 'utf8').match(/\bclawd(-[a-z]+)*\b/g) ?? []))];
   mkdirSync(dir, { recursive: true });
-  for (const id of ids) for (const end of ['', '-cast']) copyFileSync(join(own, `robot${end}.webp`), join(dir, `${id}${end}.webp`));
   writeFileSync(join(dir, 'sizes.json'), JSON.stringify(Object.fromEntries(ids.map((id) => [id, size])))); writeFileSync(join(dir, 'words.txt'), ids.map((id) => `${id} | claude`).join('\n'));
-  env.VCM_MASCOTS_DIR = env.VCM_LOGOS_DIR = dir;                                 // and the kit's own free drawings in the place of Google's
+  env.SLAB_STAND_IN = 'robot'; env.VCM_MASCOTS_DIR = env.VCM_LOGOS_DIR = dir;                                 // and the kit's own free drawings in the place of Google's
 }
 /** One scene of every kind, built under the same rules as any edit. Agents copy what this picture shows, so it is never made by hand. */
 function gallery(out = join(SKILL, 'reference', 'scenes.jpg')) {
@@ -97,7 +99,7 @@ function selftest() {
   writeFileSync(join(dir, 'work/words.json'), JSON.stringify({ words: words.map((w, i) => ({ w, s: +(i * 0.45 + 0.1).toFixed(3), e: +(i * 0.45 + 0.42).toFixed(3) })) }));
   writeFileSync(join(dir, 'comp/scenes.js'), `import { cluster, code, hub, slab } from './slab.js';
 export const scenes = [
-  { id: 'open', say: \`tiga **alat** ini [[gratis]]\`, show: hub('text:AI', ['claude', 'github', 'notion'], { secret: true }) },
+  { id: 'open', say: \`tiga **alat** ini [[gratis]]\`, show: hub('text:AI', ['claude', 'github', 'text:Skill'], { secret: true }) },
   { id: 'names', say: \`(mulai dari) **Claude** lalu **GitHub**\`, show: cluster(['claude', 'github']) },
   { id: 'install', say: \`* pasang satu perintah\`, show: slab(code('a.sh', ['npm install slab'])) },
   { id: 'result', say: \`lalu lihat __hasilnya__\`, show: slab('demo.mp4', { badges: ['github'] }) },

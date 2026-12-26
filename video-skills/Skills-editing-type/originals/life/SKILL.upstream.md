@@ -5,8 +5,8 @@ description: "Life: the faceless style for daily life and the news in it, 9:16, 
 
 # Life
 
-A voice becomes a 9:16 video without a face and without a colour: a white page, one thing or one person at a time with a long soft shadow, and the words that matter large beside it. News is shown as the
-headline itself, cut out of its page. Look at `reference/scenes.jpg` (every kind of picture with its name) and `reference/assets.jpg` (every person and thing), then read the example nearest to the job:
+A voice becomes a 9:16 video without a face and without a colour: a white page that is never empty: somebody or something large with a long soft shadow, the words that matter beside it, light from a window, and things of the topic out of focus in the corners. Every move and every thing is heard. News is shown as the
+headline itself, cut out of its page. Look at `reference/scenes.jpg` (every kind of picture with its name) and `reference/figures.jpg` and `reference/things.jpg` (every person and thing), then read the example nearest to the job:
 `examples/susah-tidur/scenes.js` (daily life, 32 s) or `examples/jam-kerja/scenes.js` (news, 22 s, about an invented page).
 
 - `LF` below is `node "<this skill>/scripts/life.mjs"`, one command for everything. Write it out, or define a function in the same call: `LF() { node "<this skill>/scripts/life.mjs" "$@"; }`.
@@ -69,7 +69,7 @@ export const scenes = [
 | `---` | the text is replaced while the picture stays |
 
 A moment is a **word of that scene**: `when: 'HP'`, `'HP#2'` the second time it is said, `'HP+0.3'` a little later. Never a number of seconds.
-5 or 6 words on a screen, never more than three lines.
+5 or 6 words on a screen, never more than three lines. Commas and full stops are not shown, so a text holds one sentence: the next one starts a new page (`---`) or a new scene.
 
 ## What to show
 
@@ -79,22 +79,30 @@ Go down this list and take the first that fits. `LF kit <the sentence>` names th
 |---|---|
 | stands on a page the user attached | the headline: `clip('page.jpg', { title: 'words of the headline', proof: ['naik 7,1%', 'tujuh'] })` · a passage of its text: `clip('page.jpg', { quote: 'pekerja harian belum', proof: ['belum termasuk', 'belum'] })`. The file is the page itself, always |
 | is about a picture or recording the user made | `photo('pasar.jpg', { source: 'Foto sendiri' })` |
+| names two to four things, one after another: "lari pagi, nabung, tidur lebih cepat", "besoknya pegal, lusa bolos" | each of them, one after another down the page: `chain([['lari', 'Lari pagi', 'lari'], ['menabung', 'nabung', 'nabung'], ['tidur', 'tidur lebih cepat', 'tidur']])`, all of these words in `( )`. One picture for such a sentence is refused |
 | says what somebody does, feels or goes through | that person: `person('lembur-malam')`, `person('pusing')` |
 | is a figure of speech for it: "ketinggalan terus", "nanggung beban sendiri", "naik jabatan" | somebody it happens to: `person('mengejar')`, `person('memanggul-beban')`, `person('naik-tangga')` |
 | names a thing you can hold | the thing, on its word: `thing('kopi', { when: 'kopi' })` |
+| says what became of it: "sudah berdebu", "bukan malas", "selesai", "lupa" | the same picture with a mark on that word: `thing('sepatu-lari', { when: 'sepatunya', mark: ['dust', 'berdebu'] })`, `person('rebahan', { mark: ['cross', 'bukan'] })`. There are `cross`, `check`, `dust`, `crack`, `sweat`, `zzz`, `question` |
+| counts days: "dua hari berturut-turut", "tiap hari" | the calendar fills them in: `thing('kalender', { when: 'berturut-turut', days: ['cross', 2, 'dua'] })`, `days: ['check', 'all', 'tiap']` |
 | says a time of day | `thing('jam', { when: 'jam', clock: '02:00' })`, the time that is said |
 | names several sides of one thing | `close('hp', [['left', 'Layar terang', 'layar'], ['right', 'Notifikasi', 'notifikasi']])`: whole first, then the camera moves in. What is said from there on goes in `( )` |
 | opens or goes on with a list | `map('susah-tidur', LIST)` in the first scene of it, `map('susah-tidur', LIST, { done: 1 })` in the next: the same list every time, in the middle who or what the video is about |
 | gives a few things to do at once | `points('tidur')` with `* lines` in `say` |
-| says a number | `amount('7 jam', { when: 'tujuh', from: '8 jam' })`, the spoken number in `( )`, with the unit that is said. It comes late in the sentence: begin a new scene shortly before it |
+| says a number | `amount('5 kilo', { when: 'lima', id: 'lari' })`: the number, and under it who or what it is about; `from: '8 jam'` when it was another one. The spoken number in `( )`, with the unit that is said. It comes late in the sentence: begin a new scene shortly before it |
 | says that a number rose or fell | `ribbon([['2026', 2.2, 'dua'], ['2027', 3, 'tiga']], { unit: ' juta' })` |
-| has an answer, two choices, before and after, words that are read | `boxes([['yang gampang', 'gampang'], ['yang susah', 'susah']])`, and those words in `( )` |
+| has an answer, two choices, before and after, words that are read | `boxes([['yang gampang', 'gampang'], ['yang susah', 'susah']], { id: 'bingung-arah' })`, and those words in `( )`. `id` is who or what it is about, large over the boxes |
 | has to land on its own | no `show`: bare text, one scene in five at the most, never the first |
+
+**Something happens in every scene.** A picture that only stands there names a word; one that comes, goes, is crossed out, gathers dust or fills up says the sentence. Ask of each scene: what changes on its word?
+
+**The page is never empty.** Somebody or something is seen at least 62% of the time; `boxes` and `amount` count when they have an `id`. In the corners stand things the video speaks of, out of focus. The build
+finds them; choose them yourself with `export const around = ['kalender', 'sepatu-lari', 'koin'];`.
 
 **A thing stands only for itself.** A padlock is not "tenang", a brain is not "manfaat", a gavel is only a court or the law. An idea is shown by somebody it happens to, or it is read. The build refuses the rest,
 and offers what fits.
 
-**A person stands only for what they do.** The pose has to be in the sentence. The same person goes through the whole video: that is what the viewer follows. A pose may stay for the next sentence, not come
+**A person stands only for what they do.** The pose has to be in the sentence, and not its opposite: "bukan malas" is crossed out. The same person goes through the whole video: that is what the viewer follows. A pose may stay for the next sentence, not come
 back later without a reason in the words.
 
 **What is read is what is heard.** Boxes, labels and points take the words of the voice, in its language: "Harga jual dinaikkan", not "Harga naik". The build knows every word that was said, every number with its unit, and the time on a clock. A box holds about 30 letters.
@@ -107,8 +115,16 @@ back later without a reason in the words.
 `act` is what happens on the word. A thing: `'nudge'` (default), `'drop'`, `'shake'`, `'lift'`, `'sink'`, `'shrink'`. A person: `'breathe'` (default), `'restless'`, `'sink'`, `'climb'`, `'sway'`. With a word of its own:
 `act: ['restless', 'melek']`. Everything about one picture: `LF pictures clip`.
 
-By themselves come: the dotted field and the black corners (another shape for the whole video: `export const ornament = 'blots';` or `'ribbon'`), the cuts, the sounds, and the creator's name at the bottom (from
+By themselves come: the light, the dotted field, the corners (black shapes when the topic has no things: `export const ornament = 'blots';` or `'ribbon'`), the cuts, the sounds, and the creator's name at the bottom (from
 `video-skills/watermark.txt`; another one or none: `export const handle = '';`).
+
+## Sound
+
+**It comes by itself, and the voice always stays on top.** `LF final` gives every cut its swoosh and every move its sound, on its frame. Under every word they go down to 10 dB below it, and what is bright in them (a tick, a chime) below its consonants; between two sentences they are heard in full.
+
+**People are silent.** No steps, no breath, no sleeping, chewing, drinking, humming, clapping, no crowd: a person is seen, not heard. A thing sounds only when it does so by itself: a coin, a clock, a message, a lock. Shoes do not walk and a cup is not drunk.
+
+Write no sounds into a scene, mix nothing with ffmpeg, and leave `sounds.json` as it is: it belongs to all videos. Music only from the user: `LF final <dir> --music <file>`; when it covers a word, the message says which `--music-db` to give. Fewer effects: `--sfx soft`; none: `--sfx none`. Only the sound again, without the picture: `LF mix <dir>` → `work/mix.wav`.
 
 ## What makes it good
 
@@ -126,12 +142,13 @@ By themselves come: the dotted field and the black corners (another shape for th
 2. Watch the cuts (`LF look <dir> cuts`): nothing jumps, no word is half gone.
 3. News: is the headline the one of this event? Do the words in the dashed box prove exactly what is said at that moment? Are source and date those of the page?
 4. Numbers, names and times: as they are said.
-5. Tell the user: what the video shows, which page could not be read, which picture was missing, and that the sound was not listened to when you could not.
+5. `LF final` printed "every word at least N dB above the rest": the voice is on top of the sounds.
+6. Tell the user: what the video shows, which page could not be read, which picture was missing, and that the sound was not listened to when you could not.
 
 ## Files, for whoever changes the style
 
-`scripts/life.mjs` the command · `build.mjs` checks and page · `meaning.mjs` what a picture stands for · `rules.mjs` what an edit has to keep to · `amounts.mjs` numbers with their units and the time of day · `news.mjs` clippings · `draft.mjs` first scenes · `assets.py` cuts new people and
-things from a sheet · `sounds.json` what is heard · `template/` `life.js` pictures, `plan.js` times and cuts, `motion.js` curves, `type.js` lines, `stage.js` scenes, `visuals.js` drawing · `assets/figures`, `assets/things` with the
+`scripts/life.mjs` the command · `build.mjs` checks and page · `meaning.mjs` what a picture stands for · `rules.mjs` what an edit has to keep to · `amounts.mjs` numbers with their units and the time of day · `news.mjs` clippings · `draft.mjs` first scenes · `sounds.json` which of the creator's effects (`assets/Sounds`, not in Git) is heard for what · `assets.py` cuts new people and
+things from a sheet · `template/` `life.js` pictures, `plan.js` times and cuts, `motion.js` curves, `type.js` lines, `stage.js` scenes, `visuals.js` drawing, `marks.js` what happens to a picture · `assets/figures`, `assets/things` with the
 words each stands for in `words.txt` (a word belongs to one pose only; `!rumah-sakit` is where the word means something else) · `examples/`, `reference/style.md` the measurements · `test/` · `video-skills/faceless-kit/` what every faceless style shares.
-New pictures come from one ChatGPT conversation, four on a sheet with a clear background: the same person in the same black paper cut, or black-and-white studio photographs of things. No brand, no text, nobody cut off.
-After a change: `node --test test/*.test.mjs`, `LF selftest`, `LF gallery`, `python scripts/assets.py --sheet reference/assets.jpg`, then `tools/manage.py`.
+New pictures come from one ChatGPT conversation, four on a sheet with a clear background: the same person in the same black paper cut, or black-and-white studio photographs of things. No brand, no text, nobody cut off. Attach a sheet that is right to every request for people, or the face turns white after a while.
+After a change: `node --test test/*.test.mjs`, `LF selftest`, `LF gallery`, `python scripts/assets.py --sheet reference`, then `tools/manage.py`.

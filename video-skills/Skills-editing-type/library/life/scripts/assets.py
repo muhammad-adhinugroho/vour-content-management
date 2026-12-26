@@ -3,7 +3,7 @@
     python assets.py <sheet.png> figures susah-tidur menatap-hp ...       (left to right, top to bottom)
     python assets.py <sheet.png> things hp bantal ...
     python assets.py <sheet.png> figures ditarik-tali --fine              (thin lines, such as strings, belong to it)
-    python assets.py --sheet <out.jpg>                                    (every asset with its name, to look at)
+    python assets.py --sheet <folder>                                     (figures.jpg and things.jpg: every asset with its name)
 
 A sheet has a clear background and pictures that do not touch. Each one is cut out, cleaned of the haze and crumbs a generator leaves
 round it, made truly grey, and saved as assets/<kind>/<id>.webp with <id>-cast.webp, its shadow. Sizes go into sizes.json.
@@ -57,7 +57,9 @@ def pieces(a, count):
         mask = np.isin(lab, [i for i, o in own.items() if o == b])
         ys, xs = np.nonzero(mask & (a > 0.05))
         x0, y0, x1, y1 = xs.min(), ys.min(), xs.max() + 1, ys.max() + 1
-        if min(x0, y0) < 3 or x1 > a.shape[1] - 3 or y1 > a.shape[0] - 3:
+        # a tip may just reach the edge; what is cut off lies along it
+        solid = mask & (a > 0.3)
+        if max(solid[0].sum(), solid[-1].sum(), solid[:, 0].sum(), solid[:, -1].sum()) > a.shape[0] // 150:
             sys.exit('assets: a picture touches the edge of the sheet, so a part of it is missing. Make it again.')
         out.append((mid[b], mask, (x0, y0, x1, y1)))
     rows = round(np.sqrt(count)) or 1
@@ -116,9 +118,9 @@ def cut(sheet, kind, names, folder=None, fine=False):
     json.dump(dict(sorted(sizes.items())), open(listing, 'w'), indent=0)
 
 
-def sheet(path, cell=(300, 330), side=215, columns=7):
-    """One look at everything there is, as it stands in a video."""
-    every = [(kind, n) for kind in ('figures', 'things') if os.path.exists(os.path.join(ASSETS, kind, 'sizes.json')) for n in json.load(open(os.path.join(ASSETS, kind, 'sizes.json')))]
+def sheet(kind, path, cell=(200, 226), side=142, columns=10):
+    """One look at everything of a kind there is, as it stands in a video."""
+    every = [(kind, n) for n in json.load(open(os.path.join(ASSETS, kind, 'sizes.json')))]
     page = np.full((-(-len(every) // columns) * cell[1], columns * cell[0], 3), 255, np.float32)
 
     def lay(im, x, y, w, h):
@@ -129,17 +131,18 @@ def sheet(path, cell=(300, 330), side=215, columns=7):
     for i, (kind, name) in enumerate(every):
         body, shade = (cv2.imread(os.path.join(ASSETS, kind, f), cv2.IMREAD_UNCHANGED) for f in (f'{name}.webp', f'{name}-cast.webp'))
         k, (h, w) = side / SIDE[kind], body.shape[:2]
-        x, y = i % columns * cell[0] + round((cell[0] - w * k) / 2), i // columns * cell[1] + round(140 - h * k / 2)
+        x, y = i % columns * cell[0] + round((cell[0] - w * k) / 2), i // columns * cell[1] + round(94 - h * k / 2)
         lay(shade, x, y, round((w + ROOM) * k), round((h + ROOM) * k)); lay(body, x, y, round(w * k), round(h * k))
-        (tw, _), _ = cv2.getTextSize(name, cv2.FONT_HERSHEY_SIMPLEX, 0.55, 1)
-        cv2.putText(page, name, (i % columns * cell[0] + (cell[0] - tw) // 2, i // columns * cell[1] + 305), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (70, 70, 70), 1, cv2.LINE_AA)
+        (tw, _), _ = cv2.getTextSize(name, cv2.FONT_HERSHEY_SIMPLEX, 0.5, 1)
+        cv2.putText(page, name, (i % columns * cell[0] + (cell[0] - tw) // 2, i // columns * cell[1] + 210), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (40, 40, 40), 1, cv2.LINE_AA)
     cv2.imwrite(path, np.clip(page, 0, 255).astype(np.uint8), [cv2.IMWRITE_JPEG_QUALITY, 88])
     print(f'{path}: {len(every)} pictures')
 
 
 if __name__ == '__main__':
     if sys.argv[1:2] == ['--sheet'] and len(sys.argv) == 3:
-        sheet(sys.argv[2])
+        for kind in SIDE:
+            sheet(kind, os.path.join(sys.argv[2], f'{kind}.jpg'))
     elif len(sys.argv) > 3 and sys.argv[2] in SIDE:
         names = [n for n in sys.argv[3:] if n != '--fine']
         cut(sys.argv[1], sys.argv[2], names, fine=len(names) < len(sys.argv) - 3)

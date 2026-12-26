@@ -2,10 +2,11 @@
 import { plain } from '../../../../faceless-kit/words.js';
 import { readSay } from '../template/plan.js';
 import { known, quantities, timesIn } from './amounts.mjs';
-import { propose, spoken } from './meaning.mjs';
+import { MARKS } from '../template/life.js';
+import { chained, propose, several, spoken } from './meaning.mjs';
 
-/** The largest part of a video that may be only text. */
-const TEXT = 0.2, ENDINGS = ['nya', 'mu', 'ku', 'lah', 'kah'];
+/** The largest part of a video that may be only text, and the part that has to show somebody or something. */
+const TEXT = 0.2, SHOWN = 0.62, ENDINGS = ['nya', 'mu', 'ku', 'lah', 'kah'];
 export const KINDS_OF_VIDEO = ['berita', 'keseharian'];
 const visible = (sc) => sc.pages.flatMap((p) => [...p.above, ...p.below]).flatMap((b) => b.units.flatMap((u) => u.words)).filter((w) => !w.hidden).map((w) => w.text);
 /** plan: from makePlan. o: {kind, given: the attachments, walls: pages that show only a wall, texts: what the attachments and notes say, people, things, words}. */
@@ -18,9 +19,23 @@ export function rules(plan, { kind, given = [], walls = [], texts = [], people, 
   const all = scenes.at(-1).end, bare = scenes.filter((sc) => !sc.show), share = bare.reduce((s, sc) => s + sc.end - sc.start, 0) / all;
   if (scenes.length >= 5 && share > TEXT) out.push(`only text for ${Math.round(share * 100)}% of the video, ${TEXT * 100}% is the most. Give a picture to: ${bare.map((sc) => `\n  "${sc.id}": ${propose(spoken(sc), people, things)}`).join('')}`);
 
+  // most of the time there is somebody or something to look at: a box, a number or a word alone leaves the page empty
+  const looks = (v) => v && (['person', 'thing', 'chain', 'points', 'close', 'map', 'clip', 'photo'].includes(v.kind) || v.id), empty = scenes.filter((sc) => !looks(sc.show)), seen = 1 - empty.reduce((s, sc) => s + sc.end - sc.start, 0) / all;
+  if (scenes.length >= 5 && seen < SHOWN) out.push(`somebody or something is seen for only ${Math.round(seen * 100)}% of the video, ${SHOWN * 100}% is the least. Give these a picture; boxes and amount take one as id: ${empty.map((sc) => { const p = propose(spoken(sc), people, things), c = /'([^']+)'/.exec(p)?.[1]; return `\n  "${sc.id}": ${sc.show && /^(person|thing)/.test(p) ? `${sc.show.kind}(..., { id: '${c}' })` : p}`; }).join('')}`);
+  // a sentence that names several things shows each of them
+  for (const sc of scenes) {
+    const v = sc.show; if (['clip', 'photo', 'close', 'map', 'chain'].includes(v?.kind)) continue;
+    const units = sc.units?.filter((u) => u.spoken) ?? [], all_ = several(units.map((u) => u.spoken).join(' '), people, things, units.map((u) => u.s)); if (all_.length < 2) continue;
+    wrong(sc, `it names ${all_.map((x) => `"${x.label}"`).join(' and ')}, and only one picture stands there. Show each on its word:\n  ${chained(all_)}\n  and put these words in ( ) in say.`);
+  }
+  // a mark is said, or it is a riddle
+  for (const sc of scenes) for (const m of [sc.show?.mark, ...(sc.show?.list ?? []).map((x) => x?.mark)].filter(Boolean)) {
+    const words_ = MARKS[m.how].split(' '), said_ = spoken(sc).split(/\s+/).map(plain); if (!said_.some((w) => words_.some((x) => w === plain(x) || w.startsWith(plain(x)) && w.length - plain(x).length < 4))) wrong(sc, `the mark "${m.how}" stands for: ${words_.slice(0, 8).join(', ')}. Nothing of that is said here: "${spoken(sc)}". Take it away, or the mark that is said.`);
+  }
+
   // numbers that are drawn are known, with what they count: "7 juta" is not "tujuh jam"
   const numbers = sources.flatMap((t) => quantities(t)), written = (s) => sources.some((t) => plain(t).includes(plain(s))), made = (text) => quantities(text ?? '').filter((q) => !known(q, numbers)), part = (text, q) => text.split(/\s+/).filter(Boolean).slice(q.from, q.to).join(' ');
-  const read = (v) => (v?.kind === 'boxes' ? v.list.map((b) => b.text) : v?.kind === 'map' ? v.list.flatMap((b) => [b.title, b.text]) : v?.kind === 'close' ? v.list.map((b) => b.label) : v?.kind === 'ribbon' ? v.points.map((p) => p.name) : []).filter(Boolean);
+  const read = (v) => (v?.kind === 'boxes' ? v.list.map((b) => b.text) : v?.kind === 'chain' ? v.list.map((b) => b.label) : v?.kind === 'map' ? v.list.flatMap((b) => [b.title, b.text]) : v?.kind === 'close' ? v.list.map((b) => b.label) : v?.kind === 'ribbon' ? v.points.map((p) => p.name) : []).filter(Boolean);
   for (const sc of scenes) {
     const v = sc.show; if (!v) continue;
     for (const x of v.kind === 'amount' ? [v.to, v.from].filter(Boolean) : []) if (made(x).length) wrong(sc, `${x} is neither said nor attached. Show only numbers that are, with the same unit.`);
@@ -57,6 +72,12 @@ export function rules(plan, { kind, given = [], walls = [], texts = [], people, 
     }
   }
 
+  // full stops are not shown: two sentences in one text run into each other, "lalu kecilkan Pakai sepatu"
+  for (const sc of scenes) for (const part of sc.say.split(/^\s*(?:---|===|\*\s.*)\s*$/m)) {
+    const [, end, next] = /(\S+)\.\**\s+(\**[^\s(]+)/.exec(part.replace(/\([^)]*\)/g, ' ( ').replace(/\{([^|}]*)\|[^}]*\}/g, '$1')) ?? [];
+    if (next && /\p{L}|\d/u.test(next)) { const clean = (w) => w.replaceAll('*', ''); wrong(sc, `"${clean(end)}" ends a sentence and "${clean(next)}" begins the next, but full stops are not shown, so they would be read as one. Put --- on a line of its own between them, or make two scenes of it.`); }
+  }
+
   // a list that goes on through the video ends with everything named
   const lists = new Map(scenes.filter((sc) => sc.show?.kind === 'map').map((sc) => [sc.show.list.map((x) => x.title).join('|'), sc]));
   for (const sc of lists.values()) for (const x of sc.show.list) if (x.t === Infinity) wrong(sc, `"${x.title}" is never named, and the list ends here. Name it in this scene (when: 'kata'), go on with the list in a later one (done: ${sc.show.list.filter((y) => y.t < Infinity).length}), or leave it out.`);
@@ -81,8 +102,8 @@ export function before(scenes, { kind, sources }) {
 
 /** Advice: true of most good videos, not a rule. */
 export function advice({ scenes }) {
-  const out = [], all = scenes.at(-1).end, SORT = { person: 'people and things', thing: 'people and things', close: 'people and things', points: 'people and things', map: 'people and things', clip: 'clippings and photos', photo: 'clippings and photos' }, share = {};
-  for (const sc of scenes) { const k = SORT[sc.show?.kind] ?? (sc.show ? 'boxes and numbers' : 'only text'); share[k] = (share[k] ?? 0) + (100 * (sc.end - sc.start)) / all; }
+  const out = [], all = scenes.at(-1).end, SORT = { chain: 'people and things', person: 'people and things', thing: 'people and things', close: 'people and things', points: 'people and things', map: 'people and things', clip: 'clippings and photos', photo: 'clippings and photos' }, share = {};
+  for (const sc of scenes) { const k = SORT[sc.show?.kind] ?? (sc.show?.id ? 'people and things' : sc.show ? 'boxes and numbers' : 'only text'); share[k] = (share[k] ?? 0) + (100 * (sc.end - sc.start)) / all; }
   for (const sc of scenes) { const long = sc.end - sc.start; if (long > 6.5 && sc.pages.length < 2 && !['close', 'map', 'clip'].includes(sc.show?.kind)) out.push(`scene "${sc.id}": ${long.toFixed(1)} s on one picture. Split it, or change the text with ---.`); if (long < 1.2 && scenes.length > 1) out.push(`scene "${sc.id}": only ${long.toFixed(1)} s. Join it with its neighbour.`); const n = visible(sc).length / Math.max(1, sc.pages.length); if (n > 9) out.push(`scene "${sc.id}": ${Math.round(n)} words on one screen, the references have 7. Put the small ones in ( ), or start a new page with ---.`); }
   return { notes: out, share: Object.fromEntries(Object.entries(share).map(([k, n]) => [k, Math.round(n)])) };
 }

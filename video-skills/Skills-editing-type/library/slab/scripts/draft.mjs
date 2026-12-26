@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { ALONE, ASSET_KIT } from './env.mjs';
 import { phrases } from '../../../../faceless-kit/phrases.mjs';
 import { plain, propose } from '../template/plan.js';
-import { isSound, linesOf } from '../template/slab.js';
+import { ACTING, isSound, linesOf } from '../template/slab.js';
 const { findBrands } = await import(pathToFileURL(join(ASSET_KIT, 'brands.mjs')).href);
 const { logoOf } = await import(pathToFileURL(join(ASSET_KIT, 'tech.mjs')).href);
 
@@ -38,8 +38,9 @@ export function named(words) {
 const js = (s) => `'${String(s).replaceAll('\\', '\\\\').replaceAll("'", "\\'")}'`;
 
 /** What a phrase could show, as code. files: attachments not used yet, in the order the user added them; objects: those not shown yet. */
-function picture(words, brands, files, objects, subject) {
+function picture(words, brands, files, objects, subject, { claude = false, not = [] } = {}) {
   const line = words.map((w) => w.w).join(' '), keys = words.map((w) => plain(w.w));
+  const pose = objects.findIndex((o) => o.id.startsWith('clawd-') && o.words.some((w) => keys.includes(w)));      // the mascot does what is said: more than somebody at work, or its logo
   const asks = /\b(tulis|ketik|prompt|minta|write|type|ask)\b/i.test(line), file = files.findIndex((f) => !isSound(f.file) && !(asks && f.kind === 'image') && plain(f.file.replace(/\.\w+$/, '')).length > 2 && f.file.toLowerCase().split(/[^a-z0-9]+/).some((part) => part.length > 3 && keys.includes(part)));
   const tune = files.findIndex((f) => isSound(f.file)), pictures = files.some((f) => !isSound(f.file)), hear = words.find((w) => (pictures ? /^(dengar\w*|lagu\w*|musik\w*|listen|hear|song|music)$/i : /^(dengar\w*|hasil\w*|begini|listen|hear|result)$/i).test(plain(w.w)));
   if (tune >= 0 && hear) return { use: 'song', code: `song(${js(files.splice(tune, 1)[0].file)}, { when: ${js(plain(hear.w))} })` };
@@ -60,12 +61,14 @@ function picture(words, brands, files, objects, subject) {
   const first = brands[0]?.said.split(' ').length, does = brands.length > 2 && brands[0].at < 2 && !/[,;]$/.test(words[first - 1].w);
   if (does) return { use: 'hub', code: `hub(${js(brands[0].id)}, [${brands.slice(1, 8).map((b) => js(b.id)).join(', ')}])` };
   if (brands.length > 1) return { use: 'hub', code: `hub(${js(!subject || brands.some((b) => b.id === subject) ? 'robot' : subject)}, [${brands.slice(0, 7).map((b) => js(b.id)).join(', ')}])` };
-  const pose = objects.findIndex((o) => o.id.startsWith('clawd-') && o.words.some((w) => keys.includes(w)));      // the mascot does what is said, where its logo would only stand
   if (brands.length && !(pose >= 0 && /^claude/.test(brands[0].id))) return { use: 'tile', idle: true, code: `tile(${js(brands[0].id)})` };
   const kinds = [...new Set(keys.filter((k) => FILES.has(k)))];
   if (kinds.length) return { use: 'files', code: `files([${kinds.slice(0, 6).map((k) => js(k.toUpperCase())).join(', ')}])` };
   const reset = words.find((w) => /^(reset|kuota|limit|quota)/i.test(w.w));
   if (reset) return { use: 'meter', code: `meter({ from: 0.05, to: 1, when: ${js(plain(reset.w))} })` };
+  // a sentence that names something to do is played: only what needs no filling in
+  const things = [...ALONE].flatMap(([id, names]) => { const w = words.find((x) => names.includes(plain(x.w))); return w ? [[id, w.w.replace(/[^\p{L}\p{N}-]+/gu, '')]] : []; }), code = propose(line, { things, claude, not });
+  if (!code.includes('<') && !(pose >= 0 && code.startsWith('work(')) && ACTING.includes(/^\w+/.exec(code)[0])) return { use: /^\w+/.exec(code)[0], code };
   const telling = keys.filter((k) => k.length > 2 && !SMALL.has(k)), at = objects.findIndex((o) => telling.includes(o.id) || o.words.some((w) => telling.includes(w))), [thing] = at < 0 ? [] : objects.splice(at, 1);
   if (thing) return { use: 'object', idle: true, code: `object(${js(thing.id)}, { when: ${js(telling.find((k) => k === thing.id || thing.words.includes(k)))} })` };
   return null;
@@ -100,22 +103,25 @@ function chaptersOf(groups) {
  *  the mascot is Claude Code's, so it only comes into a video that is about Claude. */
 export function draftScenes(words, attachments = [], objects = [], mascots = []) {
   const files = attachments.filter((a) => a.kind !== 'text'), left = [...(named(words).some((b) => /^claude/.test(b.id)) ? [...mascots].sort((a, b) => (a.id === 'clawd') - (b.id === 'clawd')) : []), ...objects.filter((o) => ALONE.has(o.id)).map((o) => ({ ...o, words: ALONE.get(o.id) }))], used = new Set(), ids = new Set();
-  const groups = phrases(words), list = chaptersOf(groups), often = (id) => groups.filter((g) => named(g).some((b) => b.id === id)).length, [lead, ...rivals] = named(words).map((b) => b.id), subject = rivals.some((id) => often(id) >= often(lead) && often(lead) > 1) ? undefined : lead, room = Math.ceil(groups.length / 8);
+  // what ends in a colon belongs to what it announces
+  const groups = phrases(words).reduce((all, g) => { const was = all.at(-1); if (was && /:$/.test(was.at(-1).w) && was.length + g.length < 15 && !isChapter(was)) was.push(...g); else all.push([...g]); return all; }, []), list = chaptersOf(groups), often = (id) => groups.filter((g) => named(g).some((b) => b.id === id)).length, [lead, ...rivals] = named(words).map((b) => b.id), subject = rivals.some((id) => often(id) >= often(lead) && often(lead) > 1) ? undefined : lead, room = Math.ceil(groups.length / 8);
   const about = named(words).some((b) => /^claude/.test(b.id)), does = (group) => { const hit = about && mascots.flatMap((m) => { const w = group.map((x) => plain(x.w)).find((k) => m.words.includes(k)); return w && m.id !== 'clawd' ? [`'${m.id}' ("${w}")`] : []; })[0]; return hit ? `, or a screen with the mascot that does it: slab(..., { guest: ${hit.replace(/ \(.*/, '')} })` : ''; };
+  const alone = about && !named(words).some((b) => ['openai', 'gemini', 'deepseek', 'grok', 'copilot', 'mistral', 'qwen', 'meta'].includes(b.id));      // its mascot works only where it has no rivals
+  const played = [], tired = () => [...ACTING.filter((k) => played.filter((x) => x === k).length > 1), played.at(-1)].filter(Boolean);
   let idle = 0, before = false;                                                 // things that only stand there: few, and never two in a row (rules() in plan.js)
   const scenes = groups.map((group, i) => {
     const brands = named(group), n = list?.at.indexOf(i) ?? -1;
     let show = n >= 0 ? { use: 'pendant', code: `pendant(${list.marks[n]}, ${list.subject})` }
       : list && i === list.at[0] - 1 && i > 0 ? { use: 'hub', code: `hub(${list.subject}, [${list.marks.join(', ')}], { secret: true })` }
-      : picture(group, brands, files, left, subject);
+      : picture(group, brands, files, left, subject, { claude: alone, not: tired() });
     const empty = show?.idle && (before || idle >= room);
     if (empty) show = null;
     before = Boolean(show?.idle); idle += before ? 1 : 0;
-    if (show) used.add(show.use);
+    if (show) used.add(show.use); played.push(show?.use ?? '');
     const base = plain(group.map((w) => plain(w.w)).filter((k) => k.length > 3 && !SMALL.has(k))[0] ?? '').replace(/^\d+/, '').normalize('NFKD').replace(/[^a-z0-9]/g, '') || `bagian${i + 1}`;
     let id = base; for (let n = 2; ids.has(id); n++) id = `${base}-${n}`;
     ids.add(id);
-    return `  { id: ${js(id)}, say: \`${pages(group).map((p) => say(p, brands)).join('\n      ---\n      ')}\`${show ? `, show: ${show.code}` : ''} },${!show && n < 0 ? `      // what shows this sentence? perhaps: ${propose(group.map((w) => w.w).join(' '))}${does(group)}` : ''}`;
+    return `  { id: ${js(id)}, say: \`${pages(group).map((p) => say(p, brands)).join('\n      ---\n      ')}\`${show ? `, show: ${show.code}` : ''} },${!show && n < 0 ? `      // what shows this sentence? perhaps: ${propose(group.map((w) => w.w).join(' '), { claude: alone, not: tired() })}${does(group)}` : ''}`;
   });
   return `import { ${[...used].sort().join(', ') || 'slab'} } from './slab.js';\n\nexport const scenes = [\n${scenes.join('\n')}\n];\n`;
 }

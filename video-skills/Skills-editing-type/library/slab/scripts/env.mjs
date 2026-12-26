@@ -2,7 +2,7 @@
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tool, wordsIn } from '../../../../faceless-kit/tool.mjs';
-export { ASSET_KIT, FACELESS_KIT, HYPERFRAMES, KIT_DIR, TRANSCRIBE, env, isMain, python, watermark } from '../../../../faceless-kit/tool.mjs';
+export { ASSET_KIT, FACELESS_KIT, HYPERFRAMES, KIT_DIR, OWN_SOUNDS, TRANSCRIBE, env, isMain, python, watermark } from '../../../../faceless-kit/tool.mjs';
 
 export const SKILL = dirname(dirname(fileURLToPath(import.meta.url)));
 export const { die, run, hyperframes, probe } = tool('slab');
@@ -32,7 +32,27 @@ microphone mikrofon mic microphone rekaman
 newspaper koran newspaper
 spreadsheet spreadsheet excel tabel
 box kotak paket box package
-trash sampah trash
-pencil pensil pencil`.split('\n').map((l) => l.split(' ')).map(([id, ...words]) => [id, words]));
+trash sampah trash hapus dihapus buang dibuang
+pencil pensil pencil
+laptop laptop
+database database data
+headphones headphone headphones earphone
+music lagu musik music song
+guitar gitar guitar
+piano piano
+picture gambar picture image gambarnya
+globe internet website globe
+moon bulan moon
+sun matahari sun
+safe brankas safe
+shield keamanan perlindungan security protection
+padlock gembok padlock terkunci dikunci mengunci
+server server
+cloud awan cloud
+chain rantai chain putus terputus diputus
+battery baterai battery
+trophy piala trophy
+bug bug
+hacker hacker peretas penipu`.split('\n').map((l) => l.split(' ')).map(([id, ...words]) => [id, words]));
 /** The poses of the mascots on this computer, the same way. */
 export const mascotWords = () => wordsIn(MASCOTS);

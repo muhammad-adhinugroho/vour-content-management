@@ -1,11 +1,12 @@
 """Turns a sheet of objects into single pictures with the light of this style.
 
-    python objects.py <sheet.png> <out dir> gift magnifier rocket hourglass     (left to right, top to bottom)
-    python objects.py --colour <picture.png> <out dir> clawd-laptop             (a mascot: its colours stay)
-    python objects.py --poses <dir>                                             (every picture of words.txt with its shadow and name -> poses.jpg)
+    python objects.py --colour <sheet.png> <out dir> gift magnifier rocket hourglass     (left to right, top to bottom)
+    python objects.py --colour <picture.png> <out dir> clawd-laptop                      (a mascot, the same way)
+    python objects.py <sheet.png> <out dir> gift ...                                      (everything in greys; this style no longer does)
+    python objects.py --poses <dir>                                                      (every picture of words.txt with its shadow and name -> poses.jpg)
 
-A sheet is a picture with a transparent background (or one flat colour) and objects that do not touch. Each object is
-cut out, trimmed, brought to the greys of the style and saved as <id>.webp, 720 px on its longest side, with <id>-cast.webp: its shadow, the object's own
+A sheet is a picture with a truly transparent background (or one flat colour; a drawn checkerboard is refused) and objects that do not touch. Each object is
+cut out, trimmed and saved as <id>.webp, 720 px on its longest side, with <id>-cast.webp: its shadow, the object's own
 shape moved along 45 degrees, softer and lighter with distance, exactly like the slab's (see cast() in visuals.js).
 Sizes go into <out dir>/sizes.json. Needs Pillow, numpy and OpenCV.
 """
@@ -24,6 +25,9 @@ def alpha_of(im):
         im[..., 3] = np.clip((im[..., 3].astype(np.float32) - haze - 30) / (250 - haze - 30), 0, 1) * 255
         return im
     bgr = im[..., :3].astype(np.float32)
+    rim = np.concatenate([bgr[:40].reshape(-1, 3), bgr[-40:].reshape(-1, 3)])
+    if np.ptp(rim, axis=0).max() > 24 and np.ptp(rim, axis=1).mean() < 6:
+        sys.exit('objects: this sheet has a checkerboard drawn on it instead of a clear background. Ask for it again in a new conversation: a truly transparent PNG, never a checkerboard.')
     edge = np.concatenate([bgr[:6].reshape(-1, 3), bgr[-6:].reshape(-1, 3), bgr[:, :6].reshape(-1, 3), bgr[:, -6:].reshape(-1, 3)])
     back = np.median(edge, 0)
     a = np.clip((np.linalg.norm(bgr - back, axis=2) - 14) / 46, 0, 1)

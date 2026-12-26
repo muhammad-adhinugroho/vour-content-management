@@ -162,6 +162,11 @@ def rests(words, x, text):
     return words, x, added
 
 
+def bare(words):
+    """Whether a transcript of some length has no punctuation at all: scenes could not be told apart by it."""
+    return len(words) > 24 and not any(re.search(r'[.?!,]$', w['w']) for w in words)
+
+
 def paced(text):
     """Times for words nobody has spoken yet: by syllables, with a breath at commas and full stops."""
     t, words, parts = 0.15, [], PAUSE.split(text)                # text, seconds, text, seconds, ... text
@@ -204,7 +209,12 @@ def main():
         cmd = [sys.executable, a.transcribe, a.project, '--src', out] + (['--language', a.language] if a.language else [])
         if subprocess.run(cmd).returncode:
             sys.exit('voice: the words could not be read; see the message above')
-        words = json.load(open(os.path.join(work, 'tx', 'words.json'), encoding='utf-8'))
+        heard = lambda: json.load(open(os.path.join(work, 'tx', 'words.json'), encoding='utf-8'))
+        words = heard()
+        if os.environ.get('SPEECH_TERMS') and bare(words):
+            # a list of names the recording never mentions makes the speech model write like that list: no full stops, no capitals
+            if subprocess.run(cmd, env={k: v for k, v in os.environ.items() if k != 'SPEECH_TERMS'}).returncode == 0 and not bare(heard()):
+                words = heard()
         if not words:
             sys.exit('voice: no words were heard in this recording')
         print(f'{snap(words, x)} words moved to where their sound starts')

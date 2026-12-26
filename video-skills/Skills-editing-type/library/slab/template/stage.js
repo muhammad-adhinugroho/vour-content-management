@@ -5,8 +5,13 @@ import { inspect, late, watch } from '../../../../faceless-kit/checks.js';
 import { makePlan } from './plan.js';
 import { KINDS } from './slab.js';
 import { BOLD, COLUMN, SPACE, W, compose, pad, wide, wordsOf } from './type.js';
-import { DRAW, cast, el, tools } from './visuals.js';
-import { loadPictures } from './assets/tech/pictures.js';
+import { ACTS } from './acts.js';
+import { DRAW, cast, el, tools, useWorld } from './visuals.js';
+import * as world from './world.js';
+import { loadPictures, picture } from './assets/tech/pictures.js';
+
+/** What an act is built of besides the things it is given: models of its own (PARTS in models.js). */
+const OWN = { work: ['keyboard'], clock: ['timer'], weigh: ['balance'], belt: ['conveyor', 'press'], scan: ['loupe'], network: ['net'] };
 
 /** The page: the text column, where a scene may start and end, and the middle everything is balanced around. */
 const H = 1920, TOP = 130, MIDDLE = 880;
@@ -18,10 +23,10 @@ const BASE = 0.864;
 const EMPTY = 0.8;
 const FROM_SIDE = 99, FROM_BELOW = 72;
 const GLYPHS = {
-  '*': '<path d="M50 4C54 36 64 46 96 50C64 54 54 64 50 96C46 64 36 54 4 50C36 46 46 36 50 4Z"/>',
-  x: '<circle cx="50" cy="50" r="45"/><path d="M34 34L66 66M66 34L34 66" stroke="#fff" stroke-width="9" stroke-linecap="round"/>',
-  v: '<circle cx="50" cy="50" r="45"/><path d="M30 52L45 66L70 36" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none"/>',
-  '>': '<path d="M12 50H84M56 20L86 50L56 80" stroke="currentColor" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" fill="none"/>',
+  '*': '<path fill="#FF8A2B" d="M50 4C54 36 64 46 96 50C64 54 54 64 50 96C46 64 36 54 4 50C36 46 46 36 50 4Z"/>',
+  x: '<circle cx="50" cy="50" r="45" fill="#FF5A47"/><path d="M34 34L66 66M66 34L34 66" stroke="#fff" stroke-width="9" stroke-linecap="round"/>',
+  v: '<circle cx="50" cy="50" r="45" fill="#16B877"/><path d="M30 52L45 66L70 36" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none"/>',
+  '>': '<path d="M12 50H84M56 20L86 50L56 80" stroke="#2E8BFF" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" fill="none"/>',
 };
 
 /* ------------------------------------------------------------ setting text */
@@ -94,7 +99,7 @@ function underline(box, words, size, ui, show) {
 /* ------------------------------------------------------------ what lies behind a scene */
 
 function ghost(box, id, y, ui) {
-  const d = el(box, 'ghost', { left: W / 2, top: y }), m = ui.mark(d, id, 760); m.style.filter = 'grayscale(1)';
+  const d = el(box, 'ghost', { left: W / 2, top: y }), m = ui.mark(d, id, 760); m.style.filter = ui.data.marks[id].model ? 'grayscale(1) brightness(.35)' : 'grayscale(1)';
   ui.each((t) => { d.style.transform = `scale(${(1 + (t - ui.start) * 0.012).toFixed(4)})`; });
 }
 /** Dotted lines that breathe a little. */
@@ -111,8 +116,8 @@ function grid(box, y, ui) {
 /** Two large signs of the subject, cut off by opposite corners, turning. */
 function corners(box, id, ui) {
   for (const [x, y] of id === '?' ? [[150, 150], [850, 1600]] : [[70, 92], [W - 82, H - 80]]) {
-    const d = el(box, 'corner', { left: x, top: y });
-    if (id === '?') d.innerHTML = '<svg viewBox="0 0 100 140"><path d="M22 44C22 22 34 10 51 10C69 10 81 22 81 39C81 63 57 63 57 86V94H42V84C42 58 65 58 65 40C65 31 60 25 51 25C42 25 37 32 37 44Z M42 106H58V122H42Z" fill="none" stroke="#d6d6d6" stroke-width="2.6" stroke-linejoin="round"/></svg>';
+    const d = el(box, 'corner', { left: x, top: y, color: x > 500 ? '#FF5A47' : '#2E8BFF' });
+    if (id === '?') d.innerHTML = '<svg viewBox="0 0 100 140"><path d="M22 44C22 22 34 10 51 10C69 10 81 22 81 39C81 63 57 63 57 86V94H42V84C42 58 65 58 65 40C65 31 60 25 51 25C42 25 37 32 37 44Z M42 106H58V122H42Z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/></svg>';
     else ui.mark(d, id, 440);
     ui.each((t) => { d.style.transform = `rotate(${(id === '?' ? 9 * Math.sin(t * 0.8 + x) + (x > 500 ? 26 : 200) : t * SPIN).toFixed(2)}deg)`; });
   }
@@ -141,7 +146,7 @@ function build(sc, i, scenes, data, root, notes, problems) {
   for (const p of pages) if (p.above.rows.length) setText(box, p.above, top + (a - p.above.h) / 2, p, kind ? 'above' : 'side', ui);
   if (kind) {
     const g = el(box, 'visual', { left: (W - size.w) / 2, top: visualY, width: size.w, height: size.h });
-    DRAW[sc.show.kind](g, sc.show, ui, size);
+    (ACTS[sc.show.kind] ?? DRAW[sc.show.kind])(g, sc.show, ui, size);
     ui.each((t) => { g.style.transform = `translateY(${float(t, i, size.fixed ? 0 : 13).toFixed(2)}px) scale(${k.toFixed(4)})`; });
   }
   if (!size.fixed && (total > BOTTOM - TOP + 2 || (kind && room / size.h < 0.55))) say('too much for one screen. Use fewer words, a lower picture (h), or a new page with ---.');
@@ -181,21 +186,24 @@ export async function start({ scenes, handle }, data) {
     loadPictures(images), ...['400 100px InterTight', '500 100px InterTight', '700 100px InterTight'].map((f) => document.fonts.load(f, 'Ag')), document.fonts.load('500 40px Menlo'),
   ]);
   const plan = makePlan(scenes, data), notes = [], problems = [];
+  useWorld(world); world.open([...new Set([...[...Object.values(data.objects), ...Object.values(data.marks)].map((m) => m.model), ...plan.scenes.flatMap((sc) => OWN[sc.show?.kind] ?? [])])], Object.fromEntries(Object.entries(data.objects).filter(([, m]) => m.model && m.src).map(([id, m]) => [id, picture(m.src)])));
   const sides = plan.scenes.flatMap((sc) => sc.pages.flatMap((p) => [p.above, p.below]));
   for (const side of sides) for (const b of side) b.medium = b.type === 'bullet' || side.some((x) => x.type === 'title');      // lists and the line over a chapter name
   measure(root, sides.flat());
   const name = handle ?? data.handle;                                             // the creator's name; handle = '' in scenes.js leaves it out
   if (name) { el(document.getElementById('root'), 'handle', {}, name); BOTTOM = 1510; }
   const stage = plan.scenes.map((sc, i) => build(sc, i, plan.scenes, data, root, notes, problems));
-  const icons = document.querySelector('canvas[data-kit-icon]') ? await import('./assets/kit/kit.js').then(async ({ mountKit }) => mountKit((await import('./assets/kit/kit-data.js')).KIT, { accent: '#252525', ink: '#252525' })) : null;
+  const icons = document.querySelector('canvas[data-kit-icon]') ? await import('./assets/kit/kit.js').then(async ({ mountKit }) => mountKit((await import('./assets/kit/kit-data.js')).KIT, { accent: '#2E8BFF', ink: '#232A3D' })) : null;
   const shade = document.getElementById('dim');
-  const at = (t) => { let dim = 0; for (const s of stage) dim = Math.max(dim, frame(s, t)); shade.style.opacity = dim.toFixed(3); icons?.renderAt(t); };
+  const at = (t) => { let dim = 0; for (const s of stage) dim = Math.max(dim, frame(s, t)); shade.style.opacity = dim.toFixed(3); icons?.renderAt(t); world.tidy(); };
   const clock = { t: 0 }, tl = gsap.timeline({ paused: true });
   tl.to(clock, { t: plan.dur, duration: plan.dur, ease: 'none', onUpdate: () => at(clock.t) }, 0);
   // only when the build asks: it is not needed to play
   if (window.__editInspect) {
+    world.sleep(true);                                                             // measured, not looked at: drawing every frame would take minutes
     for (const s of stage) late(s, (t) => frame(s, t), EMPTY);
     for (const s of stage) { inspect(s, at); watch(s, (t) => frame(s, t)); }
+    world.sleep(false);
   }
   at(0);
   window.__edit = { notes, problems, scenes: plan.scenes.map((sc) => ({ id: sc.id, start: sc.start, end: sc.end, cut: sc.cut })) };

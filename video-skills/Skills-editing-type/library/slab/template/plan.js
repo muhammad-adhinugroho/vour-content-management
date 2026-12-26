@@ -1,7 +1,7 @@
 // From the scenes an edit is written in to a plan with times. Pure: the build runs it in Node to check the edit, and
 // the page runs it again to draw it, so both always agree.
 import { PlanError, holdFor, moments, plain, readSay, round, setWords, withWord } from '../../../../faceless-kit/words.js';
-import { KINDS, isFigure, plateOf } from './slab.js';
+import { HEARD, ACTING, KINDS, PLATES, isFigure, plateOf } from './slab.js';
 
 export { PlanError, plain, readSay, withWord };
 
@@ -58,15 +58,15 @@ export function makePlan(scenes, data) {
   const hold = data.hold ? null : holdFor(list, pointOf);
   if (hold) return makePlan(scenes, { ...data, hold });
   chooseCuts(list);
-  return { dur, scenes: list, caps, cues: soundsOf(list), warnings: look(list, data), errors: rules(list) };
+  return { dur, scenes: list, caps, cues: soundsOf(list), warnings: look(list, data), errors: rules(list, data.drawn) };
 }
 
 /* ------------------------------------------------------------ sounds: one for everything that moves */
 
-const CUT_SOUND = { up: 'slide', left: 'slide', down: 'slide', right: 'slide', in: 'zoom', out: 'zoom', dim: 'dim' };
+const CUT_SOUND = { open: 'open', up: 'slide', left: 'slide', down: 'slide', right: 'slide', in: 'zoom', out: 'zoom', dim: 'dim' };
 function soundsOf(scenes) {
   const cues = [];
-  const cue = (t, k) => cues.push({ t: round(t), k });
+  const cue = (t, k, until) => cues.push({ t: round(t), k, ...(until > t ? { until: round(until) } : {}) });
   for (const sc of scenes) {
     if (CUT_SOUND[sc.cut]) cue(sc.start, CUT_SOUND[sc.cut]);
     for (const b of sc.pages.flatMap((p) => [...p.above, ...p.below])) {
@@ -75,7 +75,8 @@ function soundsOf(scenes) {
       if (b.type === 'title') cue(words[0].t, 'title');
       for (const key of ['label', 'under']) for (const g of new Set(words.map((w) => w[key]).filter(Boolean))) cue(words.find((w) => w[key] === g).t, key);
     }
-    for (const [t, k] of KINDS[sc.show?.kind]?.sounds?.(sc.show) ?? []) if (t > sc.start - 1e-6) cue(t, k);      // what is there from the cut makes no sound
+    for (const [t, k, until] of KINDS[sc.show?.kind]?.sounds?.(sc.show) ?? []) if (t > sc.start - 1e-6 && t < sc.end) cue(t, k, until && Math.min(until, sc.end));      // what is there from the cut makes no sound
+    for (const [id, t] of HEARD[sc.show?.kind]?.(sc.show) ?? []) if (/^[a-z]+(-[a-z]+)*$/.test(id ?? '') && t > sc.start + 0.12 && t < sc.end - 0.1) cue(t, `thing:${id.replace(/^clawd-/, '')}`);      // a thing sounds like what it is
   }
   return cues.sort((a, b) => a.t - b.t);
 }
@@ -98,27 +99,72 @@ function pointOf(v) {
     versus: () => [v.t, 1.4, 'the second card'], sheet: () => [v.done, 0.7, 'the result'], cards: () => [shown(v.list), 0.6, 'the last card'], counter: () => [v.t, 0.8, 'the number'], price: () => [v.t, 0.8, 'the number'],
     hub: () => [shown(v.around), 0.5, 'the last tile'], flow: () => [last(v.steps.map((x) => x.said)), 0.5, 'the last step'], ring: () => [shown(v.items), 0.5, 'the last thing'], cluster: () => [shown(v.items), 0.5, 'the last thing'], files: () => [shown(v.names), 0.5, 'the last file'],
     timeline: () => [shown(v.list), 0.6, 'the last of them'], trend: () => [last(v.points.map((x) => x.t)), 0.8, 'the last point'], compare: () => [last(v.rows.map((x) => x.t)), 0.7, 'the last row'], guess: () => [v.t, 0.9, 'the word that is taken'], call: () => [v.end, 0.5, 'the end of the call'],
+    collect: () => [last(v.fly) + 0.5, 0.5, 'the last thing that flies in'], belt: () => [last(v.at) + 0.16, 0.5, 'the last stamp'], guard: () => [v.breaks ?? v.t, 0.8, 'what happens at the shield'], stream: () => [shown(v.to), 0.8, 'the last one it reaches'], trail: () => [shown(v.steps), 0.7, 'the last step'],
+    scan: () => [v.t, 0.8, 'what the magnifier finds'], clock: () => [v.t, 0.8, 'the clock'], pick: () => [v.t < Infinity ? v.t : shown(v.items), 0.9, 'the choice'], weigh: () => [v.t, 0.9, 'the side that goes down'], wipe: () => [v.t + 0.75, 0.9, 'the second picture'], develop: () => [last(v.steps.map((x) => x.t)), 0.9, 'the last step of the picture'], race: () => [v.t, 0.8, 'the finish'],
+    network: () => [v.t, 0.8, 'what comes out'], becomes: () => [v.t, 0.9, 'what it turned into'], pile: () => [v.clear === undefined ? v.t : v.clear + 0.4, 0.6, 'the pile'], night: () => [v.morning, 0.8, 'the morning'], work: () => [v.done ?? NaN, 0.6, 'the tick'],
     slab: () => [last((v.facts ?? []).map(([, , t]) => t)), 0.6, 'the last fact'], bars: () => [last(v.rows.map((x) => x.t)), 0.8, 'the last bar'], site: () => [last([v.type, v.color, v.layout, ...v.copies]), 0.8, 'the last change'], swap: () => [v.next, 0.7, 'the new one'], chat: () => [last(v.list.map((x) => x.t)), /\.(png|jpe?g|webp)$/i.test(v.list.at(-1).text) ? 1.4 : 0.6, 'the last message'], song: () => [v.t, 2.2, 'the song'], pendant: () => [v.t, 0.5, 'what the chapter is about'],
   }[v?.kind]?.() ?? [];
 }
-/** A picture for a sentence that has none, or only a thing: a call to copy, with a word of the sentence, whose blanks < > are to be filled in. */
-export function propose(text) {
+/** What a sentence is about, by the words that give it away, and the picture that plays it. c.w: that word, c.who: who works here (the mascot in a video about
+ *  Claude, else a robot), c.things: what the sentence names that can be drawn, [[mark, word]]. In this order: the particular before the general. */
+const PLAYS = [
+  [/^(numpuk|menumpuk|bertumpuk|tumpukan|kebanyakan|kebanjiran|banjir|spam|menggunung|berantakan|flood\w*|overload\w*)$/, (c) => `pile('${c.one ?? 'envelope'}', { when: ${c.w} })`],
+  [/^(bocor|dicuri|diretas|dibobol|leak\w*|hacked|stolen)$/, (c) => `guard(['${c.one ?? 'database'}'], { from: 'hacker', breaks: ${c.w} })`],
+  [/^(aman|amankan|privasi|akses|lindungi|melindungi|dijaga|safe|secure|privacy|access|protect\w*)$/, (c) => `guard(['${c.one ?? 'database'}'], { from: '${c.claude ? 'clawd' : 'robot'}', when: ${c.w} })`],
+  [/^(malam|malamnya|semalam|semalaman|tidur|overnight|night|sleep\w*)$/, (c) => `night('${c.who}'${c.morning ? `, { morning: ${c.morning} }` : ''})`],
+  [/^(bug|bugnya|error|errornya|salahnya|kesalahan|mistakes?)$/, (c) => `scan('${c.claude ? 'code' : 'text'}', { finds: ['bug', ${c.w}] })`],
+  [/^(cek|dicek|ngecek|periksa|diperiksa|cari|dicari|mencari|temukan|teliti|riset|baca|dibaca|membaca|check|search|find|read|review|scan)$/, (c) => `scan('text', { when: ${c.w} })`],
+  [/^(pilih|memilih|dipilih|mana|choose|pick|which)$/, (c) => (c.things.length > 2 ? `pick([${c.list(5)}])` : `pick(['text:<pilihan 1>', 'text:<pilihan 2>', 'text:<pilihan 3>'], { take: 'text:<pilihan 2>', when: ${c.w} })`)],
+  [/^(berulang|berulangulang|otomatis|rutin|rutinitas|membosankan|repeat\w*|automatic\w*|routine|boring)$/, (c) => (c.things.length > 1 ? `belt([${c.list(5)}], { who: '${c.robot}' })` : `belt(['spreadsheet', 'envelope', 'document'], { who: '${c.robot}', when: ${c.w} })`)],
+  [/^(jam|menit|detik|waktu|waktunya|seharian|hours?|minutes?|seconds?|time)$/, (c) => `clock({ when: ${c.w} })`],
+  [/^(simpan|kumpulkan|masukkan|masukin|catat|gabungkan|satukan|serahkan|titip|titipkan|gather|collect|save|store)$/, (c) => (c.things.length ? `collect([${c.list(5)}], '${/^(serahkan|titip)/.test(c.key) ? c.robot : 'folder'}')` : `collect(['document', 'envelope', 'spreadsheet'], '${/^(serahkan|titip)/.test(c.key) ? c.robot : 'folder'}', { when: ${c.w} })`)],
+  [/^(nyambung|sambungkan|menyambung|hubungkan|terhubung|kirim|dikirim|ambil|sinkron|connect\w*|send|sent|sync\w*)$/, (c) => (/\b(ke|to)\s+(ai|chatgpt|claude|robot|dia)\b/i.test(c.text) ? `stream('people', ['${c.robot}'], { carry: ['${c.one ?? 'document'}'] })` : `stream('${c.robot}', ['${c.one ?? 'phone'}'], { carry: ['document', 'envelope'] })`)],
+  [/^(berubah|ubah|ganti|diganti|menjadi|become\w*|turns?|changes?)$/, (c) => (c.things.length > 1 ? `becomes('${c.things[0][0]}', '${c.things[1][0]}', { when: '${c.things[1][1]}' })` : `becomes('text:<sebelumnya>', 'text:<sesudahnya>', { when: ${c.w} })`)],
+  [/^(belajar|mikir|berpikir|memikirkan|model|dilatih|paham|mengerti|menalar|learn\w*|think\w*|trained|training|understands?)$/, (c) => `network({ in: 'text:<yang masuk>', out: 'text:<yang keluar>', when: ${c.w} })`],
+  [/^(cepat|duluan|ngebut|kalah|menang|tercepat|fast\w*|ahead|quick\w*)$/, (c) => `race([['${c.robot}', '<yang duluan>'], ['people', '<yang tertinggal>']], { wins: 0, when: ${c.w} })`],
+  [/^(lebih|daripada|dibanding|dibandingkan|sepadan|penting|terpenting|better|than|worth|important)$/, (c) => `weigh('text:<yang satu>', 'text:<yang lebih berat>', { heavy: 'right', when: ${c.w} })`],
+  [/^(kerja|bekerja|kerjain|kerjakan|mengerjakan|ngoding|coding|bikin|buat|buatkan|bikinkan|nulis|menulis|membuat|works?|working|writes?|writing|builds?|codes?|makes?)$/, (c) => `work('${c.who}', { makes: '${c.claude || /cod|ngod/.test(c.key) ? 'code' : 'text'}' })`],
+];
+/** A picture for a sentence that has none, or only a thing: a call to copy, with a word of the sentence, whose blanks < > are to be filled in. A picture in which
+ *  something happens where the words name an action. things: what of it can be drawn, [[mark, word]]; claude: the video is about Claude; not: kinds that are used up. */
+export function propose(text, { things = [], claude = false, not = [] } = {}) {
   const all = String(text).trim().split(/\s+/).map((w) => w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '')).filter(Boolean), line = String(text).replace(/[.?!]+\s*$/, '');
-  const quote = (s) => `'${s.replaceAll("'", "\\'")}'`, small = (w) => /^(yang|the|a|di|ke|dari|pilih|pakai|cuma|in|on|to)$/i.test(w), title = (s) => { const t = s.trim().split(/\s+/).slice(-3); while (t.length > 1 && small(t[0])) t.shift(); const u = t.join(' ').replace(/[.,:;?!]+$/, ''); return quote(u[0].toUpperCase() + u.slice(1)); };
-  const long = all.filter((w) => !/^(kalau|karena|supaya|sebelum|setelah|sudah|tinggal|tetap|sekarang|kalian|kamu|yang|because|before|after)$/i.test(w)).reduce((a, b) => (b.length > a.length ? b : a), '') || all[0], other = /(?:^|\s)(?:jangan|bukan|not|don't|stop)\s+(.+?)[,.;]?\s+(?:tapi|tetapi|melainkan|pilih|pakai|but|use|instead)\s+(.+)$/i.exec(line);
-  if (other) return `versus({ title: ${title(other[1])}, text: '<what that really gives, a whole line>' }, { title: ${title(other[2])}, text: '<the same task done this way>' }, { when: ${quote((other[2].split(/\s+/).find((w) => !small(w)) ?? other[2].split(/\s+/)[0]).replace(/[^\p{L}\p{N}-]+/gu, ''))} })`;
-  if (/^(kirim|kirimkan|share|bagikan|sebarkan|send)$/i.test(all[0])) return `chat([['me', '<the message, as you would write it to them>', ${quote(all[0])}]])`;
+  const quote = (s) => `'${s.replaceAll("'", "\\'")}'`, small = (w) => /^(yang|the|a|di|ke|dari|pilih|pakai|cuma|in|on|to|dan|and|kasih|dia)$/i.test(w), title = (s) => { const t = s.trim().split(/\s+/).slice(-3); while (t.length > 1 && small(t[0])) t.shift(); const u = t.join(' ').replace(/[.,:;?!]+$/, ''); return u[0].toUpperCase() + u.slice(1); };
+  const morning = all.find((w) => /^(pagi|paginya|subuh|morning)$/i.test(w)), who = claude ? 'clawd-typing' : 'robot', robot = claude ? 'clawd' : 'robot';
+  const other = /(?:^|\s)(?:jangan|bukan|not|don't|stop)\s+(.+?)[,.;]?\s+(?:tapi|tetapi|melainkan|pilih|pakai|but|use|instead)\s+(.+)$/i.exec(line), long = all.filter((w) => !/^(kalau|karena|supaya|sebelum|setelah|sudah|tinggal|tetap|sekarang|kalian|kamu|yang|because|before|after)$/i.test(w)).reduce((a, b) => (b.length > a.length ? b : a), '') || all[0];
+  if (other && !not.includes('weigh')) return `weigh(${quote(`text:${title(other[1])}`)}, ${quote(`text:${title(other[2])}`)}, { heavy: 'right', when: ${quote((other[2].split(/\s+/).find((w) => !small(w)) ?? other[2].split(/\s+/)[0]).replace(/[^\p{L}\p{N}-]+/gu, ''))} })`;
+  // "minta tiga hal: keputusan, tugas, dan tenggat": what is named after the colon is what is seen
+  const listed = (from) => { const parts = from.split(/[,:]\s*(?:dan|and|atau|or)?\s*|\s+(?:dan|and)\s+/i).filter((s) => s.trim() && s.trim().split(/\s+/).length < 4); return parts.length > 2 && parts.length < 6 && !not.includes('collect') ? `collect([${parts.map((s) => { const words = s.trim().split(/\s+/).map((w) => w.replace(/[^\p{L}\p{N}-]+/gu, '')); return `['text:${title(s).replaceAll("'", "\\'")}', ${quote(words.find((w) => !small(w)) ?? words[0])}]`; }).join(', ')}], '${robot}')` : null; };
+  const named = /:/.test(line) && listed(line.slice(line.lastIndexOf(':') + 1)); if (named) return named;
+  const played = (list) => { for (const [words, play] of list) {
+    const hit = all.find((w, i) => words.test(plain(w)) && !(i === 0 && /^jadi$/i.test(w)));
+    if (!hit) continue;
+    const code = play({ w: quote(hit), key: plain(hit), text: line, who, robot, claude, morning: morning && quote(morning), things, one: things[0]?.[0], list: (n) => things.slice(0, n).map(([m, w]) => `['${m}', ${quote(w)}]`).join(', ') });
+    if (!not.includes(/^\w+/.exec(code)[0])) return code;
+  } return null; };
+  const first = played(PLAYS.slice(0, -1)); if (first) return first;
+  const list = listed(line); if (list) return list;
+  const works = played(PLAYS.slice(-1)); if (works) return works;
   if (/^(minta|suruh|tulis|ketik|tanya|tanyakan|bilang|ask|tell|write|type)$/i.test(all[0])) return `prompt('<the words that are typed>', { when: ${quote(all[0])} })`;
-  const parts = line.split(/,\s*(?:dan|and|atau|or)?\s*|\s+(?:dan|and)\s+/i).filter((s) => s.trim());
-  if (parts.length > 2 && parts.length < 5 && parts.slice(1).every((s) => s.trim().split(/\s+/).length < 4)) return `cards([${parts.map((s) => `{ title: ${title(s.split(':').at(-1))} }`).join(', ')}])`;
-  return `chat([['me', '<an ordinary question about it>'], ['robot', '<the answer, one line>', ${quote(long)}]])`;
+  return `becomes('text:<how it was>', 'text:<how it is then>', { when: ${quote(long)} })`;
 }
 const saidIn = (sc) => sc.units.map((u) => u.spoken).join(' ');
+/** A plate that only holds words. Two pictures beside each other, or a picture as an answer, are what it is about. */
+export const isPlate = (sc) => PLATES.includes(sc.show?.kind) && !(sc.show.kind === 'versus' && sc.show.before.picture) && !(sc.show.kind === 'chat' && sc.show.list.some((m) => /\.(png|jpe?g|webp)$/i.test(m.text ?? m[1])));
 const THINGS = 0.33, SECRET = 3.6, STILL = 3.5, EMPTY = 1.2, isMovie = (f) => /\.(mp4|mov|m4v|webm)$/i.test(f);
-function rules(scenes) {
+function rules(scenes, drawn = {}) {
   const out = [], idle = scenes.filter(bare), most = Math.ceil(scenes.length / 8), names = (list) => list.map((sc) => `"${sc.id}"`).join(', ');
-  const instead = 'Show what the sentence says: a screen, versus, chat, cards, sheet, site, code, a chain with labels, a hub, or the mascot doing it.';
-  if (idle.length > most) out.push(`${idle.length} scenes only have a thing standing there (${names(idle)}); ${scenes.length} scenes may have ${most}. ${instead}${idle.slice(-3).map((sc) => `\n  For "${sc.id}": ${propose(saidIn(sc))}`).join('')}`);
+  const claude = JSON.stringify(scenes.map((sc) => sc.show ?? 0)).includes('"claw') || scenes.some((sc) => /\bclaude\b/i.test(saidIn(sc))), play = (sc, not) => `\n  For "${sc.id}": ${propose(saidIn(sc), { claude, not, things: drawn[sc.id] })}`;
+  const instead = 'Play what the sentence says: work, scan, collect, belt, guard, stream, trail, night, clock, pick, weigh, race, network, becomes, pile, or a real screen.';
+  // a white plate with words on it says the sentence a second time. The references: 6% of the time, and never two after each other
+  const plates = scenes.filter(isPlate), room = Math.max(1, Math.floor(scenes.length / 6));
+  if (plates.length > room) out.push(`${plates.length} scenes are plates with words on them (${names(plates)}); ${scenes.length} scenes may have ${room}. ${instead}${plates.slice(room).slice(0, 4).map((sc) => play(sc)).join('')}`);
+  else scenes.forEach((sc, i) => { if (i && isPlate(sc) && isPlate(scenes[i - 1])) out.push(`scenes ${names([scenes[i - 1], sc])}: two plates with words after each other. ${instead}${play(sc)}`); });
+  const acting = scenes.filter((sc) => ACTING.includes(sc.show?.kind) || sc.show?.kind === 'draw'), few = Math.ceil(scenes.filter((sc) => sc.show?.kind !== 'pendant').length / 4);
+  if (scenes.length >= 6 && acting.length < few) out.push(`something happens in ${acting.length} of ${scenes.length} scenes, ${few} is the least (${ACTING.join(', ')}). In the others things only appear.${scenes.filter((sc) => !ACTING.includes(sc.show?.kind) && !['slab', 'pendant'].includes(sc.show?.kind)).slice(0, 4).map((sc) => play(sc)).join('')}`);
+  for (const kind of ACTING) { const same = acting.filter((sc) => sc.show.kind === kind), most_ = scenes.length > 18 ? 3 : 2; if (same.length > most_) out.push(`${kind} is played ${same.length} times (${names(same)}), ${most_} is the most: the third time nobody looks. Take another one.${play(same.at(-1), [kind])}`); }
+  scenes.forEach((sc, i) => { if (i && ACTING.includes(sc.show?.kind) && scenes[i - 1].show?.kind === sc.show.kind) out.push(`scenes ${names([scenes[i - 1], sc])}: ${sc.show.kind} twice in a row. Let one scene hold both sentences (---), or play the second one another way.${play(sc, [sc.show.kind])}`); });
+  if (idle.length > most) out.push(`${idle.length} scenes only have a thing standing there (${names(idle)}); ${scenes.length} scenes may have ${most}. ${instead}${idle.slice(-3).map((sc) => play(sc)).join('')}`);
   // the references: at most 31% of a video is things and mascots, nothing stays a secret longer than 3.4 s, and on a page something moves or is marked
   const all = scenes.at(-1).end - scenes[0].start, things = scenes.filter((sc) => ['object', 'tile'].includes(sc.show?.kind)).reduce((s, sc) => s + sc.end - sc.start, 0);
   if (scenes.length >= 6 && things > all * THINGS) out.push(`things and mascots fill ${Math.round((100 * things) / all)}% of the video, ${THINGS * 100}% is the most (${names(scenes.filter((sc) => ['object', 'tile'].includes(sc.show?.kind)))}). ${instead}`);
@@ -139,6 +185,11 @@ function rules(scenes) {
     if (v?.kind === 'prompt' && shown.length > 2 && shown.filter((w) => plain(v.text).includes(w)).length > shown.length * 0.6) out.push(`scene "${id}": what is typed in the prompt also stands under it. Put those words in ( ).`);
     if ((v?.kind === 'counter' || v?.kind === 'price') && shown.some((_, i) => [1, 2, 3].some((n) => shown.slice(i, i + n).join('') === plain(v.to)))) out.push(`scene "${id}": "${v.to}" stands on the picture and in the text. Put it in ( ): (${v.to}).`);
   }
+  // the screen has no full stops: two sentences in one text run into each other, "Claude tetap kerja Caranya gampang"
+  for (const { id, pages } of scenes) for (const p of pages) for (const side of [p.above, p.below]) {
+    const words = side.filter((b) => b.type === 'text').flatMap((b) => b.units.flatMap((u) => u.words.map((w, k) => ({ text: w.text, hidden: w.hidden, ends: k === u.words.length - 1 && /[.?!]["')\]*_]*$/.test(u.spoken.trim()) })))), at = words.findIndex((w, i) => w.ends && !w.hidden && words.slice(i + 1).some((x) => !x.hidden));
+    if (at >= 0) { const next = words.slice(at + 1).find((x) => !x.hidden).text; out.push(`scene "${id}": "${words[at].text}" ends a sentence and "${next}" begins the next, but full stops are not shown, so they would be read as one. Put --- on a line of its own between them, or make two scenes of it.`); }
+  }
   // an empty box is nothing to look at
   for (const { id, show: v, start } of scenes) if (v?.kind === 'prompt' && v.keys[0] - start > EMPTY) out.push(`scene "${id}": the prompt box is empty for ${(v.keys[0] - start).toFixed(1)} s, ${EMPTY} s is the most. ${v.when !== undefined ? 'Leave `when` out: it types from the start of the scene, or along with the voice' : 'The voice says these words late. Give `when` the first word of the scene, or let the words before them go with the scene before'}.`);
   // the same spot of the same page a second time tells nothing new
@@ -150,9 +201,9 @@ function rules(scenes) {
   // the point of a picture has to stand long enough to be taken in
   for (const { id, show, end } of scenes) {
     const [t, need, what] = pointOf(show);
-    if (Number.isFinite(t) && end - t < need) out.push(`scene "${id}": ${what} stands for only ${Math.max(0, end - t).toFixed(1)} s before the cut, it needs ${need} s. Let it come on an earlier word, or let the scene hold more of the sentence.`);
+    if (Number.isFinite(t) && end - t < need - 0.05) out.push(`scene "${id}": ${what} stands for only ${Math.max(0, end - t).toFixed(1)} s before the cut, it needs ${need} s. Let it come on an earlier word, or let the scene hold more of the sentence.`);
   }
-  scenes.forEach((sc, i) => { if (i && bare(sc) && bare(scenes[i - 1])) out.push(`scenes ${names([scenes[i - 1], sc])}: two in a row that explain nothing. ${instead}\n  For "${sc.id}": ${propose(saidIn(sc))}`); });
+  scenes.forEach((sc, i) => { if (i && bare(sc) && bare(scenes[i - 1])) out.push(`scenes ${names([scenes[i - 1], sc])}: two in a row that explain nothing. ${instead}${play(sc)}`); });
   return out;
 }
 

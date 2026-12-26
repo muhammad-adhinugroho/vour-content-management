@@ -11,7 +11,7 @@ const SMALL = [70, 66, 62, 60];
 const BIG = [115, 190];
 /** Nobody reads a tower of text: three lines at the most, and four points. */
 export const LINES = 3, POINTS = 4;
-const POINT = [66, 62, 58, 54, 48];
+const POINT = [84, 78, 72, 66, 60, 54, 48];
 
 export const wordsOf = (b) => b.units.flatMap((u) => u.words).filter((w) => !w.hidden && w.text);
 /** Room inside a dashed box, left and right, for a size of text. */

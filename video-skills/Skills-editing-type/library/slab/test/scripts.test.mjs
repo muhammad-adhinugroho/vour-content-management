@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { draftScenes, named, phrases } from '../scripts/draft.mjs';
-import { attachedAdvice, keepCaptionEdits, logoOnWhite, objectFiles, objectSizes } from '../scripts/build.mjs';
+import { MODELS, attachedAdvice, keepCaptionEdits, logoOnWhite, objectFiles, objectSizes } from '../scripts/build.mjs';
 import { ALONE, FACELESS_KIT, mascotWords, objectWords, python, watermark } from '../scripts/env.mjs';
 import { flatIcons } from '../scripts/build.mjs';
 import { fixWords } from '../scripts/slab.mjs';
@@ -65,7 +65,7 @@ test('a mascot is drafted only when its product is the subject', () => {
   const about = draftScenes(voice(`Ini soal agen kalian. ${words} Nama agennya Claude Code. Semua orang memakainya sekarang. Kalian pasti sudah pernah mencobanya sendiri. Kalau belum, mulai hari ini juga.`), [], [], mascots);
   assert.match(about, /object\('clawd-wince', \{ when: 'gagal' \}\)/);
   const poses = [{ id: 'clawd-sleep', words: ['tidur'] }, { id: 'clawd-coffee', words: ['ngopi'] }], night = draftScenes(voice('Kamu tidur, Claude Code tetap kerja. Semua tugas sudah ditulis di satu file. Paginya, kamu sambil ngopi periksa hasilnya di laptop.'), [], [], poses);
-  assert.match(night, /object\('clawd-sleep', \{ when: 'tidur' \}\)/); assert.match(night, /or a screen with the mascot that does it: slab\(\.\.\., \{ guest: 'clawd-coffee' \}\)|object\('clawd-coffee'/);
+  assert.match(night, /night\('clawd-typing'\)/, 'the night is played, not only a pose shown');
   assert.ok(mascotWords().every((m) => m.words.length > 1), 'every pose on this computer has words');
 });
 
@@ -129,13 +129,13 @@ test('what was changed or deleted in the timeline survives the next build', () =
   assert.deepEqual(keepCaptionEdits([], was, now).lost, ['cobain ini', 'lalu itu', '(deleted) dan nanti']);
 });
 
-test('every object has its picture, its shadow, a size and words', () => {
+test('every object is a 3D model or a picture with its shadow, and has a size and words', () => {
   const sizes = objectSizes(), words = [...objectWords(), ...mascotWords()];
   assert.ok(objectWords().length >= 68); for (const id of ALONE.keys()) assert.ok(sizes[id], `${id} may stand alone, so it exists`);
   assert.deepEqual(words.map((o) => o.id).sort(), Object.keys(sizes).sort());
   for (const [id, { w, h, dir }] of Object.entries(sizes)) {
     assert.equal(Math.max(w, h), 720, id);
-    assert.ok(objectFiles(id, dir).every(Boolean), id);
+    assert.ok(MODELS.has(id) || objectFiles(id, dir).every(Boolean), id);
   }
   for (const id of objectWords().map((o) => o.id)) assert.ok(!id.startsWith('clawd'), 'a mascot is not ours to put into git');
 });
@@ -248,7 +248,7 @@ test('every picture and its options can be asked for, so nobody has to read the 
   const ask = (...a) => spawnSync(process.execPath, [join(SKILL, 'scripts/slab.mjs'), ...a], { encoding: 'utf8' });
   const all = ask('pictures').stdout;
   for (const kind of Object.keys(KINDS)) assert.match(all, new RegExp(`\\n${kind}\\n`), kind);
-  assert.match(ask('pictures', 'chat').stdout, /chat\(\[\['me'/); assert.match(ask('pictures', 'nope').stderr, /There are: slab, code/);
+  assert.match(ask('pictures', 'chat').stdout, /chat\(\[\['me'/); assert.match(ask('pictures', 'nope').stderr, /There are: work, scan, collect/);
   assert.doesNotMatch(ask('help').stdout, /import/);
 });
 
@@ -292,7 +292,7 @@ const inFolder = (name, fn) => { const dir = mkdtempSync(join(tmpdir(), name)); 
 
 test('a thing that stands alone is the thing that is said, and never one that fits every video about AI', () => inFolder('slab-things-', (dir) => {
   const say = 'jangan pilih yang ramai tapi pilih sesuai kerjaan dan semuanya gratis untuk orang tua', build = builder(dir, say), one = (show) => build(`{ id: 'a', say: '${say}', show: ${show} }`);
-  assert.match(one("object('target', { when: 'kerjaan' })"), /scene "a": "target" is a sign that could stand in any video.*\n?.*versus\(\{ title: 'Ramai'/s);
+  assert.match(one("object('target', { when: 'kerjaan' })"), /scene "a": "target" is a sign that could stand in any video.*\n?.*weigh\('text:Ramai'/s);
   assert.match(one("object('robot', { when: 'pilih' })"), /"robot" is a sign/); assert.match(one("object('people', { when: 'orang' })"), /"people" is a sign/);
   assert.match(one("object('book', { when: 'kerjaan' })"), /nobody reads "kerjaan" in the picture "book".*\(buku, book, novel\)/);
   assert.match(one("tile('key', { when: 'gratis' })"), /nobody reads "gratis" in the picture "key"/);
@@ -319,9 +319,10 @@ test('a mascot does what is said, and the pose that would is named', { skip: mas
 test('what the user attached as a result is shown', () => inFolder('slab-results-', (dir) => {
   const say = 'kamu tulis secangkir kopi lalu hasilnya begini dan jauh lebih bagus', build = builder(dir, say, [{ file: 'kopi.png', kind: 'image' }, { file: 'halaman.jpg', kind: 'page' }]);
   spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=gray:s=400x600', '-frames:v', '1', join(dir, 'assets/media/kopi.png')]);
-  const without = build(`{ id: 'a', say: '${say}', show: chat([['me', 'secangkir kopi'], ['openai', 'Ini gambarnya', 'begini']]) }`);
-  assert.match(without, /x kopi\.png was attached to be seen, and no scene shows it.*\['openai', 'kopi\.png', 'kata'\]/s); assert.doesNotMatch(without, /x halaman/, 'a page is only advised');
-  assert.doesNotMatch(build(`{ id: 'a', say: '${say}', show: chat([['me', 'secangkir kopi'], ['openai', 'kopi.png', 'begini']]) }`), /  x /);
+  const without = build(`{ id: 'a', say: '${say}', show: chat([['me', 'secangkir kopi'], ['robot', 'Ini gambarnya', 'begini']]) }`);
+  assert.match(without, /x kopi\.png was attached to be seen, and no scene shows it.*\['robot', 'kopi\.png', 'kata'\]/s); assert.doesNotMatch(without, /x halaman/, 'a page is only advised');
+  assert.doesNotMatch(build(`{ id: 'a', say: '${say}', show: chat([['me', 'secangkir kopi'], ['robot', 'kopi.png', 'begini']]) }`), /  x /);
+  assert.match(build(`{ id: 'a', say: '${say}', show: chat([['me', 'secangkir kopi'], ['openai', 'kopi.png', 'begini']]) }`), /nobody names "openai", neither the voice nor an attachment/, 'a logo only for a product that is named');
 }));
 
 test('a song is heard where it is shown: full in the silence, soft under the voice', { skip: noPython }, () => inFolder('slab-song-', (dir) => {
@@ -351,7 +352,7 @@ print(json.dumps([[a['w'] for a in w], w[2]['s'] - w[1]['e'], len(voice.tighten(
 
 test('a draft shows the results that are attached, plays a song, and proposes a picture where it has none', () => {
   const source = draftScenes(voice('Kamu cuma tulis kopi di meja, hasilnya begini. Jangan pilih yang paling ramai, pilih sesuai kerjaan. Sekarang dengarkan lagu ini sampai habis.'), [{ file: 'kopi.png', kind: 'image' }, { file: 'lagu.mp3', kind: 'audio' }], objectWords());
-  assert.match(source, /hasilnya.*slab\('kopi\.png'\)/); assert.match(source, /song\('lagu\.mp3', \{ when: '(dengarkan|lagu)' \}\)/); assert.match(source, /perhaps: versus\(\{ title: 'Paling ramai'/);
+  assert.match(source, /hasilnya.*slab\('kopi\.png'\)/); assert.match(source, /song\('lagu\.mp3', \{ when: '(dengarkan|lagu)' \}\)/); assert.match(source, /weigh\('text:Paling ramai', 'text:Sesuai kerjaan'/);
   assert.doesNotMatch(draftScenes(voice('Robot dan otak ini kerja sendiri terus setiap hari. Orang tua kalian juga bisa.'), [], objectWords()), /object\('(robot|brain|people|chip|laptop)'/);
 });
 
@@ -400,3 +401,31 @@ test('a measurement on a card is said or attached', () => inFolder('slab-claims-
   assert.match(one('Cuma jadi alat bantu saja', 'Kerja dua kali lebih cepat'), /"dua kali" is neither said/, 'two hours are said, twice as fast is not');
   assert.doesNotMatch(one('Salin isi email satu per satu', 'Hemat 2 jam, tinggal cek drafnya'), /made up/); assert.doesNotMatch(one('Kerjakan soal nomor 3 sendiri saja', 'Buka file app2.js lalu tanya'), /made up/);
 }));
+
+test('the sounds name things that exist, and the creator\'s own effects are heard on the frame they belong to', { skip: noPython }, () => inFolder('slab-sounds-', (dir) => {
+  const table = JSON.parse(readFileSync(join(SKILL, 'scripts/sounds.json'), 'utf8')), known = new Set([...objectWords().map((o) => o.id), ...[...MODELS].map((id) => id.replace(/^clawd-/, '')), 'nap', 'rocket', 'paraglide']);
+  for (const id of Object.keys(table.things)) assert.ok(known.has(id), `${id} is no thing of this style`);
+  for (const k of Object.keys(table.own)) assert.ok(table.sounds[k], `${k} has nothing that stands in when the creator's effects are not there`);
+  for (const [k, x] of [...Object.entries(table.own), ...Object.entries(table.things)]) assert.ok(x.files.length && x.db <= -4 && x.db >= -14 && x.long > 0 && [undefined, 'start'].includes(x.at), `${k}: db is how loud it is beside the voice`);
+  mkdirSync(join(dir, 'work')); mkdirSync(join(dir, 'own')); const make = (expr, long, to) => spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', `aevalsrc='${expr}':s=48000:d=${long}`, '-ac', '1', to]);
+  // a swoosh that is loudest after 0.3 s, a lock ten times as soft as it, a pen that writes for five seconds, a pop that falls together with the swoosh
+  make('0', 9, join(dir, 'work/voice.wav')); make('0.8*sin(2*PI*2500*t)*exp(-pow((t-0.3)/0.08,2))', 0.6, join(dir, 'own/swoosh-4.wav')); make('0.08*sin(2*PI*900*t)*lt(t,0.1)', 0.4, join(dir, 'own/lock.wav'));
+  make('0.5*sin(2*PI*1400*t)', 5, join(dir, 'own/scribble.wav')); make('0.5*sin(2*PI*600*t)*lt(t,0.1)', 0.4, join(dir, 'own/land-2.wav'));
+  writeFileSync(join(dir, 'work/cues.json'), JSON.stringify([{ t: 1, k: 'slide' }, { t: 1.1, k: 'land' }, { t: 3, k: 'thing:padlock' }, { t: 4, k: 'thing:nobody' }, { t: 5, k: 'thing:document' }]));
+  const at = py(FACELESS_KIT, `import subprocess, soundfile as sf, numpy as np
+subprocess.run([sys.executable, ${JSON.stringify(join(FACELESS_KIT, 'mix.py'))}, ${JSON.stringify(dir)}, '--sounds', ${JSON.stringify(join(SKILL, 'scripts/sounds.json'))}, '--own', ${JSON.stringify(join(dir, 'own'))}], check=True, stdout=subprocess.DEVNULL)
+x, sr = sf.read(${JSON.stringify(join(dir, 'work/mix.wav'))}); x = x.mean(1)
+def tone(f0):
+    return np.array([abs((x[i:i+480] * np.exp(-2j*np.pi*f0*np.arange(480)/sr)).sum()) / 240 for i in range(0, len(x)-480, 480)])
+swoosh, lock, pen, pop = tone(2500), tone(900), tone(1400), tone(600)
+first = lambda y: float(np.argmax(y > y.max() * 0.5) / 100)
+end = pen[500:]; last = int(np.nonzero(end > end.max() * 0.02)[0][-1])
+print(json.dumps([float(np.argmax(swoosh) / 100), first(lock), float(lock.max() / swoosh.max()), first(pen), float(max(end[last-30:last-20]) / end.max()), float(end[last-3:last].max() / end.max()), last / 100, float(pop[95:125].max())]))`);
+  assert.ok(Math.abs(at[0] - 1) < 0.05, `the loudest moment of a swoosh falls on the cut, not on ${at[0]} s`); assert.ok(Math.abs(at[1] - 3) < 0.12 && Math.abs(at[3] - 5) < 0.05, `heard at ${at[1]} and ${at[3]} s`);
+  assert.ok(at[2] > 0.4 && at[2] < 2, `a soft recording is as loud as a loud one, not ${at[2].toFixed(2)} times`); assert.ok(at[6] < 1.4 && at[4] > 0.3 && at[5] < 0.1, `a long one dies away: ${at.slice(4, 7).join(', ')}`); assert.ok(at[7] < 0.01, 'two sounds at once are one: the pop under the swoosh is left out');
+}));
+
+test('what announces a list stands in one scene with it', () => {
+  const source = draftScenes(voice('AI bisa bantu kamu setiap hari di kantor. Rekam rapatnya, lalu minta tiga hal: keputusan, tugas, dan tenggat waktu. Hasilnya langsung jadi.'), [], objectWords());
+  assert.match(source, /tiga hal:\s.*tenggat.*collect\(\[\['text:Keputusan', 'keputusan'\]/s); assert.doesNotMatch(source, /hal:`/);
+});

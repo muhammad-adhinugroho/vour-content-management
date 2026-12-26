@@ -45,6 +45,8 @@ export const blurIn = (after) => clamp(1 - (after * FPS) / 8) ** 1.4;
 
 /** The old text is gone before the new one arrives. */
 export const FADE = 5 / FPS;
+/** How much of a text is left at t when the next one begins at `next`: all of it until five frames before, nothing on the frame of the new word. */
+export const textLeft = (t, next) => 1 - clamp((t - (next - FADE - 1 / FPS)) / FADE);
 
 /** Everything drifts a little, slowly, and never stops. */
 export const float = (t, seed = 0, px = 9) => px * Math.sin((t / 7.2 + seed * 0.37) * Math.PI * 2);

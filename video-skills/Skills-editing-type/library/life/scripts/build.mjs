@@ -7,7 +7,7 @@ import { askPage } from '../../../../faceless-kit/page.mjs';
 import { keepCaptionEdits } from '../../../../faceless-kit/words.js';
 import { KINDS, misspelt, needs } from '../template/life.js';
 import { PlanError, makePlan, plain } from '../template/plan.js';
-import { strays } from './meaning.mjs';
+import { strays, topic } from './meaning.mjs';
 import { dated, dateIn, excerpt, legible, roomy, usable } from './news.mjs';
 import { advice, before, rules } from './rules.mjs';
 import { findPhrases } from '../../../../asset-kit/screen.js';
@@ -16,7 +16,7 @@ import { FACELESS_KIT, SKILL, die, isMain, probe, run, stock, watermark } from '
 
 /** Where the template finds what the faceless styles share. In a project it lies beside it. */
 const SHARED = '../../../../faceless-kit/';
-const RUNTIME = ['motion.js', 'type.js', 'plan.js', 'life.js', 'visuals.js', 'stage.js', 'life.css'];
+const RUNTIME = ['motion.js', 'type.js', 'plan.js', 'life.js', 'marks.js', 'visuals.js', 'stage.js', 'life.css'];
 const json = (file, fallback) => (existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : fallback);
 /** Whether a picture or recording lies on its side in the file and is shown turned by a quarter. */
 const turned = (file) => /-?(90|270)\b/.test(run('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-read_intervals', '%+#1', '-show_entries', 'frame_side_data=rotation', '-of', 'csv=p=0', file], { stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8', allowFail: true }).stdout ?? '');
@@ -47,6 +47,11 @@ export async function build(dir, forGood = false) {
   const stray = strays(scenes.filter((sc) => typeof sc.say === 'string'), people, things);
 
   const persons = new Set(people.map((o) => o.id)), kindOf = (id) => (persons.has(id) ? 'figures' : 'things'), want = needs(scenes, kindOf), lost = [], pictures = {};
+  // what the video is about lies out of focus in the corners: said by the edit, or found in what is said
+  const around = edit.around ?? topic(words.map((w) => w.w).join(' '), things), unheard = strays([{ id: 'around', say: words.map((w) => w.w).join(' ').replace(/[()[\]{}|*_`]/g, ''), show: { kind: 'chain', list: (edit.around ?? []).map((id) => [id, '', '']) } }], people, things);
+  if (edit.around && !Array.isArray(edit.around)) die("around is a list of things of the topic: export const around = ['kalender', 'sepatu-lari'];");
+  if (unheard.length) refuse(unheard.map((_, i) => `around: "${edit.around[i]}" is not what this video speaks of. Things it does: ${topic(words.map((w) => w.w).join(' '), things).join(', ') || 'none'}. Without  export const around  the build takes these.`).slice(0, 1));
+  for (const id of around) want[kindOf(id)].includes(id) || want[kindOf(id)].push(id);
   rmSync(join(assets, 'pictures'), { recursive: true, force: true }); mkdirSync(join(assets, 'pictures'), { recursive: true });
   for (const kind of ['things', 'figures']) {
     const all = new Map(stock(kind).map((o) => [o.id, o]));
@@ -54,7 +59,7 @@ export async function build(dir, forGood = false) {
       const o = all.get(id);
       if (!o) { lost.push(`scene "${scenes.find((sc) => needs([sc], kindOf)[kind].includes(id))?.id}": there is no picture "${id}". ${people.length && kind === 'things' ? `People: ${people.map((p) => p.id).join(', ')}. ` : ''}Things: ${things.map((p) => p.id).join(', ')}`); return []; }
       for (const f of [o.src, o.cast]) copyFileSync(f, join(assets, 'pictures', f.split('/').at(-1)));
-      return [[id, { w: o.w, h: o.h, room: o.room, src: `assets/pictures/${id}.webp`, cast: `assets/pictures/${id}-cast.webp`, ...(o.dial ? { dial: o.dial } : {}) }]];
+      return [[id, { w: o.w, h: o.h, room: o.room, src: `assets/pictures/${id}.webp`, cast: `assets/pictures/${id}-cast.webp`, ...(o.dial ? { dial: o.dial } : {}), ...(o.grid ? { grid: o.grid } : {}) }]];
     }));
   }
   lost.push(...stray);
@@ -113,7 +118,7 @@ export async function build(dir, forGood = false) {
     run('ffmpeg', ['-v', 'error', '-y', '-ss', String(from), '-i', join(folder, sc.show.file), '-an', '-vf', `fps=30,scale='min(1280,iw)':-2,tpad=stop_mode=clone:stop_duration=${long.toFixed(2)}`, '-t', long.toFixed(3), '-c:v', 'libx264', '-crf', '15', '-g', '15', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', join(assets, 'pictures', `rec-${sc.index}.mp4`)]);
   }
   const videos = clips.map((sc, i) => `<div class="rec" id="rec-${sc.index}"><video id="clip-${sc.index}" class="clip" src="assets/pictures/rec-${sc.index}.mp4" data-start="${sc.start.toFixed(4)}" data-duration="${(sc.end - sc.start).toFixed(4)}" data-track-index="${2 + i}" muted playsinline></video></div>`).join('\n');
-  const page = { media, cuts, language, handle: watermark(), words: data.words, dur: data.dur, stock: pictures };
+  const page = { around, media, cuts, language, handle: watermark(), words: data.words, dur: data.dur, stock: pictures };
   writeFileSync(join(comp, 'index.html'), `<!doctype html>
 <html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=1080, height=1920"><title>Life</title>
 <script>window.__hfTimelinesBuilding = true; // the renderer waits until stage.js has loaded fonts and pictures</script>

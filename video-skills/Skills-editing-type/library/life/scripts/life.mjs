@@ -23,7 +23,7 @@ import { basename, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { options, steps } from '../../../../faceless-kit/steps.mjs';
 import { candidates, readable } from './meaning.mjs';
-import { ASSET_KIT, FACELESS_KIT, HYPERFRAMES, KIT_DIR, SKILL, TRANSCRIBE, die, env, isMain, probe, python, run, stock } from './env.mjs';
+import { ASSET_KIT, FACELESS_KIT, HYPERFRAMES, OWN_SOUNDS, SKILL, TRANSCRIBE, die, env, isMain, probe, python, run, stock } from './env.mjs';
 
 const COMMANDS = ['doctor', 'pictures', 'kit', 'new', 'voice', 'fix', 'draft', 'read', 'build', 'look', 'final', 'render', 'mix', 'sheet', 'gallery', 'selftest'];
 const HERE = join(SKILL, 'scripts'), [command, target, ...rest] = process.argv.slice(2), given = options(rest);
@@ -36,7 +36,7 @@ const json = (file) => JSON.parse(readFileSync(file, 'utf8'));
 
 function doctor() {
   const on = (cmd) => spawnSync(cmd, ['-version'], { env, stdio: 'ignore' }).status === 0;
-  const icons = existsSync(join(KIT_DIR, 'manifest.json')), speech = hears();
+  const effects = existsSync(OWN_SOUNDS) && readdirSync(OWN_SOUNDS).some((f) => f.startsWith('l-')), speech = hears();
   const rows = [
     ['node 22+', parseInt(process.versions.node, 10) >= 22, 'install Node.js 22 or newer'],
     ['ffmpeg and ffprobe', on('ffmpeg') && on('ffprobe'), 'brew install ffmpeg'],
@@ -47,7 +47,7 @@ function doctor() {
     ['renderer', spawnSync('npx', ['--no-install', HYPERFRAMES, '--version'], { env, stdio: 'ignore' }).status === 0, `npx -y ${HYPERFRAMES} --version  downloads it once`],
   ];
   for (const [name, ok, how] of rows) console.log(`  ${ok ? 'OK     ' : 'MISSING'} ${name}${ok ? '' : `\n          ${how}`}`);
-  console.log(`  ${icons ? 'OK     ' : 'WITHOUT'} sounds of the creator (assets/EditKit)${icons ? '' : ': sounds come from the 71 SFX PACK'}`);
+  console.log(`  ${effects ? 'OK     ' : 'WITHOUT'} sounds of the creator (assets/Sounds)${effects ? '' : ': sounds come from the 71 SFX PACK'}`);
   console.log(`  ${speech ? 'OK     ' : 'WITHOUT'} speech model for Indonesian and other languages${speech ? '' : ': faster-whisper small, about 480 MB; ask the user before downloading it'}`);
   return rows.every((r) => r[1]);
 }

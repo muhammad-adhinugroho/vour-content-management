@@ -2,7 +2,7 @@
 import { createHash } from 'node:crypto';
 import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, extname, join, resolve } from 'node:path';
-import { FACELESS_KIT, KIT_DIR, SFX_PACK, TRANSCRIBE, env, python, tool } from './tool.mjs';
+import { FACELESS_KIT, KIT_DIR, OWN_SOUNDS, SFX_PACK, TRANSCRIBE, env, python, tool } from './tool.mjs';
 import { spawnSync } from 'node:child_process';
 
 const SOUND = /\.(wav|mp3|m4a|aac|flac|ogg)$/i, MOVIE = /\.(mp4|mov|m4v|webm)$/i;
@@ -108,7 +108,7 @@ export function steps({ name, build, sounds, empty }) {
     const music = flag('music'), db = flag('music-db'), sfx = flag('sfx');
     if (music && music !== 'none' && !existsSync(resolve(music))) die(`no file ${music}`);
     const long = json(join(dir, 'work', 'scenes.json')).at(-1).end;
-    run(py(), [join(FACELESS_KIT, 'mix.py'), dir, '--sounds', sounds, '--kit', KIT_DIR, '--pack', SFX_PACK, '--length', String(long), ...(music && music !== 'none' ? ['--music', resolve(music)] : []), ...(db ? ['--music-db', db] : []), ...(sfx ? ['--sfx', sfx] : [])]);
+    run(py(), [join(FACELESS_KIT, 'mix.py'), dir, '--sounds', sounds, '--kit', KIT_DIR, '--own', OWN_SOUNDS, '--pack', SFX_PACK, '--length', String(long), ...(music && music !== 'none' ? ['--music', resolve(music)] : []), ...(db ? ['--music-db', db] : []), ...(sfx ? ['--sfx', sfx] : [])]);
   }
   function final(dir, given) {
     build(dir, 'final'); mix(dir, given);

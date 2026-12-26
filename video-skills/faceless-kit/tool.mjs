@@ -10,6 +10,8 @@ const VIDEO_SKILLS = dirname(FACELESS_KIT);
 export const ASSET_KIT = join(VIDEO_SKILLS, 'asset-kit');
 export const KIT_DIR = process.env.EDIT_KIT_DIR || resolve(VIDEO_SKILLS, '..', 'assets', 'EditKit');
 export const TRANSCRIBE = join(VIDEO_SKILLS, 'VourEditor', 'skill', 'vour-editor', 'scripts', 'transcribe.py');
+/** The creator's own sound effects, outside Git like all of assets/. A style names them in its sounds.json (own, things). */
+export const OWN_SOUNDS = process.env.VCM_SOUNDS_DIR || resolve(VIDEO_SKILLS, '..', 'assets', 'Sounds');
 export const SFX_PACK = join(VIDEO_SKILLS, 'VourEditor', 'skill', 'vour-editor', 'sfx', '71 SFX PACK');
 /** The words.txt of a folder of pictures, "id | word word": [{id, words}]. */
 export const wordsIn = (dir) => (existsSync(join(dir, 'words.txt')) ? readFileSync(join(dir, 'words.txt'), 'utf8') : '').split('\n').filter(Boolean).map((l) => l.split('|')).map(([id, words]) => ({ id: id.trim(), words: words.trim().split(' ') }));

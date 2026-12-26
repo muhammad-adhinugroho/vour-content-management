@@ -1,10 +1,38 @@
 {
+"angkat-beban": [
+674,
+900
+],
+"antre": [
+900,
+730
+],
 "antre-melamar": [
 760,
 900
 ],
+"baca-buku": [
+669,
+900
+],
 "baca-surat": [
 306,
+900
+],
+"bangun-pagi": [
+844,
+900
+],
+"batuk": [
+295,
+900
+],
+"belanja-online": [
+900,
+728
+],
+"belanja-pasar": [
+614,
 900
 ],
 "berjabat-tangan": [
@@ -15,8 +43,28 @@
 900,
 739
 ],
+"bersih-bersih": [
+579,
+900
+],
+"bertengkar": [
+856,
+900
+],
 "bingung-arah": [
 742,
+900
+],
+"cuci-baju": [
+474,
+900
+],
+"demo": [
+822,
+900
+],
+"di-kereta": [
+541,
 900
 ],
 "dimarahi-atasan": [
@@ -25,6 +73,34 @@
 ],
 "ditarik-tali": [
 476,
+900
+],
+"gosok-gigi": [
+484,
+900
+],
+"jalan-kaki": [
+487,
+900
+],
+"kaget": [
+404,
+900
+],
+"ke-dokter": [
+900,
+851
+],
+"kehujanan": [
+578,
+900
+],
+"keluarga": [
+535,
+900
+],
+"kepanasan": [
+522,
 900
 ],
 "kerja-di-meja": [
@@ -39,8 +115,24 @@
 900,
 828
 ],
+"liburan": [
+689,
+900
+],
+"macet": [
+900,
+506
+],
+"main-anak": [
+427,
+900
+],
 "makan": [
 794,
+900
+],
+"masak": [
+607,
 900
 ],
 "memanggul-beban": [
@@ -49,6 +141,10 @@
 ],
 "membawa-kardus": [
 458,
+900
+],
+"menabung": [
+862,
 900
 ],
 "menatap-hp": [
@@ -67,13 +163,29 @@
 782,
 900
 ],
+"menikah": [
+692,
+900
+],
+"menulis": [
+879,
+900
+],
 "menunggu": [
 900,
 848
 ],
+"merokok": [
+304,
+900
+],
 "minum-air": [
 330,
 900
+],
+"naik-motor": [
+900,
+818
 ],
 "naik-tangga": [
 734,
@@ -83,17 +195,57 @@
 900,
 690
 ],
+"pegal": [
+463,
+900
+],
+"peregangan": [
+900,
+624
+],
+"presentasi": [
+757,
+900
+],
 "pusing": [
 346,
+900
+],
+"rapat": [
+900,
+644
+],
+"rebahan": [
+900,
+574
+],
+"sakit": [
+739,
+900
+],
+"sedih": [
+798,
 900
 ],
 "senang": [
 531,
 900
 ],
+"sepedaan": [
+900,
+891
+],
 "susah-tidur": [
 900,
 713
+],
+"telepon": [
+373,
+900
+],
+"temani-belajar": [
+897,
+900
 ],
 "terima-gaji": [
 316,
@@ -107,8 +259,16 @@
 900,
 558
 ],
+"ujian": [
+705,
+900
+],
 "wawancara": [
 900,
 739
+],
+"wisuda": [
+376,
+900
 ]
 }

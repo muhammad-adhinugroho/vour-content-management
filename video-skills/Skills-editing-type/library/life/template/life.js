@@ -3,15 +3,23 @@
 
 /** The thing that is said, large and in the middle: thing('hp', {when: 'HP'}). It is there from the cut and acts on its word.
  *  A clock shows the time that is said: thing('jam', {when: 'jam', clock: '02:00'}), its hands run up to it.
- *  act: 'nudge' (default) · 'drop' it falls into place · 'shake' · 'lift' · 'sink' · 'shrink' it gets less. `kit` lists them. */
+ *  act: 'nudge' (default) · 'drop' it falls into place · 'shake' · 'lift' · 'sink' · 'shrink' it gets less. `kit` lists them.
+ *  mark: what happens to it, on a word: ['dust', 'berdebu'] · 'cross' (bukan, jangan, gagal) · 'check' (selesai, boleh) · 'crack' (rusak) ·
+ *  'sweat' (capek, panas) · 'zzz' (tidur) · 'question' (lupa, bingung). It has to be said.
+ *  A calendar fills its days: thing('kalender', {when: 'hari', days: ['cross', 2, 'dua']}), or ['check', 'all', 'tiap'] for every day. */
 export const thing = (id, o = {}) => ({ kind: 'thing', id, ...o });
 /** Somebody who does or goes through what the sentence says: person('susah-tidur'). The pose has to mean the sentence; `kit`
- *  lists what each one stands for. act: 'breathe' (default) · 'restless' · 'sink' · 'climb' · 'sway' · when: the word it acts on. */
+ *  lists what each one stands for. act: 'breathe' (default) · 'restless' · 'sink' · 'climb' · 'sway' · when: the word it acts on. mark: as
+ *  for a thing: person('rebahan', {mark: ['cross', 'bukan']}) is "kamu bukan malas". */
 export const person = (id, o = {}) => ({ kind: 'person', id, ...o });
 /** Dashed boxes that the pointer draws, one after another, each on its word: boxes([['Di luar kamar', 'luar'], ['Matikan', 'matikan']]),
- *  1 to 4. For short answers, steps, before and after: things that are read, not seen. */
+ *  1 to 4. For short answers, steps, before and after: things that are read, not seen. id: the thing or person it is about stands over
+ *  them: boxes([['tiap hari', 'tiap']], {id: 'gosok-gigi'}). */
 export const boxes = (list, o = {}) => ({ kind: 'boxes', list, ...o });
-
+/** Several things one sentence names, each with its own picture, one after another down the whole page: chain([['lari', 'Lari pagi', 'lari'],
+ *  ['menabung', 'nabung', 'nabung'], ['tidur', 'tidur lebih cepat', 'tidur']]): picture, label, word; 2 to 4, and a mark as the fourth part when
+ *  something happens to it. The labels say it: put what is spoken in ( ). */
+export const chain = (list, o = {}) => ({ kind: 'chain', list, ...o });
 /** One thing or person from several sides: whole first, then the camera moves in on the side that is named, at the end whole again with all
  *  labels. close('hp', [['left', 'Layar terang', 'layar'], ['right', 'Notifikasi', 'notifikasi']]): side ('left', 'right', 'top', 'bottom'),
  *  label, word; 1 to 3. The labels say it: from the first of these words on, put what is spoken in ( ). */
@@ -20,10 +28,12 @@ export const close = (id, list, o = {}) => ({ kind: 'close', id, list, ...o });
  *  'jam empat', when: 'kopi'}]), 2 to 5. For a list that goes on through the video: the same call in every scene with done: 1, done: 2 ...,
  *  how many were named before. */
 export const map = (id, list, o = {}) => ({ kind: 'map', id, list, ...o });
-/** A thing or person beside a list: points('susah-tidur') and in say up to four lines that start with *. side: 'left' (default) or 'right'. */
+/** A thing or person, large, under a list: points('susah-tidur') and in say up to four lines that start with *. Has every line a picture of its
+ *  own, take chain. */
 export const points = (id, o = {}) => ({ kind: 'points', id, ...o });
 /** A number that is said, as large as the screen allows; it counts up and arrives with its word: amount('7,1%', {when: 'tujuh'}).
- *  from: '5 jam' when it was another one before. Put the spoken number in ( ), it stands here already. */
+ *  from: '5 jam' when it was another one before. id: who or what the number is about stands under it: amount('5 kilo', {when: 'lima', id:
+ *  'lari'}). Put the spoken number in ( ), it stands here already. */
 export const amount = (to, o = {}) => ({ kind: 'amount', to: String(to), ...o });
 /** A number that rises or falls: a black ribbon that runs from one to the next, each on its word. ribbon([['2026', 2.2, 'dua'],
  *  ['2027', 3, 'tiga']], {unit: ' juta'}), 2 to 5. Only numbers that are said or attached. before: 'Rp ' for what stands in front. */
@@ -56,30 +66,49 @@ export const DIALS = ['jam'];
 const minutes = (s) => { const [, h, m] = /^([01]?\d|2[0-3])[:.]([0-5]\d)$/.exec(String(s)) ?? []; return h === undefined ? null : Number(h) * 60 + Number(m); };
 const ACTS = { thing: ['nudge', 'drop', 'shake', 'lift', 'sink', 'shrink'], person: ['breathe', 'restless', 'sink', 'climb', 'sway'] };
 /** What every figure and thing has: it is there from the cut, and what happens to it happens on a word. */
-const acting = (v, c, usual) => { const [act, w] = pair(v.act ?? usual); return { ...v, t: c.start - 1, act: { how: act, t: c.at_(w ?? v.when) } }; };
+const acting = (v, c, usual) => {
+  const [act, w] = pair(v.act ?? usual), out = { ...v, t: c.start - 1, act: { how: act, t: c.at_(w ?? v.when) } };
+  if (v.mark) { const [how, on] = pair(v.mark); out.mark = { how, t: on === undefined ? out.act.t : c.at(on), word: on ?? null }; }
+  if (v.days) { const [how, n, on] = v.days; out.days = { how, n: n === 'all' ? 35 : n, all: n === 'all', t: on === undefined ? out.act.t : c.at(on) }; }
+  return out;
+};
+/** What can be drawn on a picture, and the words it stands for: a mark nobody says is a riddle. */
+export const MARKS = {
+  cross: 'bukan jangan stop berhenti gagal salah nggak enggak gak tidak tanpa batal dilarang ditolak lupa bolos not never no stop wrong failed',
+  check: 'selesai beres berhasil boleh wajar cukup aman bisa mulai sudah oke lulus lunas done okay fine success',
+  dust: 'debu berdebu usang nganggur lama dusty dust',
+  crack: 'retak pecah rusak jebol hancur patah gagal broken cracked',
+  sweat: 'keringat berkeringat capek lelah panas pegal lari gerah ngos-ngosan tegang takut cemas sweat tired nervous',
+  zzz: 'tidur ngantuk mengantuk ketiduran nyenyak istirahat sleep asleep tired',
+  question: 'bingung lupa apa kenapa mengapa gimana bagaimana mana kapan siapa why what how which forgot',
+};
+const marked = (m) => { const [how, on] = pair(m); return MARKS[how] === undefined ? `there is no mark "${how}". There are: ${Object.keys(MARKS).join(', ')}. With its word: mark: ['cross', 'bukan'].` : on !== undefined && typeof on !== 'string' ? `a mark comes on a word: mark: ['${how}', 'kata'].` : null; };
+const dated = (v) => (v.days === undefined ? null : v.id !== 'kalender' ? "only the calendar has days: thing('kalender', { days: ['cross', 2, 'dua'] })." : !Array.isArray(v.days) || !['cross', 'check'].includes(v.days[0]) || !(v.days[1] === 'all' || (Number.isInteger(v.days[1]) && v.days[1] > 0 && v.days[1] < 36)) ? "days is how, how many, and the word: days: ['cross', 2, 'dua'] or ['check', 'all', 'tiap']." : null);
 
 /**
  * Per picture: time(v, c) turns its words into seconds; needs(v) names what the build has to stage; size(v, stock) is the room it
- * takes; sounds(v) what is heard; under: false when the text stands over it; last(v) the last thing it shows and how long that has to
+ * takes; sounds(v) what is heard: [when, which, until]; under: false when the text stands over it; last(v) the last thing it shows and how long that has to
  * stand; clear(v): from when on no text may stand over it; leaves(v, t): whether it may run off the page then, moments(v): when that is
- * looked at; beside: it stands next to its text; splits: its text stands round it, in the order it is said; options and check(v): how it may be written.
+ * looked at; splits: its text stands round it, in the order it is said; options and check(v): how it may be written.
  */
 export const KINDS = {
   thing: {
-    options: ['when', 'act', 'h', 'clock'],
+    options: ['when', 'act', 'h', 'clock', 'mark', 'days'],
     time: (v, c) => ({ ...acting(v, c, 'nudge'), ...(v.clock ? { clock: minutes(v.clock) } : {}) }),
     needs: (v) => ({ things: [v.id] }),
-    size: (v, stock) => fit(stock.things[v.id], 700, v.h ?? 620),
-    sounds: (v) => [[v.act.t, { drop: 'drop', shake: 'shake' }[v.act.how] ?? 'nudge']],
-    check: (v) => act(v, 'thing') ?? (DIALS.includes(v.id) ? (v.clock === undefined ? `which time does the clock show? Write the one that is said: clock: '02:00'. Is no time said, then "${v.id}" would show one nobody meant: take another picture.` : minutes(v.clock) === null ? `clock is written as '02:00', not '${v.clock}'.` : null) : v.clock !== undefined ? `only a clock has a time: ${DIALS.join(', ')}.` : null),
+    size: (v, stock) => fit(stock.things[v.id], 880, v.h ?? 860),
+    sounds: (v) => [[v.act.t, { drop: 'drop', shake: 'shake' }[v.act.how] ?? 'nudge'], ...heard(v)],
+    last: (v) => (v.days ? [v.days.t + Math.min(1.5, 0.16 * v.days.n), 0.5, 'the days'] : v.mark ? [v.mark.t, 0.8, 'the mark'] : []),
+    check: (v) => act(v, 'thing') ?? (v.mark === undefined ? null : marked(v.mark)) ?? dated(v) ?? (DIALS.includes(v.id) ? (v.clock === undefined ? `which time does the clock show? Write the one that is said: clock: '02:00'. Is no time said, then "${v.id}" would show one nobody meant: take another picture.` : minutes(v.clock) === null ? `clock is written as '02:00', not '${v.clock}'.` : null) : v.clock !== undefined ? `only a clock has a time: ${DIALS.join(', ')}.` : null),
   },
   person: {
-    options: ['when', 'act', 'h'], under: false,
+    options: ['when', 'act', 'h', 'mark'], under: false,
     time: (v, c) => acting(v, c, 'breathe'),
     needs: (v) => ({ figures: [v.id] }),
-    size: (v, stock) => fit(stock.figures[v.id], 800, v.h ?? 960),
-    sounds: () => [],
-    check: (v) => act(v, 'person'),
+    size: (v, stock) => fit(stock.figures[v.id], 950, v.h ?? 1150),
+    sounds: (v) => heard(v),
+    last: (v) => (v.mark ? [v.mark.t, 0.8, 'the mark'] : []),
+    check: (v) => act(v, 'person') ?? (v.mark === undefined ? null : marked(v.mark)),
   },
   close: {
     options: [], under: false,
@@ -94,7 +123,7 @@ export const KINDS = {
       return { ...v, t: c.start - 1, list, back };
     },
     needs: (v) => ({ either: [v.id] }),
-    size: () => ({ w: 1080, h: 1000 }),
+    size: () => ({ w: 1080, h: 1260 }),
     sounds: (v) => [...v.list.map((x) => [x.t, 'move']), [v.back, 'move']],
     clear: (v) => v.list[0].t - 0.3, leaves: (v, t) => t > v.list[0].t - 0.52 && t < v.back + 0.12, moments: (v) => v.list.map((x) => x.t + 0.65),
     check: (v) => (!Array.isArray(v.list) || v.list.length < 1 || v.list.length > 3 || v.list.some((x) => !Array.isArray(x) || !SIDES.includes(x[0]) || typeof x[1] !== 'string') ? `close needs 1 to 3 labels, each ['left', 'Layar terang', 'layar']: a side (${SIDES.join(', ')}), a label, the word it belongs to.` : v.list.find((x) => x[1].length > 30) ? `the label "${v.list.find((x) => x[1].length > 30)[1]}" is too long to stand beside a thing: 30 letters at the most.` : null),
@@ -107,25 +136,25 @@ export const KINDS = {
       return { ...v, t: c.start - 1, list };
     },
     needs: (v) => ({ either: [v.id] }),
-    size: (v) => ({ w: 1080, h: v.list.length > 4 ? 1080 : 940 }),
-    sounds: (v) => v.list.filter((x) => Number.isFinite(x.t)).map((x) => [x.t, 'point']),
+    size: (v) => ({ w: 1080, h: v.list.length > 4 ? 1320 : 1240 }),
+    sounds: (v) => v.list.filter((x) => Number.isFinite(x.t)).map((x) => [x.t, 'land']),
     last: (v) => [Math.max(...v.list.map((x) => x.t).filter(Number.isFinite)), 0.6, 'the last of them'],
     check: (v) => (!Array.isArray(v.list) || v.list.length < 2 || v.list.length > 5 || v.list.some((x) => typeof x?.title !== 'string') ? "map holds 2 to 5 of them, each { title: 'Kopi sore', text: 'jam empat', when: 'kopi' }." : null),
   },
   points: {
-    options: ['side', 'act', 'when'], under: true, beside: true,
+    options: ['act', 'when'], under: false,
     time(v, c) { if (c.point === null) throw new Error("points needs a list: lines in say that start with *, such as\n* HP di kasur\n* kopi sore"); return acting({ ...v, act: v.act ?? 'breathe' }, { ...c, at_: (w) => (w === undefined ? c.point : c.at(w)) }, 'breathe'); },
     needs: (v) => ({ either: [v.id] }),
-    size: (v, stock) => fit(stock.things[v.id] ?? stock.figures[v.id], 392, 760),
-    sounds: () => [],
-    check: (v) => act(v, 'person') ?? (v.side !== undefined && !['left', 'right'].includes(v.side) ? "side is 'left' or 'right'." : null),
+    size: (v, stock) => fit(stock.things[v.id] ?? stock.figures[v.id], 940, 1060),
+    sounds: (v) => heard(v),
+    check: (v) => act(v, 'person'),
   },
   amount: {
-    options: ['when', 'from'], under: true, splits: true,
+    options: ['when', 'from', 'id'], under: true, splits: true,
     time: (v, c) => ({ ...v, t: due(v.when, c, `the number "${v.to}"`, [v.to], "{when: 'kata'}") }),
-    needs: () => ({}),
-    size: () => ({ w: 940, h: 330 }),
-    sounds: (v) => [[v.t - 0.5, 'count']],
+    needs: (v) => (v.id ? { either: [v.id] } : {}),
+    size: (v, stock) => { const p = v.id && (stock.things[v.id] ?? stock.figures[v.id]), f = p ? fit(p, 930, 900) : null; return { w: 1000, h: 330 + (f ? 40 + f.h : 0), pic: f }; },
+    sounds: (v) => [[v.t - 0.6, 'count', v.t], [v.t, 'land'], ...(v.id ? [[v.t, `thing:${v.id}`]] : [])],
     last: (v) => [v.t, 0.8, 'the number'],
     check: (v) => ([v.to, v.from].find((x) => x !== undefined && !/\d/.test(x)) !== undefined ? `"${[v.to, v.from].find((x) => x !== undefined && !/\d/.test(x))}" has no number in it. amount('7,1%'), amount('Rp 4.559.287').` : null),
   },
@@ -133,7 +162,7 @@ export const KINDS = {
     options: ['unit', 'before'], under: false,
     time: (v, c) => ({ ...v, points: v.points.map(([name, value, w]) => ({ name: String(name), value, t: due(w, c, `the point "${name}"`, [String(name), String(value)], `['${name}', ${value}, 'kata']`) })) }),
     needs: () => ({}),
-    size: () => ({ w: 1080, h: 640 }),
+    size: () => ({ w: 1080, h: 860 }),
     sounds: (v) => v.points.map((p) => [p.t, 'move']),
     last: (v) => [v.points.at(-1).t, 0.8, 'the last number'],
     check: (v) => (!Array.isArray(v.points) || v.points.length < 2 || v.points.length > 5 ? "ribbon needs 2 to 5 points: ribbon([['2026', 2.2, 'dua'], ['2027', 3, 'tiga']], { unit: ' juta' })" : v.points.find((p) => typeof p?.[1] !== 'number') ? `the second part of a point is a number: ['${v.points.find((p) => typeof p?.[1] !== 'number')?.[0]}', 2.2, 'kata'].` : null),
@@ -142,7 +171,7 @@ export const KINDS = {
     options: ['source', 'date', 'from'], under: false,
     time: (v, c) => ({ ...v, t: c.start - 1 }),
     needs: (v) => ({ media: [v.file] }),
-    size: (v, stock, media) => { const m = media?.[v.file] ?? { w: 4, h: 3 }, tag = v.source || v.date ? 150 : 0, s = m.h > m.w ? fit(m, 640, 800) : fit(m, 860, 620); return { w: Math.max(860, s.w), h: s.h + tag, card: s }; },
+    size: (v, stock, media) => { const m = media?.[v.file] ?? { w: 4, h: 3 }, tag = v.source || v.date ? 150 : 0, s = m.h > m.w ? fit(m, 820, 1040) : fit(m, 980, 780); return { w: Math.max(980, s.w), h: s.h + tag, card: s }; },
     sounds: () => [],
     check: (v) => (/\.(png|jpe?g|webp|mp4|mov|m4v|webm)$/i.test(v.file ?? '') ? null : `photo takes a file the user attached: photo('${v.file ? `${String(v.file).replace(/\W+/g, '-')}.jpg` : 'pasar.jpg'}').`),
   },
@@ -155,22 +184,35 @@ export const KINDS = {
       return { ...v, t: c.start - 1, near };
     },
     needs: (v) => ({ clips: [v.file] }),
-    size: (v) => { const cut = v.cut ?? { w: 900, h: 300 }, h = Math.round(Math.min(560, (900 * cut.h) / cut.w)); return { w: 1080, h: Math.max(430, h) + 160, card: { w: Math.round((h * cut.w) / cut.h), h }, room: Math.max(430, h) }; },
+    size: (v) => { const cut = v.cut ?? { w: 900, h: 300 }, h = Math.round(Math.min(700, (980 * cut.h) / cut.w)); return { w: 1080, h: Math.max(430, h) + 160, card: { w: Math.round((h * cut.w) / cut.h), h }, room: Math.max(430, h) }; },
     sounds: (v) => (v.near ? [[v.near, 'move'], [v.near + 0.35, 'box']] : []),
     last: (v) => (v.near ? [v.near, 1.1, 'the proof'] : []),
     leaves: (v, t) => v.near !== undefined && t > v.near - 0.5,
     check: (v) => (!v.title === !v.quote ? "a clipping shows a headline or a passage: clip('page.jpg', { title: 'words of the headline' }) or { quote: 'words of the passage' }." : v.proof !== undefined && (!Array.isArray(v.proof) || typeof v.proof[0] !== 'string') ? "proof is the words on the page and the word that is said: proof: ['naik 7,1%', 'tujuh']." : null),
   },
-  boxes: {
+  chain: {
     options: [], under: false,
+    time: (v, c) => ({ ...v, t: c.start - 1, list: v.list.map(([id, label, w, m]) => { const t = due(w, c, `the picture "${id}"`, [label], `['${id}', '${label}', 'kata']`); return { id, label, t, ...(m ? { mark: { how: pair(m)[0], t: pair(m)[1] === undefined ? t + 0.3 : c.at(pair(m)[1]) } } : {}) }; }) }),
+    needs: (v) => ({ either: v.list.map((x) => x[0] ?? x.id) }),
+    size: (v) => ({ w: 1080, h: { 2: 1330, 3: 1470, 4: 1490 }[v.list.length] ?? 1470 }),
+    sounds: (v) => v.list.flatMap((x, i) => [...(i ? [[x.t, 'enter']] : []), [x.t, 'land'], [x.t + 0.05, `thing:${x.id}`], ...marks(x.mark)]),
+    last: (v) => [v.list.at(-1).t, 0.8, 'the last of them'],
+    check: (v) => (!Array.isArray(v.list) || v.list.length < 2 || v.list.length > 4 || v.list.some((x) => !Array.isArray(x) || typeof x[0] !== 'string' || typeof x[1] !== 'string' || !x[1].trim()) ? "chain holds 2 to 4 pictures, each ['lari', 'Lari pagi', 'lari']: the picture, its label, the word it belongs to." : v.list.find((x) => x[1].length > 34) ? `the label "${v.list.find((x) => x[1].length > 34)[1]}" is too long to stand beside a picture: 34 letters at the most.` : v.list.map((x) => (x[3] === undefined ? null : marked(x[3]))).find(Boolean) ?? null),
+  },
+  boxes: {
+    options: ['id'], under: false,
     time: (v, c) => ({ ...v, list: v.list.map((x) => { const [text, w] = pair(x); return { text, t: due(w, c, `the box "${text}"`, [text], `['${text}', 'kata']`) }; }) }),
-    needs: () => ({}),
-    size: (v) => ({ w: 880, h: v.list.length * BOX + (v.list.length - 1) * 58 }),
-    sounds: (v) => v.list.map((x) => [x.t, 'box']),
+    needs: (v) => (v.id ? { either: [v.id] } : {}),
+    size: (v, stock) => { const p = v.id && (stock.things[v.id] ?? stock.figures[v.id]), f = p ? fit(p, 900, 800) : null, h = v.list.length * BOX + (v.list.length - 1) * 58; return { w: 940, h: h + (f ? f.h + 80 : 0), pic: f }; },
+    sounds: (v) => [...v.list.flatMap((x) => [[x.t, 'box'], [x.t + 0.25, 'click']]), ...(v.id ? [[v.list[0].t, `thing:${v.id}`]] : [])],
     last: (v) => [v.list.at(-1).t, 0.8, 'the last box'],
     check: (v) => (!Array.isArray(v.list) || v.list.length < 1 || v.list.length > 4 ? "boxes needs 1 to 4 of them: boxes([['Di luar kamar', 'luar']])" : v.list.some((x) => typeof pair(x)[0] !== 'string' || !pair(x)[0].trim()) ? "a box is a text and its word: ['Di luar kamar', 'luar']" : null),
   },
 };
+/** What a picture sounds like when its word is said, and what happens to it. */
+/** People are silent, and so is what happens to a body: sleep and sweat are seen, not heard. Of a person only the picture comes in; scripts/sounds.json has a line for things alone. */
+const SILENT = ['zzz', 'sweat'], marks = (m) => (m && !SILENT.includes(m.how) ? [[m.t, m.how]] : []);
+const heard = (v) => [...(v.kind === 'person' ? [] : [[v.act.t, `thing:${v.id}`]]), ...marks(v.mark), ...(v.days ? [[v.days.t, 'day', v.days.t + Math.min(1.5, 0.16 * v.days.n)]] : [])];
 const act = (v, kind) => { const [how] = pair(v.act ?? ACTS[kind][0]); return ACTS[kind].includes(how) ? null : `${kind} has no act "${how}". There are: ${ACTS[kind].join(', ')}. With a word of its own: act: ['${ACTS[kind][1]}', 'kata']`; };
 /** Largest size inside w x h that keeps the shape of a picture. */
 function fit(p, w, h) { if (!p) return { w: h, h }; const k = Math.min(w / p.w, h / p.h); return { w: Math.round(p.w * k), h: Math.round(p.h * k) }; }
@@ -184,7 +226,7 @@ export function needs(scenes, kindOf = () => 'things') {
 
 /** How high a dashed box is. */
 export const BOX = 176;
-const OWN = { thing: ['id'], person: ['id'], boxes: ['list'], close: ['id', 'list'], map: ['id', 'list'], points: ['id'], amount: ['to'], ribbon: ['points'], photo: ['file'], clip: ['file'] }, SCENE = ['id', 'say', 'show', 'cut', 'dots', 'framed'];
+const OWN = { thing: ['id'], person: ['id'], chain: ['list'], boxes: ['list'], close: ['id', 'list'], map: ['id', 'list'], points: ['id'], amount: ['to'], ribbon: ['points'], photo: ['file'], clip: ['file'] }, SCENE = ['id', 'say', 'show', 'cut', 'dots', 'framed', 'light'];
 /** Everything that is written in a way nobody meant, with how it is written right. */
 export function misspelt(scenes) {
   const out = [];

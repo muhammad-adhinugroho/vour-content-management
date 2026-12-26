@@ -6,6 +6,59 @@
 // `when` is a word of the scene, as it is said: 'Claude', 'Claude#2' for the second time, 'Claude+0.4' a little later.
 // Without it a logo lands when its product is named, and everything else lands one after another.
 
+// ---- pictures in which something happens. Take one of these first: the sentence is played, not written on a plate.
+
+/** Somebody works: types, and what they make writes itself on the screen above. work('robot'), work('clawd-typing', {makes: 'code'}). makes: 'code', 'text' or
+ *  'table' · done: 'kata', a green tick lands and it stops. For "kerja", "ngoding", "bikin", "nulis". */
+export const work = (who, o = {}) => ({ kind: 'work', who, makes: 'code', ...o });
+/** A magnifier searches a screen, stops at a spot and finds something there. scan('text', {finds: ['bug', 'salah']}): 'code', 'text', 'table' or a picture of
+ *  the user, and what lies under the lens on that word. Without finds: when: 'kata', the word on which it stops. For "cek", "cari", "baca", "periksa". */
+export const scan = (what, o = {}) => ({ kind: 'scan', what, ...o });
+/** Things fly into one place, each on its word: collect(['document', 'envelope'], 'folder'), a thing as [mark, 'kata', {label: 'tugas'}]. For "simpan", "tulis di satu file",
+ *  "kumpulkan", "kasih ke AI". when: the word on which they start, when none of them is named. */
+export const collect = (items, into, o = {}) => ({ kind: 'collect', items, into, ...o });
+/** A conveyor brings one thing after another, and somebody finishes each with a stamp: belt([['spreadsheet', 'input', {label: 'Input data'}], ...], {who: 'robot'}). For work that
+ *  repeats, that runs by itself, that is handed over. */
+export const belt = (items, o = {}) => ({ kind: 'belt', items, who: 'robot', ...o });
+/** Up to 3 things inside a shield, and somebody who runs into it and bounces off: guard(['database', 'key'], {from: 'hacker', when: 'jangan'}). breaks: 'kata', the shield bursts.
+ *  For "aman", "jangan kasih akses", "privasi", "bocor". */
+export const guard = (items, o = {}) => ({ kind: 'guard', items, from: 'hacker', ...o });
+/** Things travel without a pause from one to up to 3 others: stream('gemini', ['gmail', 'google-docs'], {carry: ['document', 'envelope']}). both: true, there and back.
+ *  For "nyambung", "kirim", "ambil data", "terhubung". */
+export const stream = (from, to, o = {}) => ({ kind: 'stream', from, to: Array.isArray(to) ? to : [to], carry: ['document'], ...o });
+/** A way that draws itself from step to step, 2 to 4 of them, left and right in turn: trail([['pencil', 'tulis', {label: 'Tulis tugas'}], ['robot', 'baca', {label: 'AI baca'}]]).
+ *  For what comes after what: steps, a process, a history. Labels are one to three words. */
+export const trail = (steps, o = {}) => ({ kind: 'trail', steps, ...o });
+/** The night goes by: stars, the moon, a clock that runs, and somebody in front of it. night('clawd-typing', {morning: 'pagi'}): on that word the sun comes up. Who sleeps:
+ *  'clawd-sleep'. For "semalaman", "waktu kamu tidur", "besok pagi". */
+export const night = (who, o = {}) => ({ kind: 'night', who, ...o });
+/** A clock whose hands race and stop on the word: clock({when: 'dua jam', label: '2 jam'}). For time that is saved, lost or short. */
+export const clock = (o = {}) => ({ kind: 'clock', ...o });
+/** 3 to 6 things on a carousel that turns to each one as it is named. take: the one that is chosen on `when`, the others step back:
+ *  pick(['openai', 'claude', 'gemini'], {take: 'claude', when: 'pilih'}). Without take nobody wins. For "pilih", "yang mana", "salah satu". */
+export const pick = (items, o = {}) => ({ kind: 'pick', items, ...o });
+/** A scale with one thing on each side, that goes down on one of them: weigh('text:Ramai', ['text:Cocok', 'sesuai'], {heavy: 'right', when: 'sesuai'}). For what counts more,
+ *  costs more, is worth more. */
+export const weigh = (left, right, o = {}) => ({ kind: 'weigh', left, right, heavy: 'right', ...o });
+/** Two pictures of the user in one frame, and a handle that wipes from the first to the second: wipe('a.png', 'b.png', {when: 'bedanya', names: ['Prompt biasa', 'Prompt lengkap']}). */
+export const wipe = (before, after, o = {}) => ({ kind: 'wipe', before, after, ...o });
+/** A picture of the user that is made step by step: grey and blurred at first, with light, sharpness and colour coming on every word.
+ *  develop('hasil.png', [['Cahaya', 'cahaya'], ['Sudut', 'sudut'], ['Suasana', 'suasana']]), up to 4. */
+export const develop = (file, steps, o = {}) => ({ kind: 'develop', file, steps, ...o });
+/** 2 or 3 of them race, and one is there first, on `when`: race([['robot', 'AI'], ['people', 'Manual']], {wins: 0, when: 'cepat'}), each as [mark, 'its name'].
+ *  Only for what is said to be faster, earlier or ahead; never products against each other unless the voice says so. */
+export const race = (items, o = {}) => ({ kind: 'race', items, wins: 0, ...o });
+/** Inside a model: signals run through the layers of a network. network({in: 'text:Pertanyaan', out: 'text:Jawaban', when: 'jawab'}): out comes out on that word.
+ *  For "belajar", "berpikir", "model", "dilatih", how AI works. */
+export const network = (o = {}) => ({ kind: 'network', ...o });
+/** One thing turns into another on the word: becomes('guitar', 'piano', {when: 'jadi'}), [mark, 'kata', {label}] for a word under it. For "jadi", "berubah", "ganti". */
+export const becomes = (from, to, o = {}) => ({ kind: 'becomes', from, to, ...o });
+/** Many of one or a few kinds fall and pile up until `when`: pile('envelope', {when: 'numpuk'}). n: how many, up to 15 · clear: 'kata', all of them are swept away.
+ *  For "numpuk", "kebanyakan", "penuh", "spam". */
+export const pile = (items, o = {}) => ({ kind: 'pile', items: Array.isArray(items) ? items : [items], n: 12, ...o });
+
+// ---- screens, diagrams, numbers, and the few plates with words on them.
+
 /** A screen on a floating slab: a screenshot or recording from assets/media, or code(), terminal(), repo().
  *  focus: [['words on the screenshot', when]] moves in until they read; text: 70 closer than the usual 50 px high
  *  select: [[words, when]] selects them like a mouse would, in code and terminals too. Words that stand on a page more than
@@ -68,7 +121,7 @@ export const cards = (list, o = {}) => ({ kind: 'cards', list, ...o });
  *  Without a number or a picture both texts are written out, the same ordinary task done both ways: "faster" shows nothing. */
 export const versus = (before, after, o = {}) => ({ kind: 'versus', before, after, ...o });
 /** A conversation. chat([['me', 'the question'], ['claude', 'the answer', when]]): 'me' stands at the right, a logo at the left.
- *  A message can be a picture the user attached, shown whole: ['openai', 'hasil.png', when], what came out of the prompt above it. */
+ *  A message can be a picture the user attached, shown whole: ['robot', 'hasil.png', when], what came out of the prompt above it. A logo answers only when its product is named. */
 export const chat = (list, o = {}) => ({ kind: 'chat', list, ...o });
 /** A spreadsheet that works: sheet({name: 'biaya.xlsx', head: ['Pos', 'Biaya'], rows: [['Sewa', 1200000]], total: ['Total', '=SUM(B2:B2)'],
  *  when: 'rumus', done: 'jalan'}). The formula is typed from `when` on, at `done` its real result stands there. */
@@ -100,7 +153,7 @@ export const guess = (text, words, o = {}) => ({ kind: 'guess', text, words, ...
  *  letter. texts: ['Panggilan masuk', 'Panggilan berakhir'] in the language of the voice. */
 export const call = (name, o = {}) => ({ kind: 'call', name, ...o });
 /** One object of this style, large: object('gift'). Never two side by side: that is decoration, show what they do to each other.
- *  when: the word it acts on · act: 'jump' (default), 'shake', 'lift', 'tip' · badges as on a slab. `kit objects` lists them.
+ *  when: the word it acts on · act: 'jump' (default), 'shake', 'lift', 'tip', 'break' (it cracks into pieces, for "rusak", "gagal", "tanpa keamanan") · badges as on a slab. `kit objects` lists them.
  *  It can also have: holds: a mark in its raised hand, there from the cut or [mark, when] · thinks: [mark, when], in a cloud above
  *  it · says: ['?', when] or ['!', when] beside its head · tags: up to 3 [label, when] stuck on it, blurred until they are said. */
 export const object = (items, o = {}) => ({ kind: 'object', items: Array.isArray(items) ? items : [items], ...o });
@@ -208,7 +261,7 @@ function typed(v, c) {
   const types = [], lines = all.map(([text, w], i) => {
     if (i < there) return [text, c.start - 1 - text.length / cps];
     const t = w === undefined ? next : c.at(w), long = code || text.startsWith('$ ') ? text.length / cps : 0;
-    if (long) types.push(Math.max(t, c.start));
+    if (long) types.push([Math.max(t, c.start), t + long]);
     next = t + long + 0.12;
     return [text, t];
   });
@@ -238,6 +291,17 @@ export function spotOf(page, words, findPhrases) {
   return all.filter(([b]) => b.h > tallest * 0.85).reduce((best, spot) => (share(spot) > share(best) + 0.1 ? spot : best));
 }
 
+/** The marks of a thing as it is written, for the build to stage. */
+const names = (x) => (x === undefined ? [] : [asItem(x).mark]);
+/** Things that are there from the cut, blurred until they are named; when nobody names any of them they are clear. said: the moment of their word. */
+const present = (list, c) => { const items = list.map(asItem), at = turns(items, c); return items.map((i, k) => ({ ...i, t: c.start - 1, start: c.start, said: at[k], ...(at[k] !== null && at[k] > c.start + 0.35 ? { reveal: at[k] } : {}) })); };
+/** Who does it, or where it goes: there and clear from the cut. */
+const actor = (x, c) => ({ ...asItem(x), t: c.start - 1, start: c.start });
+/** The pictures in which something happens. */
+export const ACTING = ['work', 'scan', 'collect', 'belt', 'guard', 'stream', 'trail', 'night', 'clock', 'pick', 'weigh', 'wipe', 'develop', 'race', 'network', 'becomes', 'pile'];
+/** The plates with words on them: they repeat the sentence, so a video holds few of them (rules() in plan.js). */
+export const PLATES = ['cards', 'versus', 'chat', 'notes', 'compare', 'timeline', 'files', 'price'];
+
 const HUB = 300, RING = 292;
 /** Where the badges of a cluster stand, for 1 to 9 of them. */
 export const CLUSTER = {
@@ -250,10 +314,147 @@ export const CLUSTER = {
 
 /**
  * Per picture: time(v, c) resolves its words to seconds; marks(v) and media(v) are what the build has to stage;
- * size(v, media, objects) is the room it takes; sounds(v) what is heard; most: how much of something fits; grows: it is
+ * size(v, media, objects) is the room it takes; sounds(v) what is heard, [second, key of scripts/sounds.json, and the second it ends for what lasts as long as its move]; most: how much of something fits; grows: it is
  * built up from nothing on screen.
  */
+/** The moments something runs into the shield, until it breaks or the scene is over (acts.js draws them). */
+export const triesOf = (v, end = v.end) => Array.from({ length: 8 }, (_, i) => v.t + i * 1.35).filter((t) => t < Math.min(end, v.breaks ?? Infinity) - 0.05);
+/** The 3D models that are heard: what they are and when their word is said. Which sound belongs to which stands in scripts/sounds.json (things). */
+export const HEARD = {
+  object: (v) => v.items.map((x) => [x.mark, v.act === 'break' ? undefined : v.acts ?? Math.max(x.t, 0)]), tile: (v) => [[v.mark, v.reveal]], becomes: (v) => [[v.to.mark, v.t + 0.32]], scan: (v) => (v.finds ? [[v.finds.mark, v.t + 0.12]] : []),
+  trail: (v) => v.steps.map((x) => [x.mark, x.reveal ?? x.t]), pick: (v) => (v.t < Infinity && v.take !== undefined ? [[v.items[v.take]?.mark, v.t + 0.12]] : []), collect: (v) => [[v.into.mark, Math.min(...v.fly) + 0.1]], flow: (v) => v.steps.map((x) => [x.mark, x.reveal ?? x.t]), hub: (v) => v.around.map((x) => [x.mark, x.reveal ?? x.t]),
+};
+
 export const KINDS = {
+  /* ---- pictures in which something happens (acts.js draws them) */
+  work: {
+    time: (v, c) => ({ ...v, who: actor(v.who, c), end: c.end, ...(v.done === undefined ? {} : { done: c.at(v.done) }) }),
+    marks: (v) => names(v.who),
+    size: (v) => { const keys = !/^clawd-(typing|laptop)$/.test(asItem(v.who).mark); return { w: 860, h: keys ? 940 : 860, keys }; },
+    sounds: (v) => [[v.who.start + 0.15, 'type', v.done ?? v.end - 0.25], ...(v.done === undefined ? [] : [[v.done, 'win']])],
+  },
+  scan: {
+    time: (v, c) => { const f = v.finds === undefined ? undefined : asItem(v.finds); return { ...v, finds: f, t: due(v.when ?? f?.when, c, f ? `what the magnifier finds ("${letters(f.mark)}")` : 'the spot the magnifier stops at', f ? [f.mark, letters(f.mark)] : [], f ? `finds: ['${f.mark}', 'kata']` : "{ when: 'kata' }") }; },
+    marks: (v) => names(v.finds),
+    media: (v) => (isShot(v.what) ? [v.what] : []),
+    size: () => ({ w: 940, h: 640 }),
+    sounds: (v) => [[v.t - 0.5, 'move'], [v.t, 'find']],
+  },
+  collect: {
+    most: { items: 5 },
+    time(v, c) {
+      const items = present(v.items, c), said = items.map((i) => i.said), from = v.when === undefined ? c.start + 0.55 : c.at(v.when); let last = -9;
+      // each stays until it has been read, at the most until a moment after the next one is named
+      const fly = said.map((t, i) => { const next = Math.min(...said.slice(i + 1).filter((x) => x !== null && x > (t ?? 0)), Infinity); last = Math.max(t === null ? from : Math.min(t + 0.95, Math.max(next + 0.12, t + 0.5), Math.max(t + 0.14, c.end - 1.1 - 0.2 * (said.length - 1 - i))), last + (t === null ? 0.36 : 0.2)); return last; });
+      return { ...v, items, into: actor(v.into, c), fly };
+    },
+    marks: (v) => [...v.items.flatMap(names), ...names(v.into)],
+    size: (v) => ({ w: 940, h: 910, size: v.items.length > 3 ? 172 : 214 }),
+    sounds: (v) => v.fly.flatMap((t) => [[t + 0.12, 'fly'], [t + 0.46, 'drop']]),
+  },
+  belt: {
+    most: { items: 5 },
+    time(v, c) {
+      const items = present(v.items, c); let last = -9;
+      const at = items.map((i, k) => { last = Math.max(i.said ?? (k ? last + 0.95 : v.when === undefined ? c.start + 0.7 : c.at(v.when)), k ? last + 0.42 : c.start + 0.3); return last; });
+      return { ...v, items, who: actor(v.who, c), at };
+    },
+    marks: (v) => [...v.items.flatMap(names), ...names(v.who)],
+    size: (v) => ({ w: 1040, h: v.items.some((i) => i.label ?? i[2]?.label) ? 850 : 760 }),
+    sounds: (v) => v.at.flatMap((t) => [[t - 0.3, 'fly'], [t + 0.13, 'stamp']]),
+  },
+  guard: {
+    most: { items: 3 },
+    time: (v, c) => { const from = actor(v.from, c); return { ...v, items: present(v.items, c), from, end: c.end, t: v.when === undefined && v.breaks !== undefined ? c.at(v.breaks) : due(v.when, c, 'the moment it runs into the shield'), ...(v.breaks === undefined ? {} : { breaks: c.at(v.breaks) }) }; },
+    marks: (v) => [...v.items.flatMap(names), ...names(v.from), 'shield'],
+    size: () => ({ w: 1000, h: 640 }),
+    /** Every time it runs into the shield is seen, so every time is heard; the first time the red cross says no. */
+    sounds: (v) => [...triesOf(v).flatMap((t, i) => [[t, 'bump'], ...(i ? [] : [[t + 0.24, 'cross']])]), ...(v.breaks === undefined ? [] : [[v.breaks, 'crack']])],
+  },
+  stream: {
+    most: { to: 3, carry: 4 },
+    time: (v, c) => ({ ...v, from: actor(v.from, c), to: present(v.to, c) }),
+    marks: (v) => [...names(v.from), ...v.to.flatMap(names), ...(v.carry ?? [])],
+    size: (v) => ({ w: 960, h: v.to.some((x) => x.label ?? x[2]?.label) ? 900 : 840, size: v.to.length > 2 ? 232 : v.to.length > 1 ? 280 : 340 }),
+    sounds: (v) => [[v.from.start + 0.2, 'move'], ...pops(v.to.filter((x) => x.reveal))],
+  },
+  trail: {
+    most: { steps: 4 },
+    time: (v, c) => { const steps = landing(v.steps, c, { gap: 0.75 }); return { ...v, steps: steps.map((s, i) => (i ? s : { ...s, ...alone(s.t, c) })) }; },
+    marks: (v) => v.steps.flatMap(names),
+    size: (v) => { const n = v.steps.length, pitch = n > 3 ? 230 : n > 2 ? 272 : 350, size = n > 3 ? 238 : n > 2 ? 284 : 360; return { w: 940, h: (n - 1) * pitch + size * 1.12, pitch, size }; },
+    sounds: (v) => pops(v.steps),
+  },
+  night: {
+    time: (v, c) => ({ ...v, who: actor(v.who, c), morning: v.morning === undefined ? Infinity : c.at(v.morning) }),
+    marks: (v) => [...names(v.who), 'moon', 'sun'],
+    size: () => ({ w: 860, h: 850 }),
+    sounds: (v) => (v.morning < Infinity ? [[v.morning, 'fill']] : []),
+  },
+  clock: {
+    time: (v, c) => ({ ...v, t: due(v.when, c, 'the moment the clock stops', v.label ? [v.label] : []) }),
+    size: (v) => ({ w: 860, h: v.label ? 730 : 610 }),
+    sounds: (v) => [[v.t - 0.95, 'ticking', v.t], [v.t, 'win']],
+  },
+  pick: {
+    most: { items: 6 },
+    time(v, c) {
+      const items = present(v.items, c), take = v.take === undefined ? undefined : items.findIndex((i) => i.mark === v.take || i.label === v.take);
+      if (take === -1) throw new Error(`pick: "${v.take}" is none of its things: ${items.map((i) => i.mark).join(', ')}.`);
+      return { ...v, items, take, t: take === undefined ? Infinity : due(v.when, c, 'the moment one of them is taken') };
+    },
+    marks: (v) => v.items.flatMap(names),
+    size: (v) => ({ w: 980, h: 640, size: v.items.length > 4 ? 256 : 346 }),
+    sounds: (v) => [...pops(v.items.filter((i) => i.reveal)), ...(v.t < Infinity ? [[v.t - 1.2, 'fly'], [v.t - 0.6, 'fly'], [v.t, 'select']] : [])],
+  },
+  weigh: {
+    time(v, c) {
+      const [left, right] = present([v.left, v.right], c), lands = [left, right].map((x, i) => (x.reveal ? x.reveal : i ? c.start + 0.35 : c.start - 1));
+      const t = due(v.when, c, 'the side that goes down', [letters((v.heavy === 'left' ? left : right).mark)]);
+      return { ...v, left: { ...left, lands: Math.min(lands[0], lands[1] > c.start ? c.start - 1 : lands[0]) }, right: { ...right, reveal: undefined, lands: lands[1] }, t: Math.max(t, lands[1] + 0.25) };
+    },
+    marks: (v) => [...names(v.left), ...names(v.right)],
+    size: () => ({ w: 900, h: 720 }),
+    sounds: (v) => [[v.left.lands, 'drop'], [v.right.lands, 'drop'], [v.t, 'tilt']],
+  },
+  wipe: {
+    time: (v, c) => ({ ...v, t: due(v.when, c, 'the second picture', v.names ? [v.names[1]] : []) }),
+    media: (v) => [v.before, v.after],
+    size: (v, media = {}) => { const m = media[v.after] ?? { w: 1, h: 1 }, k = Math.min(844 / m.w, 860 / m.h); return { w: Math.round(m.w * k) + 20, h: Math.round(m.h * k) + 20 }; },
+    sounds: (v) => [[v.t, 'fill'], [v.t + 0.75, 'win']],
+  },
+  develop: {
+    most: { steps: 4 },
+    time: (v, c) => ({ ...v, steps: v.steps.map(([title, w]) => ({ title, t: due(w, c, `the step "${title}"`, [title], "['Cahaya', 'kata']") })) }),
+    media: (v) => [v.file],
+    size: (v, media = {}) => { const m = media[v.file] ?? { w: 1, h: 1 }, k = Math.min(780 / m.w, 860 / m.h); return { w: Math.round(m.w * k) + 110, h: Math.round(m.h * k) + 20 }; },
+    sounds: (v) => v.steps.map((s) => [s.t, 'land']),
+  },
+  race: {
+    most: { items: 3 },
+    time: (v, c) => ({ ...v, items: v.items.map((x) => { const [mark, label] = isPair(x) ? x : [x]; return { mark, label, t: c.start - 1 }; }), t: due(v.when, c, 'the moment one of them is there') }),
+    marks: (v) => v.items.flatMap(names),
+    size: (v) => ({ w: 960, h: v.items.length * 262 - 40, pitch: 262 }),
+    sounds: (v) => [[v.t - 0.8, 'fill'], [v.t, 'win']],
+  },
+  network: {
+    time: (v, c) => ({ ...v, ...(v.in === undefined ? {} : { in: present([v.in], c)[0] }), out: v.out === undefined ? undefined : asItem(v.out), t: v.out === undefined ? Infinity : due(v.when ?? asItem(v.out).when, c, 'what comes out of the network', [letters(asItem(v.out).mark)]) }),
+    marks: (v) => [...names(v.in), ...names(v.out)],
+    size: (v) => { const top = v.in === undefined ? 0 : 200, low = top + 560; return { w: 880, h: low + (v.out === undefined ? 0 : 200), top, low }; },
+    sounds: (v) => [...(v.in ? [[v.in.start + 0.2, 'move'], [v.in.start + 1.2, 'move']] : []), ...(v.t < Infinity ? [[v.t, 'win']] : [])],
+  },
+  becomes: {
+    time(v, c) { const from = asItem(v.from), to = asItem(v.to), t = due(v.when ?? to.when, c, `what it turns into ("${letters(to.mark)}")`, [to.mark, letters(to.mark), to.label]); return { ...v, from: { ...from, t: c.start - 1 }, to: { ...to, t: c.start - 1 }, t }; },
+    marks: (v) => [...names(v.from), ...names(v.to)],
+    size: (v) => { const label = [v.from, v.to].some((x) => asItem(x).label ?? x.label); return { w: 900, h: label ? 740 : 660, size: 500 }; },
+    sounds: (v) => [[v.t - 0.1, 'spin'], [v.t + 0.32, 'land']],
+  },
+  pile: {
+    time(v, c) { const clear = v.clear === undefined ? undefined : c.at(v.clear), t = v.when === undefined ? Math.min(c.start + 1.8, clear === undefined ? c.end - 0.4 : clear - 0.3) : c.at(v.when); return { ...v, n: Math.min(15, Math.max(5, v.n)), t: Math.max(t, c.start + 0.6), ...(clear === undefined ? {} : { clear }) }; },
+    marks: (v) => v.items.flatMap(names),
+    size: (v) => ({ w: 940, h: v.n > 12 ? 760 : v.n > 9 ? 560 : 460 }),
+    sounds: (v) => [...[0, 1, 2, 3].map((k) => [v.t - k * 0.32, 'drop']), ...(v.clear === undefined ? [] : [[v.clear, 'slide'], [v.clear + 0.4, 'win']])],
+  },
   slab: {
     most: { badges: 2, lines: 9, facts: 4 },
     time(v, c) {
@@ -279,7 +480,7 @@ export const KINDS = {
     sounds: (v) => [
       ...pops([...(v.badges ?? []), ...(v.guest ? [v.guest] : [])]), ...(v.crack ? [[v.crack, 'crack']] : []), ...(v.click ? [[v.click[0], 'click']] : []),
       ...(v.focus ?? []).map(([, t]) => [t, 'move']), ...(v.zoom ?? []).map(([t]) => [t, 'move']), ...(v.select ?? []).map(([, t]) => [t, 'item']),
-      ...(v.types ?? []).map((t) => [t, 'type']),
+      ...(v.types ?? []).map(([t, until]) => [t, 'type', until]),
     ],
   },
   hub: {
@@ -390,7 +591,7 @@ export const KINDS = {
       return { ...v, t, done: Math.max(done, t + 0.35), formula: text, cells, value };
     },
     size: (v) => ({ w: 864, h: 140 + (v.rows.length + 2) * 78 + 22 }),
-    sounds: (v) => [[v.t, 'type'], [v.done, 'land']],
+    sounds: (v) => [[v.t, 'type', v.done], [v.done, 'land']],
   },
   site: {
     time: (v, c) => ({ ...v, ...Object.fromEntries(['type', 'color', 'layout'].map((k) => [k, v.same || v[k] === undefined ? Infinity : c.at(v[k])])), copies: Array.from({ length: v.same ?? 1 }, (_, i) => c.start - 1 + (i ? 1.12 + i * 0.3 : 0)) }),
@@ -427,17 +628,17 @@ export const KINDS = {
       return { ...v, t, from_: Math.min(c.start + 0.08, t - 0.7), lit: v.dots !== false && percent <= 100 ? Math.round(percent / 10) : null };
     },
     size: (v) => ({ w: 864, h: 400 + (v.label ? 84 : 0) + (v.lit != null ? 118 : 0) }),
-    sounds: (v) => [[Math.max(0, v.from_), 'roll'], [v.t, 'land']],
+    sounds: (v) => [[Math.max(0, v.from_), 'roll', v.t], [v.t, 'land']],
   },
   price: {
     time: (v, c) => ({ ...v, t: due(v.when, c, `the number "${v.to}"`, [v.to]) }),
     size: () => ({ w: 640, h: 380 }),
-    sounds: (v) => [[v.t, 'roll']],
+    sounds: (v) => [[v.t, 'roll', v.t + 0.5]],
   },
   prompt: {
     time(v, c) { const keys = keysOf(v, c); return { ...v, keys, sent: keys.at(-1) + 0.25 }; },
     size: (v) => ({ w: 880, h: v.text.length > 60 ? 420 : 330 }),
-    sounds: (v) => [[v.keys[0], 'type'], [v.sent, 'click']],
+    sounds: (v) => [[v.keys[0], 'type', v.keys.at(-1)], [v.sent, 'click']],
   },
   song: {
     time: (v, c) => ({ ...v, t: due(v.when, c, `the song "${v.file}"`, v.title ? [v.title] : []), end: c.end }),
@@ -505,12 +706,12 @@ export const KINDS = {
     marks: (v) => [...(v.badges ?? []), ...[v.holds, v.thinks].filter(Boolean)].map((b) => asItem(b).mark),
     objects: (v) => v.items.map((x) => asItem(x).mark),
     size(v, media, objects) {
-      const all = v.items.map((i) => objects[i.mark]), n = all.length, tall = v.h ?? 540;
+      const all = v.items.map((i) => objects[i.mark]), n = all.length, tall = v.h ?? 600;
       const first = all.map((o) => tall / Math.max(o.h, o.w * 0.86)), wide = all.reduce((s, o, i) => s + o.w * first[i], (n - 1) * 56), fit = Math.min(1, 850 / wide), k = first.map((x) => x * fit);
       const h = Math.max(...all.map((o, i) => o.h * k[i])), head = Math.round(h * (v.thinks ? 0.5 : v.holds ? 0.3 : v.says ? 0.14 : 0));      // what stands above it needs room too
       return { w: Math.round(Math.min(850, wide)), h: Math.round(h) + head, k, gap: 56 * fit, head };
     },
-    sounds: (v) => [...pops([...(v.badges ?? []), ...[v.holds, v.thinks, v.says].filter(Boolean), ...(v.tags ?? [])]), ...(v.acts ? [[v.acts, v.act === 'lift' ? 'fill' : 'land']] : [])],
+    sounds: (v) => [...pops([...(v.badges ?? []), ...[v.holds, v.thinks, v.says].filter(Boolean), ...(v.tags ?? [])]), ...(v.acts ? [[v.acts, v.act === 'lift' ? 'fill' : v.act === 'break' ? 'crack' : 'land']] : [])],
   },
   tile: {
     time: (v, c) => ({ ...v, ...alone(when(v, c, c.guess(v.mark) ?? c.start), c) }),
@@ -547,6 +748,23 @@ export function needs(scenes) {
 /** How each picture is written, what it cannot do without, and every option it knows. An option nobody reads would change nothing
  *  and nobody would be told, so the build refuses it. */
 const FORM = {
+  work: ["work('robot', { makes: 'code', done: 'kata' })", ['who'], 'makes done'],
+  scan: ["scan('text', { finds: ['bug', 'kata'] })", ['what'], 'finds when'],
+  collect: ["collect([['document', 'kata', { label: 'tugas' }], 'envelope'], 'folder')", ['items', 'into'], 'when'],
+  belt: ["belt([['spreadsheet', 'kata', { label: 'Input data' }], ['envelope', 'kata']], { who: 'robot' })", ['items'], 'who when'],
+  guard: ["guard(['database', 'key'], { from: 'hacker', when: 'kata' })", ['items'], 'from when breaks'],
+  stream: ["stream('gemini', ['gmail', 'google-docs'], { carry: ['document'] })", ['from', 'to'], 'carry both'],
+  trail: ["trail([['pencil', 'kata', { label: 'Tulis tugas' }], ['robot', 'kata', { label: 'AI kerjakan' }]])", ['steps'], ''],
+  night: ["night('robot', { morning: 'kata' })", ['who'], 'morning'],
+  clock: ["clock({ when: 'kata', label: '2 jam' })", [], 'when label'],
+  pick: ["pick(['openai', 'claude', 'gemini'], { take: 'claude', when: 'kata' })", ['items'], 'take when'],
+  weigh: ["weigh('text:Harga', 'text:Hasil', { heavy: 'right', when: 'kata' })", ['left', 'right'], 'heavy when'],
+  wipe: ["wipe('a.png', 'b.png', { when: 'kata', names: ['Sebelum', 'Sesudah'] })", ['before', 'after'], 'when names'],
+  develop: ["develop('hasil.png', [['Cahaya', 'kata'], ['Sudut', 'kata']])", ['file', 'steps'], ''],
+  race: ["race([['robot', 'Pakai AI'], ['people', 'Manual']], { wins: 0, when: 'kata' })", ['items'], 'wins when'],
+  network: ["network({ in: 'text:Pertanyaan', out: 'text:Jawaban', when: 'kata' })", [], 'in out when'],
+  becomes: ["becomes('guitar', 'piano', { when: 'kata' })", ['from', 'to'], 'when'],
+  pile: ["pile('envelope', { when: 'kata' })", ['items'], 'when n clear'],
   slab: ["slab('page.png', { focus: [['words on it', 'kata']] })", [], 'file window title lines owner name about facts focus select text zoom click badges crack from guest speed w h'],
   hub: ["hub('claude-code', ['notion', 'slack'])", ['center', 'around'], 'secret color'],
   ring: ["ring(['notion', 'slack', 'github'])", ['items'], 'secret'],
@@ -605,7 +823,22 @@ export function misspelt(scenes) {
     if (v.kind === 'slab' && !v.file && !v.window) return bad('it shows a picture of assets/media, or code(), terminal() or repo().');
     const named = ['center', 'item', 'mark', ...(['pendant', 'swap', 'cards', 'slab'].includes(v.kind) && !(v.kind === 'slab' && typeof v.from === 'number') ? ['from'] : []), ...(v.kind === 'swap' ? ['to'] : [])].filter((k) => v[k] !== undefined && typeof v[k] !== 'string');
     if (named.length) return bad(`"${named[0]}" is a name in quotes, such as 'claude'.`);
-    for (const k of ['around', 'items', 'under', 'steps', 'badges', 'files', 'names']) if (v[k]?.some((x) => typeof (isPair(x) ? x[0] : x?.mark ?? x) !== 'string')) return bad(`"${k}" holds names in quotes: 'claude', or ['claude', 'kata'].`);
+    for (const k of ['around', 'items', 'under', 'steps', 'badges', 'files', 'names', ...(v.kind === 'stream' ? ['to', 'carry'] : [])]) if (v.kind !== 'develop' && v[k]?.some((x) => typeof (isPair(x) ? x[0] : x?.mark ?? x) !== 'string')) return bad(`"${k}" holds names in quotes: 'claude', or ['claude', 'kata'].`);
+    if (ACTING.includes(v.kind)) {
+      const one = ['who', 'into', 'left', 'right', 'finds', ...(['guard', 'stream', 'becomes'].includes(v.kind) ? ['from'] : []), ...(v.kind === 'becomes' ? ['to'] : []), ...(v.kind === 'network' ? ['in', 'out'] : [])].find((k) => v[k] !== undefined && typeof (isPair(v[k]) ? v[k][0] : v[k]) !== 'string');
+      if (v.kind === 'stream' && !Array.isArray(v.carry)) return bad('"carry" is a list in [ ].');
+      if (one) return bad(`"${one}" is one thing: a name in quotes, or ['name', 'kata'].`);
+      if (v.kind === 'work' && !['code', 'text', 'table'].includes(v.makes)) return bad(`"makes" is 'code', 'text' or 'table'.`);
+      if (v.kind === 'scan' && !['code', 'text', 'table'].includes(v.what) && !isShot(v.what)) return bad(`it searches 'code', 'text', 'table' or a picture of assets/media.`);
+      if (v.kind === 'weigh' && !['left', 'right'].includes(v.heavy)) return bad(`"heavy" is 'left' or 'right'.`);
+      if (v.kind === 'trail' && v.steps.length < 2) return bad('a way has at least two steps.');
+      if (v.kind === 'pick' && v.items.length < 3) return bad('a choice is made between three or more. For two: weigh or becomes.');
+      if (v.kind === 'race' && (v.items.length < 2 || !v.items[v.wins])) return bad('two or three of them, and wins is the number of the one that is first: 0, 1 or 2.');
+      if (v.kind === 'develop' && v.steps.some((x) => !isPair(x) || typeof x[0] !== 'string')) return bad("every step is ['its name', 'kata'].");
+      if (['wipe', 'develop'].includes(v.kind) && [v.before, v.after, v.file].some((f) => f !== undefined && !isShot(f))) return bad('it shows pictures of assets/media: a png, jpg or webp the user attached.');
+      const long = [...(v.steps ?? []), ...(v.items ?? []), ...(v.kind === 'stream' ? v.to : []), v.from, v.to].filter(isPair).map((x) => x[2]?.label ?? (v.kind === 'race' ? x[1] : undefined)).find((x) => typeof x === 'string' && x.trim().split(/\s+/).length > 4);
+      if (long) return say(`${v.kind}: the label "${long}" is a sentence. One to three words name the thing.`);
+    }
     if (v.when !== undefined && typeof v.when !== 'string') return bad("\"when\" is a word of the voice in quotes: when: 'kata'.");
     for (const k of ['focus', 'select']) if (v[k]?.some((x) => !isPair(x) || typeof x[0] !== 'string' || typeof x[1] !== 'string')) return say(`${k} is a list of pairs: the words on the picture, then the word of the voice. ${k}: [['words on it', 'kata']].`);
     if (v.zoom?.some((x) => !isPair(x) || x.length < 4 || x.slice(1, 3).some((n) => !(n >= 0 && n <= 1)) || !(x[3] >= 1))) return say("zoom is a list of [word of the voice, x, y, times], x and y from 0 to 1 and at least 1 time: zoom: [['kata', 0.5, 0.3, 2]].");
@@ -618,11 +851,16 @@ export function misspelt(scenes) {
     if (v.kind === 'compare' && (v.columns.length < 2 || v.rows.some((x) => !isPair(x) || !isPair(x[1]) || x[1].length !== v.columns.length || x[1].some((y) => typeof y !== 'string')))) return bad(`two or three columns, and every row is [title, [one cell for each column], word]. A cell is 'v', 'x' or a short word.`);
     if (v.kind === 'guess' && (v.words.length < 2 || v.words.some((x) => typeof x !== 'string'))) return bad('two or three words in quotes, the one it takes first.');
     if (v.kind === 'calendar' && !MONTH.test(String(v.month))) return bad(`"${v.month}" is not a month. A calendar is for a date that is said; for "minggu ini" show what is done in it.`);
-    const blank = JSON.stringify(v, (k, x) => (typeof x === 'function' ? undefined : x)).match(/"<([^<>"]{6,})>"/);
+    const blank = JSON.stringify(v, (k, x) => (typeof x === 'function' ? undefined : x)).match(/"(?:\w+:)?<([^<>"]{4,})>"/);
     if (v.kind === 'prompt' && /(\.\.\.|…)\s*$/.test(v.text)) return say(`prompt: "${v.text}" leaves out what matters. Type a real one, an ordinary task from beginning to end.`);
     if (blank && !v.window) return say(`${v.kind}: "<${blank[1]}>" is a blank. Write what stands there, in the language of the voice.`);
-    const written = [...(v.list ?? []), ...(v.steps ?? []), ...(v.around ?? []), ...(v.items ?? [])].flatMap((x) => (typeof x === 'string' ? [x] : isPair(x) ? [x[0], x[2]?.label] : [x?.title, x?.label])).filter((x) => typeof x === 'string').map((x) => x.replace(/^(card|text):/, '')), blanks = written.filter((x) => /^(kata|poin|point|langkah|step|item|data|contoh|hasil|fitur|word|example)\s*[0-9a-c]$/i.test(x));
+    const written = [...(v.list ?? []), ...(v.steps ?? []), ...(v.around ?? []), ...(v.items ?? []), ...(Array.isArray(v.to) ? v.to : []), ...['from', 'to', 'left', 'right', 'in', 'out'].map((k) => v[k]).filter((x) => typeof x === 'string' || typeof x?.[0] === 'string')].flatMap((x) => (typeof x === 'string' ? [x] : isPair(x) ? [x[0], x[2]?.label] : [x?.title, x?.label])).filter((x) => typeof x === 'string').map((x) => x.replace(/^(card|text):/, '')), blanks = written.filter((x) => /^(kata|poin|point|langkah|step|item|data|contoh|hasil|fitur|word|example)\s*[0-9a-c]$/i.test(x))
+      .concat(written.filter((x) => /^(pertanyaan|jawaban|tugas|ide|opsi|pilihan|prompt|versi|file|question|answer|task|idea|option|version)\s*[0-9a-c]$/i.test(x) && !sc.say.toLowerCase().includes(x.toLowerCase())));
     if (blanks.length > 1) say(`${v.kind}: "${blanks.slice(0, 2).join('", "')}" say nothing. Write what they are: a real word, a real step, a real example.`);
+    const ends = /^(salah|gagal|error|eror|rusak|ngaco|ngawur|keliru|bohong|batal|crash|bug|wrong|fail|broken|mistake)/i.exec(String(v.done ?? ''));
+    if (v.kind === 'work' && ends) say(`work: "done" sets a green tick, and on "${ends[1]}" that says it went right. Leave "done" out, or show the mistake: scan('text', { finds: ['warning', '${ends[1]}'] }).`);
+    const parts = v.kind === 'pick' && v.take === undefined ? v.items.map((x) => (isPair(x) ? x[0] : x)) : [];
+    if (parts.length && parts.every((x) => /^text:/.test(x)) && !/,|\b(atau|or|mana|which|pilih|choose)\b/i.test(sc.say)) say(`pick: "${parts.map((x) => x.slice(5)).join('", "')}" are pieces of the sentence, nobody chooses between them. A question to the viewer is typed, prompt('the whole question') with the sentence in ( ), or it stands alone: no show, corners: '?'.`);
     if (v.kind === 'versus') {
       const both = [v.before, v.after], other = both.flatMap((x) => Object.keys(x ?? {})).find((k) => !CARD.includes(k)), claims = (x) => !x.picture && x.note === undefined && String(x.text ?? '').trim().split(/\s+/).length < 4;
       if (!both.every((x) => x?.title)) return bad('both have a title.');

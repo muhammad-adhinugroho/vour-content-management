@@ -6,9 +6,9 @@ import { pathToFileURL } from 'node:url';
 import { ALONE, ASSET_KIT, FACELESS_KIT, KIT_DIR, MASCOTS, SKILL, die, isMain, mascotWords, objectWords, probe, run, watermark } from './env.mjs';
 import { measured, numbersIn } from '../../../../faceless-kit/numbers.mjs';
 import { keepCaptionEdits } from '../../../../faceless-kit/words.js';
-import { PlanError, bare, makePlan, plain, propose, readSay, withWord } from '../template/plan.js';
+import { PlanError, bare, isPlate, makePlan, plain, propose, readSay, withWord } from '../template/plan.js';
 export { keepCaptionEdits, measured, numbersIn };
-import { KINDS, isFigure, isSound, misspelt, needs, spotOf } from '../template/slab.js';
+import { ACTING, KINDS, isFigure, isSound, misspelt, needs, spotOf } from '../template/slab.js';
 import { named } from './draft.mjs';
 import { askPage } from '../../../../faceless-kit/page.mjs';
 const { BRAND_CATALOG, brandInfo, findBrands } = await import(pathToFileURL(join(ASSET_KIT, 'brands.mjs')).href);
@@ -16,7 +16,7 @@ const { isPicture, logoOf, readLines, stageTech } = await import(pathToFileURL(j
 
 /** Where the template finds what the faceless styles share. In a project it lies beside it. */
 const SHARED = '../../../../faceless-kit/';
-const RUNTIME = ['motion.js', 'plan.js', 'slab.js', 'visuals.js', 'stage.js', 'type.js', 'slab.css'];
+const RUNTIME = ['motion.js', 'colours.js', 'plan.js', 'slab.js', 'visuals.js', 'acts.js', 'world.js', 'shapes.js', 'models.js', 'models-desk.js', 'models-tech.js', 'models-life.js', 'models-clawd.js', 'stage.js', 'type.js', 'slab.css'];
 const json = (file, fallback) => (existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : fallback);
 /** Words that point at a product only by the way ("repo", "next"): no advice about a missing logo for these. */
 const LOOSE = new Set(['repo', 'repository', 'open source', 'commit', 'branch', 'container', 'terminal', 'shell', 'next', 'nest', 'cursor', 'cloud code', 'copilot', 'manus', 'react', 'runway', 'swift', 'reels']);
@@ -66,16 +66,18 @@ export function attachedAdvice(scenes, files) {
   if (files.length && !out.length && share < 20) out.push(`the attached material is on screen ${share}% of the time, in the references 40%. Show another part of it where it proves what is said.`);
   return out;
 }
-/** What the time of a video goes to, in percent, and what it goes to in the 14 references (measured in reference/style.md; their closing scenes left out). */
-const REFERENCE = { 'screens and cards': 47, diagrams: 20, 'objects and mascot': 16, 'only text': 12, chapters: 6 };
-const SORT = { hub: 'diagrams', flow: 'diagrams', fan: 'diagrams', ring: 'diagrams', cluster: 'diagrams', swap: 'diagrams', draw: 'diagrams', timeline: 'diagrams', object: 'objects and mascot', tile: 'objects and mascot', pendant: 'chapters', text: 'only text' };
+/** What the time of a video goes to, in percent, and what it goes to in the three references the creator likes best (reference/style.md; their closing scenes left out). */
+const REFERENCE = { 'things that act': 36, screens: 40, 'plates with words': 6, 'things that stand': 0, 'only text': 11, chapters: 7 };
+const SORT = (sc) => { const k = sc.show?.kind; return !k ? 'only text' : k === 'pendant' ? 'chapters' : isPlate(sc) ? 'plates with words' : ['slab', 'phones', 'site', 'sheet', 'prompt', 'chat', 'versus'].includes(k) ? 'screens' : bare(sc) ? 'things that stand' : 'things that act'; };
 export function shares(scenes) {
   const out = Object.fromEntries(Object.keys(REFERENCE).map((k) => [k, 0])), all = scenes.reduce((s, sc) => s + sc.end - sc.start, 0);
-  for (const sc of scenes) out[SORT[sc.show?.kind ?? 'text'] ?? 'screens and cards'] += (100 * (sc.end - sc.start)) / all;
+  for (const sc of scenes) out[SORT(sc)] += (100 * (sc.end - sc.start)) / all;
   return Object.fromEntries(Object.entries(out).map(([k, n]) => [k, Math.round(n)]));
 }
-/** The objects of this style and the mascots on this computer: {id: {w, h, dir}}, 720 px on the longest side, each with a picture of its shadow. */
+/** The objects of this style and the mascots on this computer: {id: {w, h, dir}}, 720 px on the longest side: a 3D model, or a picture with a second one of its shadow. */
 const OBJECTS = join(SKILL, 'assets', 'objects'), SHADOW_ROOM = 170;
+/** The names of the 3D models, read from their files. */
+export const MODELS = new Set(['', '-desk', '-tech', '-life', '-clawd'].flatMap((f) => [...readFileSync(join(SKILL, 'template', `models${f}.js`), 'utf8').split('export const PARTS')[0].matchAll(/^ {2}'?([\w-]+)'?\(g\) \{/gm)].map((m) => m[1])));
 /** The picture of an object and that of its shadow; the user may have put a png in the place of a webp. */
 export const objectFiles = (id, dir) => [id, `${id}-cast`].map((n) => ['webp', 'png'].map((x) => `${n}.${x}`).find((f) => existsSync(join(dir, f))));
 export const objectSizes = () => Object.fromEntries([OBJECTS, MASCOTS].flatMap((dir) => Object.entries(json(join(dir, 'sizes.json'), {})).map(([id, [w, h]]) => [id, { w, h, dir }])));
@@ -86,24 +88,27 @@ const CAPS = /const caps = (\[.*?\]);\n/s;
 /** Whether one of these words is what the voice says: "kerjaan" for "kerja", "telepon" for "teleponnya". */
 export const meant = (words, said) => words.map(plain).filter((w) => w.length > 2).some((w) => (said.length > 2 && w.startsWith(said.slice(0, 5)) && w.length < said.length + 4) || said.startsWith(w));
 /** The spoken words of a scene. */
-const spoken = (sc) => readSay(sc.say).flatMap((p) => [...p.above, ...p.below]).flatMap((b) => b.units.map((u) => u.spoken)), wordOf = (when) => plain(String(when).replace(/[#+][\d.]+$/, ''));
+const first = (x) => (Array.isArray(x) ? x[0] : x?.mark ?? x), spoken = (sc) => readSay(sc.say).flatMap((p) => [...p.above, ...p.below]).flatMap((b) => b.units.map((u) => u.spoken)), wordOf = (when) => plain(String(when).replace(/[#+][\d.]+$/, ''));
+/** What a sentence names that can be drawn as the very thing: [[object, its word]]. */
+const drawable = (sc) => spoken(sc).flatMap((w) => { const key = plain(w), hit = [...ALONE].find(([, words]) => words.includes(key) || words.some((x) => x.length > 3 && [`${x}nya`, `${x}mu`].includes(key))); return hit ? [[hit[0], w.replace(/[^\p{L}\p{N}-]+/gu, '')]] : []; }).filter(([id], i, all) => all.findIndex(([x]) => x === id) === i);
 /** Poses that say something of their own: the rest (working, thinking, pointing) fits most sentences. */
 const MOODS = /-(out|sleep|nap|angry|wince|hoodie|chef|summer|christmas|halloween|paraglide|headphones|rocket|coffee|phone|camera)$/;
 /** A thing or a mascot that stands alone and is not what is said. known: Map(id -> words); poses: [{id, words}] of the mascots. */
 export function strays(scenes, known, poses) {
+  const play = (sc) => propose(spoken(sc).join(' '), { claude, things: drawable(sc) });
   const wrong = [], advice = [], text = scenes.map((sc) => sc.say).join(' '), claude = /\bclaude\b/i.test(text) && !/\b(chatgpt|openai|gemini|deepseek|copilot|grok|llama|qwen)\b/i.test(text);
   for (const sc of scenes) {
     const v = sc.show, pages = readSay(sc.say), all = spoken(sc).map(plain).filter(Boolean), marks = v?.kind === 'object' ? v.items : v?.kind === 'tile' ? [v.mark] : [], id = String(marks[0] ?? '').replace(/^icon:/, ''), alone = bare({ show: v && { ...v, items: marks.map((mark) => ({ mark })) }, pages });
     const fits = poses.map((p) => ({ id: p.id, word: spoken(sc).find((w) => p.words.includes(plain(w))) ?? spoken(sc).find((w) => meant(p.words, plain(w))) })).filter((p) => p.word && p.id !== 'clawd').slice(0, 3), named = fits.map((p) => `'${p.id}' ("${p.word.replace(/[^\p{L}\p{N}-]+/gu, '')}")`).join(', ');
-    const figures = v ? [v.from, Array.isArray(v.guest) ? v.guest[0] : v.guest, ...(v.steps ?? []).map((x) => (Array.isArray(x) ? x[0] : x)), ...(alone ? [] : marks)].filter((m) => typeof m === 'string' && isFigure(m)) : [];
+    const figures = v ? [v.from, v.guest, v.who, v.into, v.left, v.right, ...(v.kind === 'develop' ? [] : v.steps ?? []), ...(ACTING.includes(v.kind) ? v.items ?? [] : [])].map(first).concat( alone ? [] : marks).filter((m) => typeof m === 'string' && isFigure(m)) : [];
     const own = v?.kind === 'object' && isFigure(id) && [...(v.badges ?? []), v.holds].flat().find((b) => typeof b === 'string' && /^claude/.test(b));
     if (own) wrong.push(`scene "${sc.id}": the mascot is Claude Code already, "${own}" on it says the same again. Leave it out.`);
     const centre = v?.kind === 'hub' && typeof v.center === 'string' ? v.center.replace(/^icon:/, '') : null;
     if (centre && known.has(centre) && !isFigure(centre) && !['robot', 'people'].includes(centre) && !all.some((w) => meant([centre, ...known.get(centre)], w))) wrong.push(`scene "${sc.id}": "${centre}" stands in the middle and nobody says it. There stands who or what the sentence is about: a logo, 'robot' for AI, 'people', or its word: 'text:...'.`);
-    if (v?.kind === 'hub' && ['robot', 'people'].includes(centre) && v.around.length < 3 && v.around.every((x) => /^text:/.test(String(Array.isArray(x) ? x[0] : x)))) wrong.push(`scene "${sc.id}": ${v.around.length > 1 ? 'two words' : 'a word'} beside "${centre}" only repeat${v.around.length > 1 ? '' : 's'} the sentence. Show what the sentence says:\n  ${propose(spoken(sc).join(' '))}`);
+    if (v?.kind === 'hub' && ['robot', 'people'].includes(centre) && v.around.length < 3 && v.around.every((x) => /^text:/.test(String(Array.isArray(x) ? x[0] : x)))) wrong.push(`scene "${sc.id}": ${v.around.length > 1 ? 'two words' : 'a word'} beside "${centre}" only repeat${v.around.length > 1 ? '' : 's'} the sentence. Show what the sentence says:\n  ${play(sc)}`);
     if (alone && isFigure(id)) { if (!all.some((w) => meant(known.get(id) ?? [], w))) wrong.push(`scene "${sc.id}": "${id}" does nothing that is said here. ${named ? `These do: ${named}.` : 'Let it do something: says, thinks, holds or tags.'}`); }
     else if (alone && marks.length === 1 && !/^(text|logo):/.test(id) && !isPicture(id) && (known.has(id) || !brandInfo(id))) {
-      const said = v.when === undefined ? all : [wordOf(v.when)], instead = `Show what the sentence says:\n  ${propose(spoken(sc).join(' '))}`;
+      const said = v.when === undefined || v.act === 'break' ? all : [wordOf(v.when)], instead = `Show what the sentence says:\n  ${play(sc)}`;
       if (claude && fits.length && !['bookmark', 'gift'].includes(id)) wrong.push(`scene "${sc.id}": in a video about Claude its mascot does this, not a "${id}": ${named}.`);
       else if (!ALONE.has(id)) wrong.push(`scene "${sc.id}": "${id}" is a sign that could stand in any video, so alone it explains nothing in this one. ${instead}`);
       else if (!said.some((w) => meant(ALONE.get(id), w))) wrong.push(`scene "${sc.id}": nobody reads "${v.when === undefined ? spoken(sc).slice(0, 4).join(' ') : v.when}" in the picture "${id}". A thing may stand alone only on the word that names it (${ALONE.get(id).slice(0, 4).join(', ')}). ${instead}`);
@@ -123,7 +128,7 @@ export async function build(dir) {
   if (!words?.length) die('no work/words.json yet. Run  slab.mjs voice <dir>  first.');
   if (!existsSync(scenesFile)) die('no comp/scenes.js yet. Run  slab.mjs draft <dir>  or copy one from examples/.');
   mkdirSync(assets, { recursive: true });
-  for (const f of RUNTIME) writeFileSync(join(comp, f), readFileSync(join(SKILL, 'template', f), 'utf8').replaceAll(SHARED, './'));
+  for (const f of RUNTIME) writeFileSync(join(comp, f), readFileSync(join(SKILL, 'template', f), 'utf8').replaceAll(SHARED, './').replaceAll("'../assets/vendor/", "'./assets/vendor/"));
   for (const f of ['words.js', 'checks.js']) copyFileSync(join(FACELESS_KIT, f), join(comp, f));
   for (const d of ['fonts', 'vendor']) cpSync(join(SKILL, 'assets', d), join(d === 'fonts' ? comp : assets, d), { recursive: true });
   writeFileSync(join(comp, 'package.json'), JSON.stringify({ name: 'slab-edit', private: true, type: 'module' }));
@@ -162,10 +167,10 @@ export async function build(dir) {
   // a picture that comes on a word it does not mean is a riddle; one that stood for a chapter has been explained
   for (const sc of scenes) if (sc.corners && sc.corners !== '?' && !brandInfo(sc.corners.replace(/^logo:/, ''))) lost.push(`scene "${sc.id}": corners cut what is in them in half, so they take a logo or '?', not "${sc.corners}".`);
   const chapters = new Set(scenes.map((sc) => sc.show?.kind === 'pendant' && sc.show.item));
-  for (const sc of scenes) for (const x of [...(sc.show?.around ?? []), ...(['ring', 'cluster'].includes(sc.show?.kind) ? sc.show.items : [])]) {
-    if (!Array.isArray(x) || typeof x[1] !== 'string' || chapters.has(x[0]) || /^text:/.test(x[0]) || isPicture(x[0]) || brandInfo(x[0])) continue;
+  for (const sc of scenes) for (const x of [...(sc.show?.around ?? []), ...(['ring', 'cluster', ...ACTING.filter((k) => k !== 'race')].includes(sc.show?.kind) ? sc.show.items ?? [] : []), ...(sc.show?.kind === 'trail' ? sc.show.steps : []), ...(sc.show?.kind === 'stream' ? sc.show.to : [])]) {
+    if (!Array.isArray(x) || typeof x[1] !== 'string' || x[2]?.label || isFigure(x[0]) || x[0] === 'robot' || x[0] === 'people' || chapters.has(x[0]) || /^text:/.test(x[0]) || isPicture(x[0]) || brandInfo(x[0])) continue;
     const id = x[0].replace(/^icon:/, ''), said = plain(x[1].replace(/[#+].*$/, '')), means = [id, ...id.split('-'), ...(known.get(id) ?? [])].map(plain).filter((w) => w.length > 2);
-    if (!means.some((w) => w.startsWith(said.slice(0, 5)) || said.startsWith(w))) lost.push(`scene "${sc.id}": nobody reads "${x[1]}" in the picture "${x[0]}". Write the word: ['text:${x[1][0].toUpperCase()}${x[1].slice(1).replace(/[#+].*$/, '')}', '${x[1]}'], or show an example of it with cards or chat.`);
+    if (!means.some((w) => w.startsWith(said.slice(0, 5)) || said.startsWith(w))) lost.push(`scene "${sc.id}": nobody reads "${x[1]}" in the picture "${x[0]}". Write the word: ['text:${x[1][0].toUpperCase()}${x[1].slice(1).replace(/[#+].*$/, '')}', '${x[1]}'], or say under it what it is: ['${x[0]}', '${x[1]}', { label: '...' }].`);
   }
   const { wrong: stray, advice: poses } = strays(scenes, known, mascotWords()); lost.push(...stray);
   for (const f of want.media) if (isPicture(f)) pictures.add(find(f)); else if (isSound(f)) find(f);
@@ -177,10 +182,13 @@ export async function build(dir) {
   const wanted = names.filter((n, i) => !want.marks[i].startsWith('text:') && !logos.includes(n) && isIcon(want.marks[i], n));
   rmSync(join(assets, 'objects'), { recursive: true, force: true }); mkdirSync(join(assets, 'objects'), { recursive: true });
   const objects = Object.fromEntries([...things].map((id) => {
-    const [src, cast] = objectFiles(id, sizes[id].dir);
+    const [src, cast] = objectFiles(id, sizes[id].dir), size = { w: sizes[id].w, h: sizes[id].h };
+    const model = MODELS.has(id) ? id : sizes[id].dir === MASCOTS && process.env.SLAB_STAND_IN;
+    if (model && (!src || sizes[id].dir === MASCOTS)) return [id, { ...size, model: process.env.SLAB_STAND_IN && sizes[id].dir === MASCOTS ? process.env.SLAB_STAND_IN : model }];      // a 3D model, drawn by world.js; for an object a picture of the same name comes before it
     if (!src || !cast) die(`the ${src ? 'shadow' : 'picture'} of "${id}" is missing: ${join(sizes[id].dir, `${id}${src ? '-cast' : ''}.webp`)}`);
+    if (sizes[id].dir === MASCOTS) { copyFileSync(join(MASCOTS, src), join(assets, 'objects', src)); return [id, { ...size, model: id, src: `assets/objects/${src}` }]; }      // a picture of the mascot is built up from blocks
     for (const f of [src, cast]) copyFileSync(join(sizes[id].dir, f), join(assets, 'objects', f));
-    return [id, { w: sizes[id].w, h: sizes[id].h, room: SHADOW_ROOM, src: `assets/objects/${src}`, cast: `assets/objects/${cast}` }];
+    return [id, { ...size, room: SHADOW_ROOM, src: `assets/objects/${src}`, cast: `assets/objects/${cast}` }];
   }));
   rmSync(join(assets, 'kit'), { recursive: true, force: true });
   if (wanted.length) run(process.execPath, [join(ASSET_KIT, 'kit.mjs'), 'stage', comp, '--icons', [...new Set(wanted)].join(',')], { stdio: ['ignore', 'ignore', 'inherit'] });
@@ -192,7 +200,7 @@ export async function build(dir) {
   // the plan: the first run finds the times of the captions, the second carries the creator's changes to them
   const said = new Set(named(words).filter((b) => b.said.length > 4 && !LOOSE.has(b.said)).map((b) => b.id));
   const brands = Object.fromEntries(BRAND_CATALOG.filter((b) => said.has(b.id) || logos.includes(b.id)).map((b) => [b.id, { title: b.title, words: [b.title, ...b.words], said: said.has(b.id) }]));
-  const voice = join(work, 'voice.wav'), data = { words: words.map(({ w, s, e }) => ({ w, s, e })), dur: existsSync(voice) ? probe(voice).dur + 0.35 : 0, brands };
+  const voice = join(work, 'voice.wav'), data = { words: words.map(({ w, s, e }) => ({ w, s, e })), dur: existsSync(voice) ? probe(voice).dur + 0.35 : 0, brands, drawn: Object.fromEntries(scenes.map((sc) => [sc.id, drawable(sc)])) };
   let plan, edits, captions;
   try {
     plan = makePlan(scenes, data);
@@ -224,7 +232,14 @@ export async function build(dir) {
   const texts = existsSync(join(dir, 'assets/media')) ? readdirSync(join(dir, 'assets/media')).filter((f) => f.endsWith('.txt')).map((f) => readFileSync(join(dir, 'assets/media', f), 'utf8')) : [], given_ = new Set([0, ...numbersIn(words.map((w) => w.w).join(' ')), ...texts.flatMap((t) => [...numbersIn(t)])]);
   for (const { id, show: v } of plan.scenes) {
     const drawn = v?.kind === 'bars' ? v.rows.map((r) => r.value) : v?.kind === 'trend' ? v.points.map((p) => p.value) : ['counter', 'price'].includes(v?.kind) ? [v.to, ...(v.kind === 'price' ? [v.from] : [])].flatMap((x) => [...numbersIn(x)].slice(0, 1)) : v?.kind === 'calendar' ? [Number(v.day)] : [], made = drawn.filter((n) => !given_.has(Math.abs(n)));
-    if (made.length) missed.push(`scene "${id}": ${v.kind}: ${[...new Set(made)].slice(0, 3).join(', ')} ${made.length > 1 ? 'are' : 'is'} neither said nor on an attachment. Draw only numbers that are${v.kind === 'calendar' ? '; for a plan or a day without a date: timeline' : v.kind === 'counter' || v.kind === 'price' ? '' : ', or show the same without numbers: versus, compare, cards, or guess for how a model picks a word'}.`);
+    if (made.length) missed.push(`scene "${id}": ${v.kind}: ${[...new Set(made)].slice(0, 3).join(', ')} ${made.length > 1 ? 'are' : 'is'} neither said nor on an attachment. Draw only numbers that are${v.kind === 'calendar' ? '; for a plan or a day without a date: timeline' : v.kind === 'counter' || v.kind === 'price' ? '' : ', or show the same without numbers: weigh, race, clock, or guess for how a model picks a word'}.`);
+  }
+  // a logo says that the video is about this product: it is named, or stands on an attachment
+  const heard = words.map((w) => w.w).join(' '), about = [heard, ...texts, ...given.flatMap((a) => [a.title, a.site, a.url, a.source, a.file])].filter((x) => typeof x === 'string'), named_ = new Set(findBrands(about.join(' ')).map((b) => b.id)), every = new Set(about.flatMap((t) => t.split(/[^\p{L}\p{N}]+/u)).map(plain).filter(Boolean)), whole = plain(about.join(' '));
+  const stranger = (id, sc) => { const b = brandInfo(id); return !(named_.has(id) || id.split('-').some((w) => w.length > 2 && every.has(plain(w))) || [b.title, ...b.words].some((w) => (plain(w).length > 4 ? whole.includes(plain(w)) : every.has(plain(w)))) || (id === 'github' && scenes.some((x) => x.show?.window === 'repo')) || (sc.show?.lines ?? []).flat().some((l) => String(l).toLowerCase().includes(id))); };
+  for (const sc of scenes) {
+    const logos_ = [...new Set(needs([sc]).marks.map((m) => m.replace(/^logo:/, '')).filter((m) => !/^(text|icon):/.test(m) && brandInfo(m) && stranger(m, sc)))];
+    if (logos_.length) missed.push(`scene "${sc.id}": nobody names ${logos_.map((l) => `"${l}"`).join(', ')}, neither the voice nor an attachment, and a logo says that the video is about this product. AI in general is 'robot' or 'text:AI'. A question to the viewer is typed, prompt('...'), or stands alone with corners: '?'.`);
   }
   // "3 jam" against "15 menit" on two cards is a measurement: it is said or attached, or it is made up
   const known_ = new Set([words.map((w) => w.w).join(' '), ...texts].flatMap(measured).map((m) => m.key));
@@ -238,14 +253,14 @@ export async function build(dir) {
     const again = [1, 2, 3, 4].flatMap((k) => shown.flatMap((_, i) => { const part = shown.slice(i, i + k); return part.length === k && numbersIn(part.join(' ')).has(n) ? [part.join(' ')] : []; }))[0];
     if (n !== undefined && again && !plan.errors.some((e) => e.startsWith(`scene "${id}": "${v.to}" stands`))) missed.push(`scene "${id}": "${v.to}" stands on the picture, and "${again}" in the text says it again. Put it in ( ), with what belongs to it: heard, not shown.`);
   }
-  if (scenes.length > 3 && !scenes[0].show) missed.push(`scene "${scenes[0].id}": the video opens with only text. The first second decides who stays: show what the sentence says.\n  ${propose(spoken(scenes[0]).join(' '))}`);
+  if (scenes.length > 3 && !scenes[0].show) missed.push(`scene "${scenes[0].id}": the video opens with only text. The first second decides who stays: show what the sentence says.\n  ${propose(spoken(scenes[0]).join(' '), { claude: /\\bclaude\\b/i.test(scenes.map((x) => x.say).join(' ')), things: drawable(scenes[0]) })}`);
   for (const { id, show: v } of plan.scenes) for (const [line] of v?.window === 'terminal' ? v.lines : []) {
     const made = !line.startsWith('$ ') && [...line.matchAll(/(?:^|\s)(\d[\d.,]*)(?=\s|%|$)/g)].some((m) => ![...numbersIn(m[1])].some((n) => given_.has(n)));
     if (made) missed.push(`scene "${id}": terminal: "${line}" is the output of something nobody ran: its number is neither said nor on an attachment. Say it without a number, or show the command alone.`);
   }
   // a picture, a recording or a song the user made and attached is what the video is about: it is seen. Pages are proof, of those enough is shown
   const results = given.filter((a) => ['image', 'video', 'audio'].includes(a.kind)).map((a) => a.file), shownFiles = new Set(want.media.concat(want.marks)), unseen = results.length <= 5 ? results.filter((f) => !shownFiles.has(f)) : [];
-  for (const f of unseen) missed.push(`${f} was attached to be seen, and no scene shows it. ${isSound(f) ? `song('${f}', { when: 'kata' }) plays it` : /\.(mp4|mov|m4v|webm)$/i.test(f) ? `slab('${f}') shows it, phones(['${f}']) an upright one` : `slab('${f}') shows it whole, ['openai', '${f}', 'kata'] in a chat as the answer to a prompt, versus({ title: '...', picture: '${f}' }, ...) beside another`}.`);
+  for (const f of unseen) missed.push(`${f} was attached to be seen, and no scene shows it. ${isSound(f) ? `song('${f}', { when: 'kata' }) plays it` : /\.(mp4|mov|m4v|webm)$/i.test(f) ? `slab('${f}') shows it, phones(['${f}']) an upright one` : `slab('${f}') shows it whole, ['robot', '${f}', 'kata'] in a chat as the answer to a prompt, wipe('...', '${f}', { when: 'kata' }) from another one to it, develop('${f}', [['Cahaya', 'kata'], ...]) step by step`}.`);
   if (missed.length) refuse(missed);
 
   // recordings, cut to the seconds they are on screen
@@ -315,7 +330,7 @@ if (isMain(import.meta.url)) {
   console.log(`built comp/index.html: ${plan.scenes.length} scenes, ${plan.dur.toFixed(1)} s, ${plan.cues.length} sounds${kept ? `, ${kept} caption edits from the timeline kept` : ''}`);
   const mix = shares(plan.scenes);
   console.log(`on screen: ${Object.entries(mix).map(([k, n]) => `${k} ${n}%`).join(' · ')}\nreferences: ${Object.entries(REFERENCE).map(([k, n]) => `${k} ${n}%`).join(' · ')}`);
-  if (plan.scenes.length > 8 && (mix['objects and mascot'] > 22 || mix['screens and cards'] < 30)) notes.push('the video shows things where the references show screens, cards and numbers. Take more proof from what the user attached.');
+  if (plan.scenes.length > 8 && mix['things that act'] + mix.screens < 60) notes.push('too little happens on screen: in the references things that act and real screens fill three quarters of the time.');
   for (const n of [...notes, ...(page?.notes ?? [])]) console.log(`! ${n}`);
   const problems = [...plan.errors, ...(page?.problems ?? [])];
   if (problems.length) refuse(problems);

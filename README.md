@@ -23,6 +23,10 @@ Bahasa rekaman dideteksi otomatis. Agar nama tool dan repo tidak salah tulis, ta
 
 Keputusan penyuntingan disimpan dalam `.final-phase-lite/nle.json` di tiap proyek. Dialog bawaan mengikuti potongan video selama segmennya sejajar. Rekaman dan musik impor tetap terpisah. Ekspor memperbarui `out/final.mp4` dan `out/final-wa.mp4`. Komposisi HTML tanpa render menggunakan **Live edit** sampai ekspor pertama.
 
+## Konten faceless
+
+Video tanpa wajah dibuat dari rekaman suara saja, dengan gaya **AI** atau **Life**. Di **Video edits**, pilih **faceless**, lalu isi naskahnya atau unggah rekaman suaranya. Agen yang bekerja tanpa Studio mengikuti [`docs/membuat-konten-faceless.md`](docs/membuat-konten-faceless.md), dari memilih gaya sampai `out/final.mp4`.
+
 ## Verifikasi
 
 ```sh

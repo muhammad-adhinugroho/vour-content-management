@@ -1,22 +1,22 @@
-kerja-di-meja | kerja bekerja kerjaan pekerjaan ngantor kantor tugas deadline karyawan working office job at-work
-lembur-malam | lembur begadang larut menumpuk numpuk overtime
+kerja-di-meja | kerja bekerja kerjaan pekerjaan ngantor kantor deadline karyawan working office job at-work tugas !daftar-tugas
+lembur-malam | lembur begadang larut overtime kerjaan-numpuk tugas-numpuk kerjaan-menumpuk pekerjaan-menumpuk
 tertidur-di-meja | ketiduran tertidur kelelahan burnout ngantuk mengantuk mengantuknya
 wawancara | wawancara interview hrd rekruter perekrut seleksi
-antre-melamar | melamar lamaran pelamar antre antri antrean pencari loker lowongan pengangguran nganggur applicants
+antre-melamar | melamar lamaran pelamar pencari loker lowongan pengangguran nganggur applicants pencari-kerja cari-kerja nyari-kerja melamar-kerja
 berjabat-tangan | sepakat kesepakatan kontrak kerjasama kerja-sama setuju hired agreement diterima-kerja diterima-bekerja
 dimarahi-atasan | atasan bos dimarahi ditegur teguran disalahkan boss
-membawa-kardus | phk dipecat pecat resign dirumahkan mengundurkan-diri layoff fired berhenti-kerja berhenti-bekerja berhenti-dari-kantor keluar-kerja keluar-dari-kantor laid-off
-naik-tangga | promosi jenjang karier karir berkembang career promotion naik-jabatan naik-pangkat naik-kelas naik-level naik-posisi selangkah-demi-selangkah pelan-pelan-naik
+membawa-kardus | phk dipecat pecat resign mengundurkan-diri layoff fired berhenti-kerja berhenti-bekerja berhenti-dari-kantor keluar-kerja keluar-dari-kantor laid-off dirumahkan
+naik-tangga | promosi jenjang karier karir berkembang career promotion naik-jabatan naik-pangkat naik-kelas naik-level naik-posisi selangkah-demi-selangkah pelan-pelan-naik kebiasaan-kecil langkah-kecil sedikit-sedikit pelan-pelan step-by-step small-steps
 bingung-arah | bingung pilih memilih pilihan arah ragu tersesat confused choose
 tidur | tidur istirahat terlelap nyenyak pulas lelap sleep sleeping
 susah-tidur | susah-tidur sulit-tidur insomnia melek terjaga gelisah nggak-bisa-tidur tidak-bisa-tidur gak-bisa-tidur awake
 menatap-hp | scroll scrolling main-hp medsos media-sosial tiktok reels video layar menatap nonton konten notifikasi
-makan | makan sarapan makan-siang makan-malam lapar kenyang ngemil eat eating lunch !makan-waktu !makan-biaya !makan-tempat !makan-korban !makan-gaji-buta !rumah-makan
+makan | makan sarapan makan-siang makan-malam lapar kenyang eat eating lunch !makan-waktu !makan-biaya !makan-tempat !makan-korban !makan-gaji-buta !rumah-makan
 minum-air | minum haus dehidrasi drink thirsty
-lari | lari olahraga jogging joging berolahraga gerak exercise running workout go-running !lari-dari !running-late !running-out
-pusing | pusing sakit-kepala stres stress migrain cemas panik mumet headache anxious
+lari | lari jogging joging gerak running go-running !lari-dari !running-late !running-out olahraga berolahraga exercise workout !jarang-gerak !kurang-gerak !jarang-olahraga !kurang-olahraga !nggak-olahraga !malas-olahraga
+pusing | pusing sakit-kepala stres stress migrain cemas panik mumet headache anxious lupa kelupaan forgot
 memanggul-beban | beban menanggung tanggungan memikul burden terasa-berat berat-banget berat-sekali
-mendorong-batu | berjuang perjuangan sulit susah-payah kerja-keras struggle effort berusaha !sulit-tidur
+mendorong-batu | berjuang perjuangan sulit susah-payah kerja-keras struggle effort berusaha !sulit-tidur kebesaran terlalu-besar kejauhan target too-big
 ditarik-tali | dikendalikan dikontrol disetir terpaksa dipaksa controlled diatur-atur
 mengejar | mengejar kejar ketinggalan tertinggal telat terlambat buru-buru terburu-buru chase late
 berlutut-lelah | capek capai lelah letih menyerah tired exhausted
@@ -24,5 +24,45 @@ senang | senang bahagia berhasil lega menang sukses lolos happy success
 terima-gaji | gaji gajian upah bayaran dibayar digaji thr bonus ump umr umk salary wage get-paid payday
 menunggu | menunggu nunggu tunggu menanti sabar waiting wait-for
 menghitung-tagihan | tagihan cicilan utang hutang pengeluaran biaya menghitung hitung kebutuhan bills debt
-ngobrol | ngobrol bicara cerita curhat diskusi tanya bertanya obrolan talk ask-them
-baca-surat | surat baca membaca pengumuman aturan syarat ketentuan read letter
+ngobrol | ngobrol bicara cerita curhat diskusi tanya bertanya obrolan talk ask-them nongkrong kumpul-kumpul
+baca-surat | surat pengumuman aturan syarat ketentuan read letter baca-surat baca-aturan baca-kontrak membaca-kontrak peraturan kebijakan
+rebahan | rebahan rebah mager malas malas-malasan bermalas-malasan bolos menunda nunda santai leha-leha lazy procrastinate jarang-gerak kurang-gerak jarang-olahraga kurang-olahraga nggak-olahraga malas-olahraga
+gosok-gigi | gosok-gigi menggosok-gigi sikat-gigi menyikat-gigi brush-teeth brushing
+pegal | pegal pegal-pegal pegel encok pinggang sakit-pinggang linu nyeri kaku salah-bantal back-pain
+jalan-kaki | jalan jalan-kaki berjalan jalan-pagi jalan-santai langkah-kaki ribu-langkah walk walking !jalan-raya !jalan-tol !jalan-keluar !di-jalan !ke-jalan !jalan-terus !jalan-buntu !jalan-tengah !jalan-pintas !mencari-jalan
+sepedaan | sepedaan bersepeda gowes naik-sepeda cycling
+angkat-beban | gym nge-gym ngegym fitness angkat-beban otot latihan-beban lifting
+peregangan | peregangan stretching yoga meregangkan pemanasan senam !pemanasan-global
+baca-buku | baca membaca baca-buku membaca-buku bacaan halaman reading !baca-surat !baca-aturan !baca-kontrak !membaca-kontrak
+di-kereta | kereta krl commuter berdesakan desak-desakan mrt lrt angkutan-umum transportasi-umum
+naik-motor | naik-motor boncengan berboncengan motoran mengendarai
+macet | macet kemacetan nyetir menyetir traffic !kredit-macet
+antre | antre antri antrean ngantre mengantre queue
+rapat | rapat meeting meetings musyawarah
+presentasi | presentasi mempresentasikan memaparkan presentation
+telepon | ditelepon menelepon nelepon angkat-telepon lewat-telepon penipu penipuan ditipu nagih menagih ditagih debt-collector pinjol scam
+bertengkar | bertengkar berantem ribut marah marah-marah konflik berdebat argue
+ke-dokter | dokter periksa diperiksa berobat klinik puskesmas rumah-sakit bpjs check-up doctor hospital !dokter-gigi
+sakit | sakit flu pilek meriang masuk-angin sick !sakit-kepala !sakit-pinggang !rumah-sakit !sakit-gigi !sakit-hati
+batuk | batuk virus menular tertular polusi cough
+merokok | merokok rokok perokok smoking
+sedih | sedih nangis menangis kesepian sendirian kecewa putus-asa terpuruk galau sad lonely !nggak-sendirian !gak-sendirian !tidak-sendirian !anak-nangis
+main-anak | bayi balita momong gendong ngasuh mengasuh main-sama-anak main-bareng-anak punya-anak anak-kecil baby
+temani-belajar | anak-belajar nemenin-anak menemani-anak anak-sekolah biaya-sekolah guru les homework
+keluarga | keluarga orang-tua orangtua ortu mudik lebaran pulang-kampung ke-kampung sekeluarga generasi-sandwich family parents
+menikah | menikah nikah pernikahan nikahan kondangan suami istri pasangan wedding married
+wisuda | wisuda lulus kelulusan lulusan sarjana fresh-graduate graduate
+liburan | liburan libur cuti traveling jalan-jalan piknik wisata holiday vacation
+kepanasan | panas kepanasan gerah hot !air-panas
+kehujanan | kehujanan basah banjir hujan-deras hujan-hujanan soaked
+kaget | kaget terkejut syok tiba-tiba shock surprised
+ujian | ujian belajar mahasiswa kuliah pelajar siswa exam study !anak-belajar !belajar-dari
+demo | demo unjuk-rasa mogok protes strike protest
+belanja-online | belanja-online checkout paylater kalap impulsif paket online-shop belanja-tengah-malam diskon promo
+menabung | menabung nabung ditabung tabungan menyisihkan sisihkan disisihkan dana-darurat saving
+menulis | menulis nulis tulis tuliskan ditulis catat mencatat dicatat jurnal resolusi write writing journal
+bangun-pagi | bangun bangun-pagi bangun-tidur terbangun snooze kesiangan wake-up !bangun-rumah !bangun-usaha !bangun-kebiasaan besok-pagi
+masak | masak memasak dimasak dapur cook cooking
+bersih-bersih | bersih-bersih beres-beres menyapu nyapu membersihkan bersihin ngepel mengepel cleaning
+cuci-baju | cucian baju-kotor cuci-baju nyuci mencuci nyetrika setrika laundry !mencuci-tangan
+belanja-pasar | belanja berbelanja pasar belanjaan shopping groceries !belanja-online !belanja-negara !pasar-kerja !pasar-modal !pasar-saham !belanja-tengah-malam

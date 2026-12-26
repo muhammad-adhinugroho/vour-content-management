@@ -31,7 +31,7 @@ globe | internet dunia global web website browser
 box | paket package repo repository install npm kotak isi
 book | dokumentasi docs belajar learn baca buku panduan guide
 target | target tujuan goal akurat tepat accurate fokus
-chat | komen komentar comment chat tanya ngobrol diskusi
+chat | komen komentar comment chat tanya ngobrol diskusi curhat percakapan obrolan conversation
 microphone | suara voice audio podcast bicara rekam
 clapper | video film konten content edit reels
 battery | limit kuota quota baterai habis penuh
@@ -70,3 +70,11 @@ bookmark | bookmark save simpan tandai favorit favorite
 spreadsheet | spreadsheet excel sheet sheets tabel table rumus formula
 palette | palet palette warna color colour desain design kuas tema theme
 checklist | checklist daftar aturan rules sop syarat testing
+moon | bulan malam semalam semalaman tidur begadang night moon
+sun | matahari pagi siang cerah morning sun day
+clock | jam waktu pukul jadwal clock time hour
+safe | brankas aman simpan tabungan safe vault
+guitar | gitar guitar
+piano | piano keyboard
+picture | gambar foto picture image ilustrasi
+music | musik lagu nada music song sound

@@ -216,11 +216,20 @@ dipotong dan diberi bayangan Life. Ikut masuk Git sebagai `.webp` kecil di folde
 - **Satu tokoh utama untuk semua pose umum** (bingung, lelah, mengejar, dan seterusnya): orang yang sama,
   berpakaian biasa, supaya penonton mengikuti satu orang. Peran lain (atasan, pewawancara, pelamar) dibedakan dari pakaian dan
   posisinya. Pengemudi ojek, pedagang, ibu yang belanja, dan pelajar menyusul saat topiknya dikerjakan.
+- **Tahap 2 (26 Desember 2026, diminta pengguna):** 40 siluet dan 62 benda untuk belanja, harga bahan pokok, transportasi, rumah,
+  keluarga, sekolah, sakit dan dokter, olahraga, liburan, dan akhir tahun. Daftarnya diambil dari 135 kalimat sehari-hari yang
+  dicocokkan dengan aset lama: 69 di antaranya waktu itu belum punya gambar.
 - Setiap aset punya kata pemicu dalam bahasa Indonesia dan Inggris.
 - **Kalau tidak ada benda atau pose yang cocok**, `boxes`, `points`, `amount`, dan `ribbon` selalu boleh, juga di adegan
   pertama. Pesan galatnya menawarkan itu, dan agen menyebut aset yang kurang di balasannya. Aset baru tidak dibuat saat
   mengedit, melainkan sebagai pekerjaan terpisah.
 - Benda milik gaya AI tidak dipakai.
+
+**Tahap 3 (26 Desember 2026, setelah pengguna melihat video pertama).** Masukannya: masih banyak ruang kosong, gambar kurang
+mewakili topik, dan perpindahan perlu efek suara. Yang berubah: gambar utama lebih besar, benda topik yang buram di dua sudut,
+cahaya jendela, beberapa gambar untuk kalimat yang menyebut beberapa hal (`chain`), benda yang berubah pada katanya (`mark`,
+`days`), dan bunyi di setiap gerakan dari folder efek pengguna. Ukurannya di `reference/style.md`. Bagian di atas yang menyebut
+satu gambar kecil di halaman kosong tidak berlaku lagi.
 
 **Logo produk tidak ditampilkan di Life; nama mereknya ditulis.** Referensi membuat logo menjadi hitam, sedangkan
 `AGENTS.md` 1.4 mewajibkan warna asli, dan Life tidak punya warna. Ini pilihan saya.

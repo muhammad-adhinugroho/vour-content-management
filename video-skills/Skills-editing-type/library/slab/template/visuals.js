@@ -4,6 +4,7 @@ import { FPS, clamp, easeInOut, float, lerp, pop, settle } from './motion.js';
 import { ABOVE, CLUSTER, isFigure, isWhole, plateOf, spotOf } from './slab.js';
 import { picture } from './assets/tech/pictures.js';
 import { findPhrases, screenWindow } from './assets/tech/screen.js';
+import { FILE_TONE, TONE, TONES, levelTone } from './colours.js';
 
 const px = (n) => `${Math.round(n * 100) / 100}px`;
 export function el(parent, cls = '', css = {}, text = '') {
@@ -18,6 +19,19 @@ export function el(parent, cls = '', css = {}, text = '') {
 export function random(seed) {
   let s = (seed * 2654435761) >>> 0;
   return () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+
+/* ------------------------------------------------------------ the 3D models */
+
+let world = null;
+/** The studio that draws the models (world.js), handed over by the stage. */
+export const useWorld = (w) => { world = w; };
+/** A model in a box w x h. play: {t: when it comes, act: when its word is said, state(now): what a part of an act is told, auto: false: the caller paints it, off: not seen now}. */
+export function solidThing(parent, id, w, h, ui, play = {}, more = {}) {
+  const p = { t: ui.start - 1, act: ui.start + 0.35, auto: true, ...play }, m = world.mount(parent, id, w, h, { seed: ui.seed * 1.3 + (ui.count = (ui.count ?? 0) + 1), ...more });
+  m.play = p; m.draw = (now) => { if (now >= p.t - 0.02 && !p.off) m.paint(now - ui.start, now - p.t, now - p.act, p.state?.(now)); };
+  if (p.auto) ui.each(m.draw);
+  return m;
 }
 
 /* ------------------------------------------------------------ light */
@@ -35,13 +49,16 @@ export function cast(length, dark = 0.6, power = 2.3, soft = 0.55, steps = 12) {
 const EDGE = 'inset 3px 3px 2px #fff, inset -5px -5px 3px -1px rgba(0,0,0,.2)';
 const DARK_EDGE = 'inset 4px 4px 3px -1px rgba(255,255,255,.34), inset -4px -4px 3px -1px rgba(0,0,0,.85)';
 
+const TONE_EDGE = 'inset 4px 4px 4px -1px rgba(255,255,255,.5), inset -4px -4px 4px -1px rgba(0,0,0,.24)';
+
 /** The tools a picture draws with. `each` runs a function on every frame the scene is on screen, `note` gives advice in the build. */
 export function tools({ data, each, start, end, index, note, wrong }) {
   const ui = { data, each, start, end, note, wrong, el, settle, pop, clamp, lerp, easeInOut, random };
 
-  /** A white (or dark) body with an edge and a shadow. */
-  ui.solid = (g, { x = 0, y = 0, w, h, r = 24, dark = false, edge = false, name = 'a card', shadow = clamp(Math.min(w, h) * 0.42, 70, 130) }) => {
-    const box = el(g, `solid${dark ? ' dark' : ''}`, { left: x, top: y, width: w, height: h, borderRadius: r, boxShadow: `${dark ? DARK_EDGE : EDGE}, ${cast(shadow)}` });
+  /** A white (or dark, or coloured: tone) body with an edge and a shadow. */
+  ui.solid = (g, { x = 0, y = 0, w, h, r = 24, dark = false, tone, edge = false, name = 'a card', shadow = clamp(Math.min(w, h) * 0.42, 70, 130) }) => {
+    const box = el(g, `solid${dark ? ' dark' : ''}`, { left: x, top: y, width: w, height: h, borderRadius: r, boxShadow: `${dark || tone ? (tone ? TONE_EDGE : DARK_EDGE) : EDGE}, ${cast(shadow)}` });
+    if (tone) box.style.background = tone;
     if (!edge) box.dataset.whole = name;                                          // the page refuses to be built when it is cut off (inspect() in stage.js)
     return box;
   };
@@ -62,7 +79,8 @@ export function tools({ data, each, start, end, index, note, wrong }) {
     if (m.type === 'object') size *= 1.12;                                         // an object is as large as a logo looks, and always whole
     const box = el(parent, 'mark', { width: size, height: size, marginLeft: -size / 2, marginTop: -size / 2 });
     if (m.type === 'logo') { box.style.backgroundImage = `url(${m.src})`; if (m.tile) box.style.borderRadius = '23%'; }
-    if (m.type === 'object') Object.assign(box.style, { backgroundImage: `url(${m.src})`, backgroundSize: 'contain', backgroundPosition: 'center', backgroundRepeat: 'no-repeat' });
+    if (m.model) { const k = size / Math.max(m.w, m.h), w = m.w * k, h = m.h * k; solidThing(el(box, '', { position: 'absolute', left: (size - w) / 2, top: (size - h) / 2, width: w, height: h }), m.model, w, h, ui, { t: o.at ?? start - 1, act: o.act ?? o.at ?? start + 0.35 }, { shadow: false }); }
+    else if (m.type === 'object') Object.assign(box.style, { backgroundImage: `url(${m.src})`, backgroundSize: 'contain', backgroundPosition: 'center', backgroundRepeat: 'no-repeat' });
     if (m.type === 'picture') Object.assign(box.style, { backgroundImage: `url(${m.src})`, backgroundSize: 'contain', backgroundPosition: 'center', backgroundRepeat: 'no-repeat' });
     if (m.type === 'text') { box.className = 'mark letters'; box.textContent = m.text; box.style.fontSize = px(Math.min(size * 0.62, (size * 1.35) / Math.max(1, m.text.length * 0.62))); }
     if (m.type === 'icon') {
@@ -84,7 +102,7 @@ export function tools({ data, each, start, end, index, note, wrong }) {
    *  clears up at reveal. edge: it may run off the screen. Returns {box, place(x, y)}. */
   ui.badge = (g, id, { x, y, d = 212, t = start, reveal, size = 0.6, move = 0, seed = 0, tilt, edge }) => {
     const square = tilt !== undefined, box = ui.solid(g, { x: x - d / 2, y: y - d / 2, w: d, h: d, r: square ? d * 0.13 : d / 2, shadow: d * 0.42, edge, name: id });
-    const jump = ui.reveal(ui.mark(box, id, d * size * (data.marks[id]?.tile ? 0.94 : 1), { at: t }), reveal, d * 0.075);
+    const jump = ui.reveal(ui.mark(box, id, d * size * (data.marks[id]?.tile ? 0.94 : 1), { at: t, act: reveal }), reveal, d * 0.075);
     let dx = 0, dy = 0;
     each((now) => {
       const on = now >= t - 1e-6;
@@ -101,7 +119,7 @@ export function tools({ data, each, start, end, index, note, wrong }) {
     g.appendChild(s);
     return {
       svg: s,
-      line(x1, y1, x2, y2, { t = start, color = '#8a8a8a', width = 6, frames = 11 } = {}) {
+      line(x1, y1, x2, y2, { t = start, color = TONE.azure, width = 6, frames = 11 } = {}) {
         const l = document.createElementNS(s.namespaceURI, 'line');
         l.setAttribute('stroke', color); l.setAttribute('stroke-width', width); l.setAttribute('stroke-linecap', 'round');
         s.appendChild(l);
@@ -258,12 +276,26 @@ function shatter(box, w, h, t0, ui) {
 
 /* ------------------------------------------------------------ objects */
 
-/** An object with its shadow, w x h pixels. body turns, box moves; what is put into the body goes along with it. */
-function figure(g, o, x, y, w, h) {
+/** An object with its shadow, w x h pixels. body turns, box moves; what is put into the body goes along with it. A 3D model plays its part at play.act (solidThing). */
+export function figure(g, o, x, y, w, h, ui, play) {
   const box = el(g, 'thing', { left: x, top: y, width: w, height: h }), body = el(box, 'thing-turn'), k = w / o.w;
+  if (o.model) { const m = solidThing(body, o.model, w, h, ui, play); el(body, 'thing-body').dataset.whole = o.model; return { box, body, shade: m.shade, model: m }; }
   const shade = el(body, 'thing-cast', { width: (o.w + o.room) * k, height: (o.h + o.room) * k, backgroundImage: `url(${o.cast})` });
   el(body, 'thing-body', { backgroundImage: `url(${o.src})` }).dataset.whole = o.src.replace(/^.*\/|\.\w+$/g, '');
   return { box, body, shade };
+}
+
+/** An object that breaks: its own picture in pieces round one point, which spring apart a little and stay so. */
+function shards(body, o, w, h, t0, ui, model) {
+  const R = random(ui.seed + 61), rays = 11, cx = 0.46 + 0.08 * R(), cy = 0.44 + 0.1 * R(), turns = Array.from({ length: rays }, (_, i) => ((i + 0.6 * R()) / rays) * Math.PI * 2), at = (i, r) => { const a = turns[i % rays]; return [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; };
+  const parts = turns.flatMap((a, i) => { const near = 0.14 + 0.16 * R(), far = near + 0.14 + 0.14 * R(), mid = a + Math.PI / rays; return [[0, near], [near, far], [far, 1.6]].map(([r0, r1], k) => ({ way: [...(r0 ? [at(i, r0), at(i + 1, r0)] : [[cx, cy]]), at(i + 1, r1), at(i, r1)], x: Math.cos(mid) * w * (0.018 + 0.036 * k + 0.02 * R()), y: Math.sin(mid) * h * (0.018 + 0.036 * k + 0.02 * R()), turn: 7 * (R() - 0.5) })); });
+  if (model) {                                                                    // the model is drawn on, and cut into its pieces on a sheet over it
+    const over = document.createElement('canvas'), { room } = model, W = w + 2 * room, H = h + 2 * room, c = over.getContext('2d'); over.className = 'thing-solid'; over.width = Math.round(W); over.height = Math.round(H); Object.assign(over.style, { position: 'absolute', left: px(-room), top: px(-room), width: px(W), height: px(H) }); body.appendChild(over);
+    return void ui.each((t) => { const on = t >= t0 - 1e-6, p = on ? 1 - settle(t - t0, 9) : 0; model.body.style.visibility = on ? 'hidden' : 'inherit'; over.style.visibility = on ? 'inherit' : 'hidden'; if (!on || model.body.width < 2) return; c.clearRect(0, 0, W, H); for (const s of parts) { c.save(); c.translate(room + s.x * p, room + s.y * p); c.translate(w * cx, h * cy); c.rotate((s.turn * p * Math.PI) / 180); c.translate(-w * cx, -h * cy); c.beginPath(); s.way.forEach(([u, v]) => c.lineTo(u * w, v * h)); c.closePath(); c.save(); c.clip(); c.drawImage(model.body, -room, -room, W, H); c.restore(); c.globalCompositeOperation = 'source-atop'; c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 2.5; c.stroke(); c.restore(); } });
+  }
+  const whole = body.querySelectorAll('.thing-body, .thing-cast'), pct = ([u, v]) => `${(100 * u).toFixed(1)}% ${(100 * v).toFixed(1)}%`;
+  for (const s of parts) s.d = el(body, 'thing-body', { backgroundImage: `url(${o.src})`, clipPath: `polygon(${s.way.map(pct).join(', ')})`, filter: 'drop-shadow(5px 6px 3px rgba(0,0,0,.28))' });
+  ui.each((t) => { const on = t >= t0 - 1e-6, p = on ? 1 - settle(t - t0, 9) : 0; whole.forEach((d) => { d.style.visibility = on && d.classList.contains('thing-body') ? 'hidden' : 'inherit'; }); for (const s of parts) { s.d.style.visibility = on ? 'inherit' : 'hidden'; s.d.style.transform = `translate(${px(s.x * p)},${px(s.y * p)}) rotate(${(s.turn * p).toFixed(2)}deg)`; } });
 }
 
 /** What an object holds, thinks, says or carries. body is w x h; the hand of a mascot is at its upper right corner. */
@@ -292,7 +324,7 @@ function companions(body, v, ui, w, h) {
 /** Who a picture is about: the mascot itself or a badge, standing on (x, foot), size pixels large. */
 function subject(g, id, x, foot, size, ui) {
   if (!isFigure(id)) return void ui.badge(g, id, { x, y: foot - size * 0.42, d: size * 0.84, t: ui.start - 1 });
-  const o = ui.data.objects[id], k = size / Math.max(o.w, o.h), { box } = figure(g, o, x - (o.w * k) / 2, foot - o.h * k, o.w * k, o.h * k);
+  const o = ui.data.objects[id], k = size / Math.max(o.w, o.h), { box } = figure(g, o, x - (o.w * k) / 2, foot - o.h * k, o.w * k, o.h * k, ui);
   ui.each((t) => { box.style.transform = `rotate(${(2 * Math.sin((t - ui.start) * 1.5)).toFixed(2)}deg)`; });
 }
 
@@ -304,6 +336,16 @@ function plate(g, text, x, y, { t, reveal }, ui, seed = 0) {
   ui.each((now) => { box.style.visibility = now >= t - 1e-6 ? 'inherit' : 'hidden'; box.style.transform = `translateY(${px(float(now, seed, 5))}) scale(${(pop(now - t) * jump(now)).toFixed(4)})`; });
 }
 
+/** Words that would be too small on a square tile, on a coloured label as wide as they are. Moves like a badge: place(x, y). */
+function tagged(g, text, { x, y, t, reveal, tone, tilt = 0, seed = 0 }, ui) {
+  const size = Math.min(52, 300 / (text.length * 0.54)), h = 92, words = el(g, 'act-word', { fontSize: size, lineHeight: `${h}px` }, text), w = words.offsetWidth + 60, box = ui.solid(g, { x: x - w / 2, y: y - h / 2, w, h, r: 30, tone, shadow: 74, name: text });
+  Object.assign(words.style, { left: 0, top: 0, width: px(w) }); box.appendChild(words);
+  if (size < 30) ui.wrong(`"${text}" is too long for a label. One to three words name the thing.`);
+  const jump = ui.reveal(words, reveal, 11); let dx = 0, dy = 0;
+  ui.each((now) => { const on = now >= t - 1e-6; box.style.visibility = on ? 'inherit' : 'hidden'; if (on) box.style.transform = `translate(${px(dx)},${px(dy)}) scale(${(pop(now - t) * jump(now)).toFixed(4)}) rotate(${(tilt * 0.4 + 2.2 * Math.sin((now - ui.start) * 1.1 + seed)).toFixed(2)}deg)`; });
+  return { box, place(nx, ny) { dx = nx - x; dy = ny - y; } };
+}
+
 /** A picture of the user, whole, in a box w x h. */
 function shot(parent, file, css, ui) {
   const d = el(parent, 'shot', { ...css, backgroundImage: `url(${ui.data.media[file].src})` }); d.dataset.whole = file; return d;
@@ -311,7 +353,7 @@ function shot(parent, file, css, ui) {
 
 /** A card with a heading, a number at its right and a text or a picture below, for versus. */
 function side(g, v, { x = 0, y = 0, w = 864, h }, dark, ui) {
-  const box = ui.solid(g, { x, y, w, h, r: 34, dark, shadow: 118, name: v.title }), small = w < 800, edge = small ? 28 : 46, left = v.mark ? edge + 86 : edge;
+  const box = ui.solid(g, { x, y, w, h, r: 34, dark, tone: dark ? '#0f9d66' : undefined, shadow: 118, name: v.title }), small = w < 800, edge = small ? 28 : 46, left = v.mark ? edge + 86 : edge;
   if (v.mark) ui.mark(el(box, '', { position: 'absolute', left: edge - 6, top: 36, width: 66, height: 66 }), v.mark, 62, { ink: dark ? '#ffffff' : undefined });
   const note = v.note === undefined ? null : el(box, 'side-note', { right: edge }, String(v.note)), room = w - left - (note ? note.offsetWidth + 30 : 0) - edge;
   ui.fit(box, 'side-title', { left, width: room, ...(small ? { fontSize: 42 } : {}) }, v.title);
@@ -350,12 +392,12 @@ function webPage(view, title, W, H, seed) {
 /* ------------------------------------------------------------ all pictures */
 
 /** The colour of the lines from a subject: that of its logo. The mascot's logo has none of its own. */
-const tint = (ui, id) => (/^cla(ude|wd)/.test(id) ? '#d97757' : ui.data.marks[id]?.line ?? '#8a8a8a');
+const tint = (ui, id) => (/^cla(ude|wd)/.test(id) ? '#d97757' : ui.data.marks[id]?.line ?? TONE.azure);
 
 export const DRAW = {
   slab(g, v, ui, { w, h }) {
     if (v.from) {                                                                 // whose screen it is, or who works on it, stands above on a line
-      ui.wires(g, w, 300).line(w / 2, 150, w / 2, ABOVE + 20, { t: ui.start - 1, color: '#555', width: 5 });
+      ui.wires(g, w, 300).line(w / 2, 150, w / 2, ABOVE + 20, { t: ui.start - 1, color: tint(ui, v.from), width: 6 });
       subject(g, v.from, w / 2, ABOVE - 46, 236, ui);
       g = el(g, '', { position: 'absolute', left: 0, top: ABOVE, width: w, height: h - ABOVE }); h -= ABOVE;
     }
@@ -369,7 +411,7 @@ export const DRAW = {
     const spots = [[84, -52, 170], [w - 84, h + 46, 158]];
     (v.badges ?? []).forEach((b, i) => ui.badge(g, b.mark, { x: spots[i][0], y: spots[i][1], d: spots[i][2], t: b.t, move: 9, seed: i + 0.5 }));
     if (v.guest) {
-      const o = ui.data.objects[v.guest.mark], k = Math.min(330 / o.w, 270 / o.h), gw = o.w * k, gh = o.h * k, { box: f } = figure(g, o, w - gw * 0.84, h - gh * 0.62, gw, gh);
+      const o = ui.data.objects[v.guest.mark], k = Math.min(330 / o.w, 270 / o.h), gw = o.w * k, gh = o.h * k, { box: f } = figure(g, o, w - gw * 0.84, h - gh * 0.62, gw, gh, ui, { t: v.guest.t, act: v.guest.t + 0.2 });
       ui.each((t) => { f.style.visibility = t >= v.guest.t - 1e-6 ? 'inherit' : 'hidden'; f.style.transform = `translateY(${px(float(t, 0.4, 5))}) scale(${pop(t - v.guest.t).toFixed(4)}) rotate(${(1.8 * Math.sin((t - ui.start) * 1.6)).toFixed(2)}deg)`; });
     }
     if (v.click) ui.cursor(g, 8 + v.click[1] * W, 8 + v.click[2] * H, v.click[0]);
@@ -379,15 +421,16 @@ export const DRAW = {
     const cx = w / 2, cy = h / 2, n = v.around.length, d = n > 6 ? 136 : n > 5 ? 158 : 176, r = Math.min(w, h) / 2 - 95, wires = ui.wires(g, w, h), color = v.color ?? tint(ui, v.center);
     v.around.forEach((item, i) => {
       const spot = (t) => { const a = -Math.PI / 2 + 0.24 + (i / n) * Math.PI * 2 + (t - ui.start) * 0.13; return [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; };
-      const [x, y] = spot(ui.start), line = wires.line(cx, cy, x, y, { t: item.t - 0.1, color, width: 6 }), b = ui.badge(g, item.mark, { x, y, d, t: item.t, reveal: item.reveal, size: 0.66, tilt: [-4, 5, 13, -11, 3, -7, 9, -3][i % 8], seed: i });
-      ui.each((t) => { const [nx, ny] = spot(t); b.place(nx, ny); line.to(cx, cy, nx, ny); });
+      const [x, y] = spot(ui.start), line = wires.line(cx, cy, x, y, { t: item.t - 0.1, color, width: 6 }), m = ui.data.marks[item.mark], tilt = [-4, 5, 13, -11, 3, -7, 9, -3][i % 8], b = m.type === 'text' && m.text.length > 3 ? tagged(g, m.text, { x, y, t: item.t, reveal: item.reveal, tone: TONES[i % 6], tilt, seed: i }, ui) : ui.badge(g, item.mark, { x, y, d, t: item.t, reveal: item.reveal, size: 0.66, tilt, seed: i });
+      const spark = el(g, 'act-bit', { left: -13, top: -13, width: 26, height: 26, borderRadius: '50%', background: TONES[i % 6] }), said = item.reveal ?? item.t;
+      ui.each((t) => { const [nx, ny] = spot(t), u = (t - said + 0.3) / 0.34; b.place(nx, ny); line.to(cx, cy, nx, ny); spark.style.visibility = u > 0 && u < 1 ? 'inherit' : 'hidden'; spark.style.transform = `translate(${px(lerp(cx, nx, u))},${px(lerp(cy, ny, u))})`; });
     });
     ui.badge(g, v.center, { x: cx, y: cy, d: 262, t: ui.start - 1 });
   },
 
   ring(g, v, ui, { w, h }) {
     const cx = w / 2, cy = h / 2, r = w / 2 - 107, s = ui.wires(g, w, h).svg;
-    s.insertAdjacentHTML('beforeend', `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#3a3a3a" stroke-width="2.6" stroke-dasharray="15 11"/>`);
+    s.insertAdjacentHTML('beforeend', `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${TONE.azure}" stroke-width="4" stroke-dasharray="15 11"/>`);
     ui.each((t) => { s.style.transform = `rotate(${((t - ui.start) * 5).toFixed(2)}deg)`; s.style.opacity = clamp((t - ui.start) / 0.3); });
     v.items.forEach((item, i) => { const a = -Math.PI / 2 + (i / v.items.length) * Math.PI * 2; ui.badge(g, item.mark, { x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r, t: item.t, reveal: item.reveal, move: 5, seed: i }); });
   },
@@ -401,7 +444,7 @@ export const DRAW = {
     const top = 165, below = 680, wires = ui.wires(g, w, 780), n = v.items.length;
     v.under.forEach((item, i) => {
       const x = w / 2 + (i - (v.under.length - 1) / 2) * 250;
-      wires.line(w / 2 + (i - (v.under.length - 1) / 2) * 38, top + 90, x, below, { t: item.t - 0.22, color: '#333', width: 3.4 });
+      wires.line(w / 2 + (i - (v.under.length - 1) / 2) * 38, top + 90, x, below, { t: item.t - 0.22, color: TONES[i % 6], width: 5 });
       ui.badge(g, item.mark, { x, y: below, d: 200, t: item.t });
     });
     // the middle tile lies on top, so it is drawn last
@@ -422,10 +465,10 @@ export const DRAW = {
     const labels = v.steps.map((s) => (s.label ? el(g, 'step', {}, s.label) : null)), room = Math.max(0, ...labels.map((l) => l?.offsetWidth ?? 0));
     const x = (w - (room ? d + 44 + room : d)) / 2 + d / 2;
     v.steps.forEach((step, i) => {
-      if (i) wires.line(x, y(i - 1), x, y(i), { t: step.reveal === undefined ? step.t - 0.24 : ui.start - 1, color: '#555', width: 5, frames: 9 });
+      if (i) wires.line(x, y(i - 1), x, y(i), { t: step.reveal === undefined ? step.t - 0.24 : ui.start - 1, color: TONES[(i - 1) % 6], width: 6, frames: 9 });
       if (plateOf(step.mark)) plate(g, plateOf(step.mark), x, y(i), step, ui, i);
       else if (isFigure(step.mark)) {
-        const o = ui.data.objects[step.mark], k = (d * 1.18) / Math.max(o.w, o.h), { box } = figure(g, o, x - (o.w * k) / 2, y(i) - (o.h * k) / 2, o.w * k, o.h * k), jump = ui.reveal(box, step.reveal, 14);
+        const o = ui.data.objects[step.mark], k = (d * 1.18) / Math.max(o.w, o.h), { box } = figure(g, o, x - (o.w * k) / 2, y(i) - (o.h * k) / 2, o.w * k, o.h * k, ui, { t: step.t, act: step.reveal ?? step.t + 0.2 }), jump = ui.reveal(box, step.reveal, 14);
         ui.each((t) => { box.style.visibility = t >= step.t - 1e-6 ? 'inherit' : 'hidden'; box.style.transform = `translateY(${px(float(t, i * 0.6, 5))}) scale(${(pop(t - step.t) * jump(t)).toFixed(4)})`; });
       } else ui.badge(g, step.mark, { x, y: y(i), d, t: step.t, reveal: step.reveal });
       const l = labels[i];
@@ -457,10 +500,10 @@ export const DRAW = {
   swap(g, v, ui, { w, h }) {
     const y = h / 2, from = ui.badge(g, v.from, { x: 155, y, d: 262, t: v.seen }), wires = ui.wires(g, w, h);
     ui.badge(g, v.to, { x: w - 155, y, d: 290, t: v.next, move: 6 });
-    wires.line(330, y, w - 350, y, { t: v.t + 0.1, color: '#333', width: 6 });
-    wires.svg.insertAdjacentHTML('beforeend', `<path d="M${w - 378} ${y - 26} L${w - 344} ${y} L${w - 378} ${y + 26}" fill="none" stroke="#333" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`);
+    wires.line(330, y, w - 350, y, { t: v.t + 0.1, color: TONE.emerald, width: 8 });
+    wires.svg.insertAdjacentHTML('beforeend', `<path d="M${w - 378} ${y - 26} L${w - 344} ${y} L${w - 378} ${y + 26}" fill="none" stroke="${TONE.emerald}" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>`);
     const head = wires.svg.lastChild, cross = ui.wires(from.box, 262, 262);
-    cross.line(52, 52, 210, 210, { t: v.t, color: '#252525', width: 15, frames: 9 });
+    cross.line(52, 52, 210, 210, { t: v.t, color: TONE.coral, width: 17, frames: 9 });
     ui.each((t) => {
       const p = t < v.t ? 0 : 1 - settle(t - v.t, 14);
       head.style.opacity = t < v.t + 0.3 ? 0 : 1;
@@ -472,7 +515,7 @@ export const DRAW = {
     let y = v.from ? 300 : 0;
     if (v.from) {
       const wires = ui.wires(g, w, 330);
-      wires.line(w / 2, 190, w / 2, 320, { t: ui.start - 1, color: '#555', width: 5 });
+      wires.line(w / 2, 190, w / 2, 320, { t: ui.start - 1, color: tint(ui, v.from), width: 6 });
       subject(g, v.from, w / 2, 240, 270, ui);
     }
     v.list.forEach((c, i) => {
@@ -505,7 +548,7 @@ export const DRAW = {
   chat(g, v, ui, { w, rows }) {
     let y = 0;
     v.list.forEach((m, i) => {
-      const me = m.who === 'me', { h, w: bw } = rows[i], x = me ? w - bw : 118, box = ui.solid(g, { x, y, w: bw, h, r: 40, dark: me, shadow: 92, name: m.text.slice(0, 30) });
+      const me = m.who === 'me', { h, w: bw } = rows[i], x = me ? w - bw : 118, box = ui.solid(g, { x, y, w: bw, h, r: 40, dark: me, tone: me ? TONE.azure : undefined, shadow: 92, name: m.text.slice(0, 30) });
       if (rows[i].shot) shot(box, m.text, { left: 10, top: 10, width: bw - 20, height: h - 20, borderRadius: 32 }, ui); else ui.fit(box, 'said', { height: h - 40 }, m.text);
       const face = me ? null : ui.badge(g, m.who, { x: 48, y: y + 48, d: 96, t: m.t, size: 0.62 });
       // an answer that is still to come is being written: the three dots everybody knows, and nothing of what it says
@@ -557,7 +600,7 @@ export const DRAW = {
       const on = t >= v.t, up = on ? 1 - settle(t - v.t, 16) : 0, gone = clamp((t - v.t) / (v.end - v.t));
       [...button.children].forEach((d, i) => { d.style.visibility = (i === 1) === on ? 'inherit' : 'hidden'; }); button.style.transform = `scale(${(1 + (on ? 0.12 * Math.sin(Math.PI * clamp((t - v.t) / 0.3)) : 0)).toFixed(4)})`;
       clock.textContent = `${time(from + (on ? t - v.t : 0))} / ${time(dur)}`;
-      bars.forEach((d, i) => { const near = Math.exp(-(((i + 0.5) / n - gone) ** 2) * 900), k = lerp(0.05, clamp(peaks[i] * (1 + (on ? 0.22 * near * Math.sin(t * 21 + i) : 0)), 0.05, 1), up); d.style.transform = `scaleY(${k.toFixed(4)})`; d.style.background = on && (i + 0.5) / n <= gone ? '#252525' : '#cbcbcb'; });
+      bars.forEach((d, i) => { const near = Math.exp(-(((i + 0.5) / n - gone) ** 2) * 900), k = lerp(0.05, clamp(peaks[i] * (1 + (on ? 0.22 * near * Math.sin(t * 21 + i) : 0)), 0.05, 1), up); d.style.transform = `scaleY(${k.toFixed(4)})`; d.style.background = on && (i + 0.5) / n <= gone ? TONES[Math.floor((i * 6) / n)] : '#d3d8e3'; });
     });
   },
 
@@ -606,7 +649,7 @@ export const DRAW = {
     if (v.label) el(box, 'meter-label', {}, v.label);
     for (let i = 0; i < n; i++) {
       const top = (v.label ? 128 : (h - n * 130 + 70) / 2) + i * 122 - (n > 1 && v.label ? 8 : 0), track = el(box, 'track', { left: 48, top, width: w - 96, height: 66 }), fill = el(track, 'fill');
-      ui.each((t) => { const at = v.t + i * 0.24, k = lerp(v.to, v.from, t < at ? 1 : settle(t - at, 30)); fill.style.width = `${(100 * clamp(k)).toFixed(2)}%`; fill.style.opacity = k > 0.012 ? 1 : 0; });
+      ui.each((t) => { const at = v.t + i * 0.24, k = lerp(v.to, v.from, t < at ? 1 : settle(t - at, 30)); fill.style.width = `${(100 * clamp(k)).toFixed(2)}%`; fill.style.opacity = k > 0.012 ? 1 : 0; fill.style.backgroundColor = levelTone(k); });
     }
   },
 
@@ -634,7 +677,7 @@ export const DRAW = {
     if (v.label) { ui.fit(g, 'counter-label', { top: y, width: w }, v.label); y += 84; }
     if (v.lit !== null) for (let i = 0; i < 10; i++) {
       const dot = ui.solid(g, { x: (w - 10 * 62 - 9 * 22) / 2 + i * 84, y: y + 30, w: 62, h: 62, r: 31, shadow: 40, name: 'a dot' });
-      if (i < v.lit) { const ink = ui.solid(dot, { w: 62, h: 62, r: 31, dark: true, shadow: 1, name: 'a dot' }); ui.each((t) => { ink.style.transform = `scale(${pop(t - v.t - i * 0.06).toFixed(4)})`; ink.style.visibility = t >= v.t + i * 0.06 ? 'inherit' : 'hidden'; }); }
+      if (i < v.lit) { const ink = ui.solid(dot, { w: 62, h: 62, r: 31, tone: TONE.azure, shadow: 1, name: 'a dot' }); ui.each((t) => { ink.style.transform = `scale(${pop(t - v.t - i * 0.06).toFixed(4)})`; ink.style.visibility = t >= v.t + i * 0.06 ? 'inherit' : 'hidden'; }); }
     }
   },
 
@@ -645,6 +688,7 @@ export const DRAW = {
     const rolls = a && b && a[1] === b[1] && a[3] === b[3];
     ui.each((t) => {
       const left = t < v.t ? 1 : settle(t - v.t, 34);
+      num.style.color = left < 0.5 && rolls && value(b) < value(a) ? '#0f9d66' : '';
       if (!rolls) { num.textContent = left > 0.5 ? v.from : v.to; num.style.transform = `translateY(${px(left > 0.5 ? -(1 - left) * 120 : left * 120)})`; num.style.opacity = Math.abs(left - 0.5) * 2; return; }
       const n = lerp(value(b), value(a), left), done = left < 0.004;
       num.textContent = done ? v.to : left === 1 ? v.from : b[1] + Math.round(n).toLocaleString(/\.\d{3}\b/.test(a[2] + b[2]) ? 'id-ID' : 'en-US') + b[3];
@@ -664,7 +708,7 @@ export const DRAW = {
       letters.forEach((d, i) => { d.style.opacity = i < n ? 1 : 0; });
       caret.style.transform = `translate(${px(at.x)},${px(at.y)})`; caret.style.opacity = clamp((v.sent - t) / 0.12);      // steady, and gone once it is sent
       const press = clamp(1 - Math.abs(t - v.sent - 0.06) / 0.13); send.style.transform = `scale(${(1 - 0.18 * press).toFixed(3)})`;
-      const ink = Math.round(lerp(185, 37, clamp((t - v.keys[0]) / 0.2))); send.style.background = `rgb(${ink},${ink},${ink})`;
+      send.style.background = t >= v.keys[0] ? TONE.azure : '#b9c0cf';
     });
     ui.cursor(g, w - 92, h - 84, v.sent);
   },
@@ -673,7 +717,7 @@ export const DRAW = {
     v.names.forEach((f, i) => {
       const left0 = (i % 3) * 290, top = Math.floor(i / 3) * 350, box = ui.solid(g, { x: left0, y: top, w: 260, h: 320, r: 34, shadow: 96 });
       el(box, 'fold'); for (let k = 0; k < 3; k++) el(box, 'rule', { top: 92 + k * 34, width: [150, 176, 120][k] });
-      const name = el(box, 'ext', {}, f.mark);
+      const name = el(box, 'ext', { background: FILE_TONE[f.mark.toLowerCase()] ?? TONES[i % 6] }, f.mark);
       if (f.reveal) ui.each((t) => { name.style.transform = `scale(${pop(t - f.reveal).toFixed(4)})`; });
       ui.each((t) => { const left = settle(t - f.t); box.style.visibility = t >= f.t ? 'inherit' : 'hidden'; box.style.transform = `translateX(${px(150 * left)}) translateY(${px(float(t, i * 0.8, 6))}) rotate(${(5 * left).toFixed(2)}deg)`; });
     });
@@ -681,7 +725,7 @@ export const DRAW = {
 
   timeline(g, v, ui, { w, h }) {
     const P = 172, X = 292, wires = ui.wires(g, w, h), mid = (i) => i * P + 75;
-    v.list.forEach((c, i) => { if (i) wires.line(X, mid(i - 1), X, mid(i), { t: Math.max(ui.start, c.reveal - 0.12), color: '#555', width: 7 }); });
+    v.list.forEach((c, i) => { if (i) wires.line(X, mid(i - 1), X, mid(i), { t: Math.max(ui.start, c.reveal - 0.12), color: TONES[(i - 1) % 6], width: 8 }); });
     v.list.forEach((c, i) => {
       const face = el(g, '', { position: 'absolute', left: 0, top: i * P, width: w, height: 150 }), left = X + (c.mark ? 82 : 52), room = w - left;
       ui.fit(face, 'line-date', { left: 0, width: X - (c.mark ? 78 : 48) }, c.date);
@@ -689,7 +733,7 @@ export const DRAW = {
       if (c.text) ui.fit(face, 'card-text', { left, width: room, top: 82 }, c.text);
       const jump = ui.reveal(face, c.reveal, 10); ui.each((t) => { face.style.transform = `scale(${(1 + (jump(t) - 1) * 0.2).toFixed(4)})`; });
       if (c.mark) ui.badge(g, c.mark, { x: X, y: mid(i), d: 116, t: ui.start - 1, reveal: c.reveal, seed: i });
-      else { const dot = ui.solid(g, { x: X - 21, y: mid(i) - 21, w: 42, h: 42, r: 21, shadow: 40, name: c.title }), full = el(dot, 'full-dot'); ui.each((t) => { full.style.transform = `scale(${pop(t - c.reveal).toFixed(4)})`; }); }
+      else { const dot = ui.solid(g, { x: X - 21, y: mid(i) - 21, w: 42, h: 42, r: 21, shadow: 40, name: c.title }), full = el(dot, 'full-dot', { background: TONES[i % 6] }); ui.each((t) => { full.style.transform = `scale(${pop(t - c.reveal).toFixed(4)})`; }); }
     });
   },
 
@@ -698,7 +742,7 @@ export const DRAW = {
     if (v.label) ui.fit(box, 'trend-label', { left: 52, width: w - 104 }, v.label);
     const number = el(box, 'trend-number'), X = (i) => 96 + (i * (w - 192)) / (n - 1), Y = (value) => h - 118 - (Math.abs(value) / top) * (h - 410), wires = ui.wires(box, w, h), make = (tag, set) => { const d = document.createElementNS(wires.svg.namespaceURI, tag); for (const [k, x] of Object.entries(set)) d.setAttribute(k, x); wires.svg.appendChild(d); return d; };
     make('line', { x1: 52, x2: w - 52, y1: h - 118, y2: h - 118, stroke: '#dcdcdc', 'stroke-width': 4 });
-    const area = make('path', { fill: 'rgba(37,37,37,.07)' }), line = make('path', { fill: 'none', stroke: '#252525', 'stroke-width': 13, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }), tip = make('circle', { r: 21, fill: '#252525', stroke: '#fff', 'stroke-width': 8 });
+    const area = make('path', { fill: 'rgba(46,139,255,.16)' }), line = make('path', { fill: 'none', stroke: TONE.azure, 'stroke-width': 14, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }), tip = make('circle', { r: 22, fill: TONE.coral, stroke: '#fff', 'stroke-width': 8 });
     const names = v.points.map((p, i) => el(box, 'trend-name', { left: clamp(X(i) - 130, 30, w - 290), width: 260, top: h - 96, textAlign: X(i) < 170 ? 'left' : X(i) > w - 170 ? 'right' : 'center' }, String(p.name))), digits = Math.max(...v.points.map((p) => (String(p.value).split('.')[1] ?? '').length));
     ui.each((t) => {
       // the line is on its way before the word and there with it
@@ -717,7 +761,7 @@ export const DRAW = {
   compare(g, v, ui, { w, h }) {
     const box = ui.solid(g, { w, h, r: 36, shadow: 124, name: 'the table' }), n = v.columns.length, first = n > 2 ? 390 : 450, cw = (w - first - 24) / n;
     v.columns.forEach((id, i) => ui.mark(el(box, '', { position: 'absolute', left: first + i * cw + cw / 2 - 48, top: 40, width: 96, height: 96 }), id, 92));
-    const sign = { v: '<path d="M20 53 L42 75 L82 27" stroke="#252525"/>', x: '<path d="M28 28 L72 72 M72 28 L28 72" stroke="#b4b4b4"/>' };
+    const sign = { v: '<path d="M20 53 L42 75 L82 27" stroke="#16B877"/>', x: '<path d="M28 28 L72 72 M72 28 L28 72" stroke="#FF5A47"/>' };
     v.rows.forEach((r, i) => {
       const y = 160 + i * 116, face = el(box, '', { position: 'absolute', left: 0, top: y, width: w, height: 116 });
       el(box, '', { position: 'absolute', left: 44, top: y, width: w - 88, height: 3, background: '#e4e4e4' });
@@ -729,7 +773,7 @@ export const DRAW = {
 
   guess(g, v, ui, { w, a }) {
     const box = ui.solid(g, { w, h: a, r: 40, shadow: 122, name: v.text }), text = ui.fit(box, 'guess-text', { left: 54, top: 38, width: w - 108, height: a - 60 }, `${v.text} `), slot = el(text, 'guess-slot', {}, v.words[0]), n = v.words.length, cw = (w - (n - 1) * 24) / n;
-    const order = n > 2 ? [1, 0, 2] : [0, 1], plates = v.words.map((word, i) => { const at = { x: order[i] * (cw + 24), y: a + 46, w: cw, h: 122, r: 30, shadow: 84, name: word }, plain_ = ui.solid(g, at), dark = i ? null : ui.solid(g, { ...at, dark: true }); [plain_, dark].forEach((d) => d && ui.fit(d, 'guess-word', {}, word)); return { plain_, dark }; });
+    const order = n > 2 ? [1, 0, 2] : [0, 1], plates = v.words.map((word, i) => { const at = { x: order[i] * (cw + 24), y: a + 46, w: cw, h: 122, r: 30, shadow: 84, name: word }, plain_ = ui.solid(g, at), dark = i ? null : ui.solid(g, { ...at, dark: true, tone: TONE.azure }); [plain_, dark].forEach((d) => d && ui.fit(d, 'guess-word', {}, word)); return { plain_, dark }; });
     ui.each((t) => {
       const taken = t >= v.t - 1e-6, turn = Math.floor((t - ui.start) / 0.3) % n;
       slot.className = `guess-slot${taken ? ' taken' : ''}`; slot.style.transform = `scale(${taken ? pop(t - v.t).toFixed(4) : 1})`;
@@ -759,7 +803,7 @@ export const DRAW = {
   bars(g, v, ui, { w, h }) {
     const n = v.rows.length, top = Math.max(...v.rows.map((r) => Math.abs(r.value))), bw = Math.min(210, (w - 60) / n - 44), full = h - 190;
     v.rows.forEach((r, i) => {
-      const x = w / 2 + (i - (n - 1) / 2) * (bw + 44) - bw / 2, bar = ui.solid(g, { x, y: h - 90, w: bw, h: 10, r: 26, dark: v.lead ? v.lead === r.name : r.value === top, shadow: 84 });
+      const x = w / 2 + (i - (n - 1) / 2) * (bw + 44) - bw / 2, bar = ui.solid(g, { x, y: h - 90, w: bw, h: 10, r: 26, tone: v.lead ? (v.lead === r.name ? TONE.emerald : '#b9c4da') : TONES[i % 6], shadow: 84 });
       const num = el(g, 'bar-number', { left: x - 40, width: bw + 80 }), name = el(g, 'bar-name', { left: x - 40, width: bw + 80, top: h - 66 }, r.name);
       ui.each((t) => {
         const p = t < r.t ? 0 : 1 - settle(t - r.t, 30), tall = Math.max(14, (full * Math.abs(r.value) * p) / top);
@@ -774,14 +818,16 @@ export const DRAW = {
   object(g, v, ui, { w, h, k, gap, head }) {
     let x = 0;
     v.items.forEach((item, i) => {
-      const o = ui.data.objects[item.mark], ow = o.w * k[i], oh = o.h * k[i], n = v.items.length, { box, body, shade } = figure(g, o, x, head + (h - head - oh) / 2, ow, oh);
+      const o = ui.data.objects[item.mark], ow = o.w * k[i], oh = o.h * k[i], n = v.items.length, { box, body, shade, model } = figure(g, o, x, head + (h - head - oh) / 2, ow, oh, ui, { t: item.t, act: v.act === 'break' ? Infinity : v.acts ?? Math.max(item.t, ui.start) + 0.3 });
       if (n === 1) companions(body, v, ui, ow, oh);
+      if (v.act === 'break' && v.acts !== undefined) shards(body, o, ow, oh, v.acts, ui, model);
       x += ow + gap;
       ui.each((t) => {
         const on = t >= item.t - 1e-6, sway = 1.6 * Math.sin((t - ui.start) * 1.25 + i * 2), a = v.acts === undefined || t < v.acts ? -1 : t - v.acts;
         let side = 0, y = n > 1 ? float(t, i * 0.7, 7) : 0, turn = sway, s = pop(t - item.t);
         if (a >= 0) {
-          if (v.act === 'shake') turn += 15 * Math.exp(-a * 3.4) * Math.sin(a * 31);
+          if (v.act === 'break') { turn += 5 * Math.exp(-a * 7) * Math.sin(a * 40); s *= 1 + 0.06 * Math.exp(-a * 8); }
+          else if (v.act === 'shake') turn += 15 * Math.exp(-a * 3.4) * Math.sin(a * 31);
           else if (v.act === 'lift') y -= 190 * (1 - settle(a, 34));
           else if (v.act === 'tip') {
             const p = 1 - settle(a, 22); turn += 74 * p + 7 * Math.exp(-a * 6) * Math.sin(a * 26); side = -oh * 0.27 * p; y -= oh * 0.1 * p;

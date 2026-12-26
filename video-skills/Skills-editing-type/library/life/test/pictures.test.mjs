@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { amount, close, map, misspelt, needs, photo, points, ribbon, thing } from '../template/life.js';
+import { amount, boxes, chain, close, map, misspelt, needs, person, photo, points, ribbon, thing } from '../template/life.js';
 import { PlanError, makePlan } from '../template/plan.js';
 import { counted, grouped } from '../template/visuals.js';
 
@@ -79,4 +79,18 @@ test('a number never passes through a value nobody said', () => {
 test('map: a word may be the second of its kind, or a little later', () => {
   const list = [{ title: 'Kopi pagi', when: 'kopi' }, { title: 'Kopi sore', when: 'kopi#2' }], { show: v } = one('kopi pagi dan kopi sore', map('orang', list));
   assert.ok(v.list[1].t > v.list[0].t); assert.equal(one('kopi pagi dulu', map('orang', list)).show.list[1].t, Infinity);
+});
+
+test('chain: every picture comes on its word, the last one is seen, and each part of it is checked', () => {
+  const LIST = [['lari', 'Lari pagi', 'lari'], ['menabung', 'nabung', 'nabung'], ['tidur', 'tidur cepat', 'tidur', ['zzz', 'cepat']]], { show: v, end } = one('(lari pagi nabung lalu tidur cepat)', chain(LIST));
+  assert.ok(v.list[0].t < v.list[1].t && v.list[1].t < v.list[2].t); assert.ok(end - v.list[2].t > 0.7); assert.ok(v.list[2].mark.t > v.list[2].t);
+  assert.deepEqual(needs([{ id: 'a', show: chain(LIST) }], () => 'figures').figures, ['lari', 'menabung', 'tidur']);
+  assert.match(misspelt([{ id: 'a', say: 'x', show: chain([['lari', 'Lari']]) }])[0], /2 to 4 pictures/); assert.match(misspelt([{ id: 'a', say: 'x', show: chain([['lari', 'Lari', 'lari'], ['tidur', 'Tidur', 'tidur', 'meledak']]) }])[0], /no mark "meledak"/);
+});
+
+test('a mark comes on its word, and only the calendar has days', () => {
+  const { show: v } = one('kamu bukan malas kok', person('rebahan', { mark: ['cross', 'bukan'] })); assert.equal(v.mark.how, 'cross'); assert.ok(v.mark.t < v.act.t + 0.5);
+  const { show: k, end } = one('lakukan tiap hari ya', thing('kalender', { when: 'hari', days: ['check', 'all', 'tiap'] })); assert.equal(k.days.n, 35); assert.ok(end - k.days.t > 1.4, 'the days are filled in before the cut');
+  assert.match(misspelt([{ id: 'a', say: 'x', show: thing('kopi', { days: ['cross', 2, 'x'] }) }])[0], /only the calendar/); assert.match(misspelt([{ id: 'a', say: 'x', show: person('lari', { mark: 'api' }) }])[0], /There are: cross, check/);
+  assert.equal(misspelt([{ id: 'a', say: 'x', show: boxes([['satu', 'satu']], { id: 'lari' }) }, { id: 'b', say: 'x', show: amount('5 kilo', { id: 'lari' }) }]).length, 0);
 });
