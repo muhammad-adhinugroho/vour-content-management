@@ -169,7 +169,20 @@ struct NLETimelineView: View {
     let items = studio.blocks("captions")
     return ZStack(alignment: .leading) {
       Color.primary.opacity(0.04)
-        .onTapGesture { point in studio.seek(point.x / scale) }
+        .onTapGesture { point in
+          NSApp.keyWindow?.makeFirstResponder(nil)
+          studio.selectedCaptionId = nil
+          studio.seek(point.x / scale)
+        }
+        .contextMenu {
+          if let item = studio.clipboard {
+            Button {
+              studio.pasteFromClipboard()
+            } label: {
+              Label("Paste \(item.label) at Playhead", systemImage: "doc.on.clipboard")
+            }
+          }
+        }
       ForEach(Array(items.enumerated()), id: \.offset) { idx, block in
         let rawId = block["id"].string
         let captionId = rawId.isEmpty ? "cap-idx-\(idx)" : rawId
@@ -180,9 +193,11 @@ struct NLETimelineView: View {
           label: block["label"].string,
           start: block["start"].double,
           duration: block["duration"].double,
+          sourceOffset: block["_sourceOffset"].double,
           scale: scale,
           editingCaptionId: $editingCaptionId
         )
+        .zIndex(studio.selectedCaptionId == captionId ? 1 : 0)
       }
     }.frame(height: 26)
   }
@@ -201,7 +216,7 @@ struct NLETimelineView: View {
             Button {
               studio.pasteFromClipboard()
             } label: {
-              Label("Paste \(Lane(item.lane).rawValue) clip at Playhead", systemImage: "doc.on.clipboard")
+              Label("Paste \(item.label) at Playhead", systemImage: "doc.on.clipboard")
             }
           }
         }
@@ -253,18 +268,19 @@ struct NLETimelineView: View {
       }
       Text(studio.clock).font(.caption)
       Divider().frame(height: 16)
-      icon("arrow.uturn.backward", "Undo (⌘Z)", "undo").disabled(!studio.history.canUndo)
-      icon("arrow.uturn.forward", "Redo (⇧⌘Z)", "redo").disabled(!studio.history.canRedo)
+      icon("arrow.uturn.backward", "Undo (⌘Z)", "undo").disabled(!studio.canUndo)
+      icon("arrow.uturn.forward", "Redo (⇧⌘Z)", "redo").disabled(!studio.canRedo)
       Divider().frame(height: 16)
       icon("scissors", "Split (⌘B)", "split")
-      icon("doc.on.doc", "Copy selected clip (⌘C)", "copy").disabled(!studio.canCopyClip)
+      icon("doc.on.doc", "Copy selected clip or caption (⌘C)", "copy").disabled(!studio.canCopyClip)
       icon(
         "doc.on.clipboard",
-        studio.clipboard.map { "Paste \(Lane($0.lane).rawValue) clip at playhead (⌘V)" }
-          ?? "Paste clip at playhead (⌘V)",
+        studio.clipboard.map { "Paste \($0.label) at playhead (⌘V)" }
+          ?? "Paste at playhead (⌘V)",
         "paste"
       ).disabled(studio.clipboard == nil)
-      icon("trash", "Delete clip", "delete").disabled(studio.selected == nil)
+      icon("trash", "Delete selected clip or caption", "delete")
+        .disabled(studio.selected == nil && studio.selectedCaptionId == nil)
       Toggle("Ripple", isOn: $studio.ripple)
     }.frame(height: 24)
   }
@@ -402,6 +418,7 @@ private struct TimelineSegment: View {
       .contentShape(Rectangle())
       .onTapGesture { point in
         NSApp.keyWindow?.makeFirstResponder(nil)
+        studio.selectedCaptionId = nil
         studio.selected = clip.id
         studio.lane = lane
         studio.seek(clip.timelineStart + point.x / scale)
@@ -421,7 +438,7 @@ private struct TimelineSegment: View {
           Button {
             studio.pasteFromClipboard()
           } label: {
-            Label("Paste \(Lane(item.lane).rawValue) clip at Playhead", systemImage: "doc.on.clipboard")
+            Label("Paste \(item.label) at Playhead", systemImage: "doc.on.clipboard")
           }
         }
         Divider()
@@ -567,11 +584,13 @@ private struct CaptionLaneBlock: View {
   let label: String
   let start: Double
   let duration: Double
+  let sourceOffset: Double
   let scale: Double
   @Binding var editingCaptionId: String?
   @State private var hovered = false
 
   private var blockWidth: Double { max(4, duration * scale - 1) }
+  private var isSelected: Bool { studio.selectedCaptionId == captionId }
   private var isEditing: Bool { editingCaptionId == captionId }
   private var isActive: Bool { studio.time >= start && studio.time <= start + duration }
 
@@ -588,20 +607,24 @@ private struct CaptionLaneBlock: View {
     let from = TimelineZoom.formatRulerTime(start, showMilliseconds: true)
     let to = TimelineZoom.formatRulerTime(start + duration, showMilliseconds: true)
     return editable
-      ? "\(label) (\(from) to \(to)) · Click to edit"
+      ? "\(label) (\(from) to \(to)) · Click to select, click again to edit"
       : "\(label) (\(from) to \(to))"
   }
 
   var body: some View {
     Button {
+      NSApp.keyWindow?.makeFirstResponder(nil)
+      let wasSelected = studio.selectedCaptionId == captionId
+      studio.selected = nil
+      studio.selectedCaptionId = captionId
       studio.pause()
       studio.seek(start + min(duration * 0.35, 0.15))
-      if editable {
+      if editable && wasSelected {
         editingCaptionId = captionId
       }
     } label: {
       Text(label)
-        .font(.system(size: 11, weight: isActive || isEditing ? .semibold : .medium))
+        .font(.system(size: 11, weight: isActive || isEditing || isSelected ? .semibold : .medium))
         .lineLimit(1)
         .truncationMode(.tail)
         .padding(.horizontal, blockWidth >= 24 ? 5 : 1)
@@ -610,18 +633,54 @@ private struct CaptionLaneBlock: View {
           alignment: blockWidth >= 54 ? .leading : .center
         )
         .background(
-          .primary.opacity(isEditing ? 0.24 : (isActive ? 0.19 : (hovered ? 0.16 : 0.12))),
+          .primary.opacity(isEditing || isSelected ? 0.24 : (isActive ? 0.19 : (hovered ? 0.16 : 0.12))),
           in: DeskUI.clip
         )
         .overlay(
           DeskUI.clip.strokeBorder(
-            .primary.opacity(isEditing ? 0.95 : (isActive ? 0.55 : (hovered ? 0.42 : 0.18))),
-            lineWidth: isEditing ? 1.25 : 1
+            .primary.opacity(isEditing || isSelected ? 0.95 : (isActive ? 0.55 : (hovered ? 0.42 : 0.18))),
+            lineWidth: isEditing || isSelected ? 1.25 : 1
           )
         )
     }
     .onHover { inside in hovered = inside }
     .help(helpText)
+    .contextMenu {
+      if editable {
+        Button {
+          studio.selected = nil
+          studio.selectedCaptionId = captionId
+          editingCaptionId = captionId
+        } label: {
+          Label("Edit caption", systemImage: "pencil")
+        }
+      }
+      Button {
+        studio.copyCaption(id: captionId, label: label, duration: duration)
+      } label: {
+        Label("Copy caption", systemImage: "doc.on.doc")
+      }
+      Button {
+        studio.duplicateCaption(id: captionId, label: label, start: start, duration: duration)
+      } label: {
+        Label("Duplicate caption", systemImage: "plus.square.on.square")
+      }
+      if let item = studio.clipboard {
+        Button {
+          studio.pasteFromClipboard()
+        } label: {
+          Label("Paste \(item.label) at Playhead", systemImage: "doc.on.clipboard")
+        }
+      }
+      if editable {
+        Divider()
+        Button(role: .destructive) {
+          studio.deleteCaption(id: captionId)
+        } label: {
+          Label("Delete caption", systemImage: "trash")
+        }
+      }
+    }
     .deskPopover(isPresented: popoverPresented) {
       CaptionEditorPopover(
         studio: studio,
@@ -629,6 +688,7 @@ private struct CaptionLaneBlock: View {
         initialLabel: label,
         initialStart: start,
         initialDuration: duration,
+        sourceOffset: sourceOffset,
         onDismiss: { editingCaptionId = nil }
       )
     }
@@ -642,6 +702,7 @@ private struct CaptionEditorPopover: View {
   let initialLabel: String
   let initialStart: Double
   let initialDuration: Double
+  let sourceOffset: Double
   let onDismiss: () -> Void
 
   @State private var text: String
@@ -657,6 +718,7 @@ private struct CaptionEditorPopover: View {
     initialLabel: String,
     initialStart: Double,
     initialDuration: Double,
+    sourceOffset: Double,
     onDismiss: @escaping () -> Void
   ) {
     self.studio = studio
@@ -664,6 +726,7 @@ private struct CaptionEditorPopover: View {
     self.initialLabel = initialLabel
     self.initialStart = initialStart
     self.initialDuration = initialDuration
+    self.sourceOffset = sourceOffset
     self.onDismiss = onDismiss
     let end = initialStart + max(0.05, initialDuration)
     _text = State(initialValue: initialLabel)
@@ -725,6 +788,17 @@ private struct CaptionEditorPopover: View {
         }
         .disabled(studio.savingCaption)
 
+        Button {
+          studio.copyCaption(
+            id: captionId,
+            label: cleanedText.isEmpty ? initialLabel : cleanedText,
+            duration: max(0.05, parsedEnd - parsedStart)
+          )
+          onDismiss()
+        } label: {
+          Label("Copy", systemImage: "doc.on.doc")
+        }
+
         Spacer()
 
         Button("Cancel") { onDismiss() }
@@ -739,7 +813,7 @@ private struct CaptionEditorPopover: View {
     }
     .controlSize(.small)
     .padding(DeskUI.panel)
-    .frame(width: 344)
+    .frame(width: 380)
     .onAppear { textFocused = true }
   }
 
@@ -777,15 +851,20 @@ private struct CaptionEditorPopover: View {
 
   private func save() {
     guard !cleanedText.isEmpty, validTiming else { return }
-    let nextStart = max(0, parsedStart)
-    let nextDuration = max(0.05, parsedEnd - nextStart)
+    let initialEnd = initialStart + max(0.05, initialDuration)
+    let timingChanged =
+      abs(parsedStart - initialStart) > 0.0005 || abs(parsedEnd - initialEnd) > 0.0005
+    let nextTimelineStart = max(0, parsedStart)
+    let nextDuration = max(0.05, parsedEnd - nextTimelineStart)
+    let sourceStart: Double? = timingChanged ? max(0, nextTimelineStart - sourceOffset) : nil
+    let sourceDuration: Double? = timingChanged ? nextDuration : nil
     studio.updateCaption(
       id: captionId,
       label: cleanedText,
-      start: nextStart,
-      duration: nextDuration
+      start: sourceStart,
+      duration: sourceDuration
     ) {
-      studio.seek(nextStart + min(nextDuration * 0.35, 0.15))
+      studio.seek(nextTimelineStart + min(nextDuration * 0.35, 0.15))
       onDismiss()
     }
   }

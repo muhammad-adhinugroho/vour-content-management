@@ -8,7 +8,20 @@ export interface CaptionPatch {
   duration?: number;
 }
 
+export interface CaptionCreateInput {
+  label: string;
+  start: number;
+  duration: number;
+  templateId?: string;
+}
+
+export interface CaptionSnapshot {
+  kind: "inline-caps" | "plan-caps" | "words";
+  raw: string;
+}
+
 interface InlineCapItem {
+  i?: number;
   s: number;
   w: string;
   last?: number;
@@ -419,4 +432,164 @@ export function deleteCaptionBlock(rootDir: string, captionId: string): boolean 
   list.splice(grp.firstIdx, grp.lastIdx - grp.firstIdx + 1);
   writeFileSync(wordsPath, JSON.stringify(isBareArray ? list : { ...raw, words: list }, null, 2));
   return true;
+}
+
+export function readCaptionSnapshot(rootDir: string): CaptionSnapshot | null {
+  const compHtml = path.join(rootDir, "comp", "index.html");
+  if (existsSync(compHtml)) {
+    const html = readFileSync(compHtml, "utf8");
+    const m = INLINE_CAPS_RE.exec(html);
+    if (m) return { kind: "inline-caps", raw: m[2] };
+  }
+
+  const planPath = findPlanJsPath(rootDir);
+  if (planPath) {
+    const parsed = parsePlanCaps(planPath);
+    if (parsed) return { kind: "plan-caps", raw: parsed.src.slice(parsed.range.start, parsed.range.end) };
+  }
+
+  const wordsPath = findWordsJsonPath(rootDir);
+  if (wordsPath && existsSync(wordsPath)) {
+    return { kind: "words", raw: readFileSync(wordsPath, "utf8") };
+  }
+
+  return null;
+}
+
+export function restoreCaptionSnapshot(rootDir: string, snapshot: CaptionSnapshot): boolean {
+  if (!snapshot || typeof snapshot.raw !== "string") return false;
+
+  if (snapshot.kind === "inline-caps") {
+    const compHtml = path.join(rootDir, "comp", "index.html");
+    if (!existsSync(compHtml)) return false;
+    const html = readFileSync(compHtml, "utf8");
+    if (!INLINE_CAPS_RE.test(html)) return false;
+    JSON.parse(snapshot.raw);
+    writeFileSync(compHtml, html.replace(INLINE_CAPS_RE, (_, p1, _p2, p3) => `${p1}${snapshot.raw}${p3}`));
+    return true;
+  }
+
+  if (snapshot.kind === "plan-caps") {
+    const planPath = findPlanJsPath(rootDir);
+    if (!planPath) return false;
+    const src = readFileSync(planPath, "utf8");
+    const range = locatePlanCapsRange(src);
+    if (!range) return false;
+    const trimmed = snapshot.raw.trim();
+    if (!trimmed.startsWith("[") || !trimmed.endsWith("]")) return false;
+    writeFileSync(planPath, src.slice(0, range.start) + snapshot.raw + src.slice(range.end));
+    return true;
+  }
+
+  if (snapshot.kind === "words") {
+    const wordsPath = findWordsJsonPath(rootDir);
+    if (!wordsPath) return false;
+    JSON.parse(snapshot.raw);
+    writeFileSync(wordsPath, snapshot.raw);
+    return true;
+  }
+
+  return false;
+}
+
+export function createCaptionBlock(rootDir: string, input: CaptionCreateInput): TimelineBlock {
+  const label = String(input.label ?? "").trim();
+  if (!label) throw new Error("Caption text cannot be empty");
+  if (label.length > 300) throw new Error("Caption text must be 300 characters or fewer");
+  const start = roundMs(Number(input.start || 0));
+  const dur = roundMs(Math.max(0.05, Number(input.duration || 0.8)));
+  const end = roundMs(start + dur);
+
+  // 1. Inline `const caps = [...]` in comp/index.html
+  const compHtml = path.join(rootDir, "comp", "index.html");
+  if (existsSync(compHtml)) {
+    const html = readFileSync(compHtml, "utf8");
+    const m = INLINE_CAPS_RE.exec(html);
+    if (m) {
+      const list = JSON.parse(m[2]) as InlineCapItem[];
+      if (Array.isArray(list)) {
+        const hasIndex = list.some((c) => typeof c.i === "number");
+        const nextIndex = hasIndex ? Math.max(-1, ...list.map((c) => (typeof c.i === "number" ? c.i : -1))) + 1 : undefined;
+        const entry: InlineCapItem = hasIndex
+          ? { i: nextIndex, s: start, w: label, last: end, e: end }
+          : { s: start, w: label, last: end, e: end };
+        let insertAt = list.findIndex((c) => Number(c.s || 0) > start);
+        if (insertAt === -1) insertAt = list.length;
+        list.splice(insertAt, 0, entry);
+        writeFileSync(compHtml, html.replace(INLINE_CAPS_RE, (_, p1, _p2, p3) => `${p1}${JSON.stringify(list)}${p3}`));
+        return { id: `cap-inline-${insertAt}`, label, start, duration: dur, meta: "inline-caps" };
+      }
+    }
+  }
+
+  // 2. Graphite `PLAN.caps` in comp/assets/plan.js
+  const planPath = findPlanJsPath(rootDir);
+  if (planPath) {
+    const parsed = parsePlanCaps(planPath);
+    if (parsed) {
+      const templateIdx =
+        typeof input.templateId === "string" && input.templateId.startsWith("cap-plan-")
+          ? Number(input.templateId.slice("cap-plan-".length))
+          : -1;
+      const template =
+        Number.isInteger(templateIdx) && templateIdx >= 0 && templateIdx < parsed.caps.length
+          ? parsed.caps[templateIdx]
+          : null;
+
+      let nextEntry: PlanCapEntry;
+      if (template && Array.isArray(template.lines) && template.lines.length > 0) {
+        const oldOn = Number(template.on || 0);
+        const oldSpan = Math.max(0.05, Number(template.off || oldOn + dur) - oldOn);
+        const scale = dur / oldSpan;
+        const lines = template.lines.map((line) =>
+          line.map((tok) => {
+            const rel = Number(tok[1] ?? oldOn) - oldOn;
+            const t = roundMs(Math.min(end, Math.max(start, start + rel * scale)));
+            return [String(tok[0]), t, ...tok.slice(2)] as [string, number, ...unknown[]];
+          })
+        );
+        nextEntry = { ...template, on: start, off: end, lines };
+      } else {
+        const tokens = label.split(/\s+/).filter(Boolean);
+        const step = dur / Math.max(1, tokens.length);
+        const flat = tokens.map((w, i) => [w, roundMs(start + i * step)] as [string, number, ...unknown[]]);
+        const lineCount = tokens.length >= 3 ? 2 : 1;
+        const perLine = Math.ceil(flat.length / lineCount);
+        const lines: PlanCapEntry["lines"] = [];
+        for (let i = 0; i < flat.length; i += perLine) lines.push(flat.slice(i, i + perLine));
+        nextEntry = { on: start, off: end, lines, dx: lineCount === 2 ? [-0.25, 0.35] : [0] };
+      }
+
+      let insertAt = parsed.caps.findIndex((c) => Number(c.on || 0) > start);
+      if (insertAt === -1) insertAt = parsed.caps.length;
+      parsed.caps.splice(insertAt, 0, nextEntry);
+      const replacement = `[\n${parsed.caps.map(serializePlanCapEntry).join(",\n")},\n  ]`;
+      writeFileSync(planPath, parsed.src.slice(0, parsed.range.start) + replacement + parsed.src.slice(parsed.range.end));
+      return { id: `cap-plan-${insertAt}`, label, start, duration: dur, meta: "plan-caps" };
+    }
+  }
+
+  // 3. `work/words.json` / `work/tx/words.json`
+  const wordsPath = findWordsJsonPath(rootDir);
+  if (!wordsPath) throw new Error("No caption source found for this edit");
+  const raw = readJsonSafe<{ words?: WordEntry[] } | WordEntry[]>(wordsPath, {});
+  const isBareArray = Array.isArray(raw);
+  const list: WordEntry[] = isBareArray ? [...raw] : Array.isArray(raw.words) ? [...raw.words] : [];
+  const sample = list[0] ?? {};
+  const startKey = "t" in sample && !("s" in sample) ? "t" : "s";
+  const wordKey = "word" in sample && !("w" in sample) ? "word" : "w";
+  const tokens = label.split(/\s+/).filter(Boolean);
+  const step = dur / Math.max(1, tokens.length);
+  const added: WordEntry[] = tokens.map((tok, i) => ({
+    [wordKey]: tok,
+    [startKey]: roundMs(start + i * step),
+    e: roundMs(start + (i + 1) * step),
+  }));
+  let insertAt = list.findIndex((w) => Number(w.s ?? w.start ?? w.t ?? 0) > start);
+  if (insertAt === -1) insertAt = list.length;
+  list.splice(insertAt, 0, ...added);
+  writeFileSync(wordsPath, JSON.stringify(isBareArray ? list : { ...raw, words: list }, null, 2));
+  const groups = groupWords(list);
+  const groupIdx = Math.max(0, groups.findIndex((g) => g.firstIdx <= insertAt && g.lastIdx >= insertAt));
+  return { id: `cap-words-${groupIdx}`, label, start, duration: dur, meta: `words:${insertAt}:${insertAt + added.length - 1}` };
 }

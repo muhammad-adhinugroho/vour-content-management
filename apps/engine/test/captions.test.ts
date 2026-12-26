@@ -130,4 +130,70 @@ edit(caps);
     expect(deleted.timeline.captions).toHaveLength(1);
     expect(deleteCaptionBlock(dir, "cap-words-99")).toBe(false);
   });
+
+  it("creates/pastes Graphite captions preserving styles and supports lossless snapshot undo/redo", async () => {
+    const dir = path.join(tmp, "graphite-api-proj");
+    mkdirSync(path.join(dir, "comp", "assets"), { recursive: true });
+    writeFileSync(
+      path.join(dir, "comp", "assets", "plan.js"),
+      `export const PLAN = {
+  dur: 12,
+  cards: [],
+  caps: [
+    { on: 1.00, off: 2.20, lines: [[['Halo', 1.00, 'r']], [['dunia', 1.50]]], dx: [-0.3, 0.35] },
+  ],
+};`
+    );
+
+    const now = Date.now();
+    await getDb().execute({
+      sql: `INSERT INTO edits (id, title, mode, style_slug, project_dir, status, duration_sec, active_version, created_at, updated_at)
+            VALUES (?, ?, 'footage', 'graphite', ?, 'ready', 12, 'V1', ?, ?)`,
+      args: ["cap-graphite-test", "Graphite Caption API", dir, now, now],
+    });
+
+    // 1. Text-only edit keeps exact timing untouched
+    const patchRes = await app.request("/api/edits/cap-graphite-test/captions/cap-plan-0", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ label: "Hai semua" }),
+    });
+    expect(patchRes.status).toBe(200);
+    const patched = await patchRes.json();
+    expect(patched.timeline.captions[0].label).toBe("Hai semua");
+    expect(patched.timeline.captions[0].start).toBeCloseTo(1.0, 3);
+    expect(patched.timeline.captions[0].duration).toBeCloseTo(1.2, 3);
+    expect(patched.beforeSnapshot?.kind).toBe("plan-caps");
+
+    // 2. Paste/create a caption cloned from cap-plan-0 at t=5.0s
+    const createRes = await app.request("/api/edits/cap-graphite-test/captions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ label: "Hai semua", start: 5.0, duration: 1.2, templateId: "cap-plan-0" }),
+    });
+    expect(createRes.status).toBe(200);
+    const created = await createRes.json();
+    expect(created.timeline.captions).toHaveLength(2);
+    expect(created.timeline.captions[1].start).toBeCloseTo(5.0, 3);
+
+    // 3. Undo paste via snapshot restore
+    const undoPasteRes = await app.request("/api/edits/cap-graphite-test/captions/snapshot", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(created.beforeSnapshot),
+    });
+    expect(undoPasteRes.status).toBe(200);
+    const afterUndoPaste = await undoPasteRes.json();
+    expect(afterUndoPaste.timeline.captions).toHaveLength(1);
+
+    // 4. Undo text edit via snapshot restore
+    const undoEditRes = await app.request("/api/edits/cap-graphite-test/captions/snapshot", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(patched.beforeSnapshot),
+    });
+    expect(undoEditRes.status).toBe(200);
+    const afterUndoEdit = await undoEditRes.json();
+    expect(afterUndoEdit.timeline.captions[0].label).toBe("Halo dunia");
+  });
 });

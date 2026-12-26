@@ -104,6 +104,18 @@ public actor EngineAPIClient {
         try await upload("/api/edits/\(id)/audio", fields: ["kind":kind], files: ["file":fileURL]).decode(AudioUpload.self)
     }
     public func transcribeEdit(id: String) async throws -> JSON { try await post("/api/edits/\(id)/transcribe") }
+    public func createCaption(id: String, label: String, start: Double, duration: Double, templateId: String? = nil) async throws -> JSON {
+        var body: [String: JSON] = [
+            "label": .string(label),
+            "start": .number(start),
+            "duration": .number(duration),
+        ]
+        if let templateId { body["templateId"] = .string(templateId) }
+        return try await post("/api/edits/\(id)/captions", .object(body))
+    }
+    public func restoreCaptionSnapshot(id: String, snapshot: JSON) async throws -> JSON {
+        try await put("/api/edits/\(id)/captions/snapshot", snapshot)
+    }
     public func updateCaption(id: String, captionId: String, label: String, start: Double? = nil, duration: Double? = nil) async throws -> JSON {
         var body: [String: JSON] = ["label": .string(label)]
         if let start { body["start"] = .number(start) }

@@ -34,6 +34,29 @@ enum Lane: String, CaseIterable {
   }
 }
 
+struct CaptionClipboardItem: Equatable {
+  let templateId: String?
+  let label: String
+  let duration: Double
+}
+
+enum StudioClipboard: Equatable {
+  case clip(NLEClipboardItem)
+  case caption(CaptionClipboardItem)
+
+  var label: String {
+    switch self {
+    case .clip(let item): "\(Lane(item.lane).rawValue) clip"
+    case .caption: "Caption"
+    }
+  }
+}
+
+enum TimelineUndoEntry: Equatable {
+  case nle(before: NLEState, after: NLEState)
+  case caption(before: JSON, after: JSON)
+}
+
 @MainActor @Observable
 final class VideoStudioViewModel {
   let id: String
@@ -49,7 +72,10 @@ final class VideoStudioViewModel {
     let tone: ToastTone
   }
   var toast: ToastItem?
-  var history = NLEHistory()
+  var undoStack: [TimelineUndoEntry] = []
+  var redoStack: [TimelineUndoEntry] = []
+  var canUndo: Bool { !undoStack.isEmpty }
+  var canRedo: Bool { !redoStack.isEmpty }
   var loadingEdit = true
   var loadingEffects = false
   var transcribing = false
@@ -59,8 +85,9 @@ final class VideoStudioViewModel {
   var preparingPreview = false
   var playbackError = ""
   var selected: String?
+  var selectedCaptionId: String?
   var lane = Lane.video
-  var clipboard: NLEClipboardItem?
+  var clipboard: StudioClipboard?
   var ripple = true
   var time = 0.0
   var zoom = 1.0
@@ -106,18 +133,43 @@ final class VideoStudioViewModel {
   var timeline: JSON { detail["timeline"] }
   func blocks(_ key: String) -> [JSON] {
     let items = timeline[key].array
-    if key == "captions" && timeline["captionsOnTimeline"].bool { return items }
+    if key == "captions" && timeline["captionsOnTimeline"].bool {
+      return items.map { item in
+        var block = item
+        block["_sourceStart"] = item["start"]
+        block["_sourceDuration"] = item["duration"]
+        block["_sourceOffset"] = .number(0)
+        return block
+      }
+    }
     return nle.videoClips.flatMap { clip in
       items.compactMap { item -> JSON? in
-        let start = max(item["start"].double, clip.sourceIn)
-        let end = min(item["start"].double + item["duration"].double, clip.sourceOut)
+        let rawStart = item["start"].double
+        let rawDuration = item["duration"].double
+        let start = max(rawStart, clip.sourceIn)
+        let end = min(rawStart + rawDuration, clip.sourceOut)
         guard end > start else { return nil }
         var block = item
         block["start"] = .number(clip.timelineStart + start - clip.sourceIn)
         block["duration"] = .number(end - start)
+        block["_sourceStart"] = .number(rawStart)
+        block["_sourceDuration"] = .number(rawDuration)
+        block["_sourceOffset"] = .number(clip.timelineStart - clip.sourceIn)
         return block
       }
     }
+  }
+
+  func captionSourceTime(forTimeline timelineTime: Double) -> Double {
+    if timeline["captionsOnTimeline"].bool { return max(0, timelineTime) }
+    if let mapped = nle.timelineToSourceTime(min(max(0, timelineTime), max(0, duration - 0.0001))) {
+      return max(0, mapped.sourceTime)
+    }
+    if let last = nle.videoClips.max(by: { $0.timelineEnd < $1.timelineEnd }) {
+      let offset = last.timelineStart - last.sourceIn
+      return max(0, timelineTime - offset)
+    }
+    return max(0, timelineTime)
   }
 
   var duration: Double { max(0.1, nle.totalDuration) }
@@ -203,7 +255,8 @@ final class VideoStudioViewModel {
       if run != .null { lastSteps = run["steps"] }
       nle = try await api.fetchNLE(id: id)
       try Task.checkCancellation()
-      history.clear()
+      undoStack.removeAll()
+      redoStack.removeAll()
       lastCommittedNLE = nle
       saved = nle
       loadingEdit = false
@@ -231,7 +284,8 @@ final class VideoStudioViewModel {
             if self.nle.videoClips.isEmpty {
               let seeded = try await self.api.fetchNLE(id: self.id)
               if !seeded.videoClips.isEmpty {
-                self.history.clear()
+                self.undoStack.removeAll()
+                self.redoStack.removeAll()
                 self.lastCommittedNLE = seeded
                 self.saved = seeded
                 self.nle = seeded
@@ -282,6 +336,12 @@ final class VideoStudioViewModel {
       && sameStructure(prev.sfxClips, next.sfxClips)
   }
 
+  private func pushUndo(_ entry: TimelineUndoEntry) {
+    undoStack.append(entry)
+    if undoStack.count > 80 { undoStack.removeFirst(undoStack.count - 80) }
+    redoStack.removeAll()
+  }
+
   func changed() {
     guard saved != nil else { return }
     for lane in Lane.allCases {
@@ -291,16 +351,15 @@ final class VideoStudioViewModel {
     }
     if let prev = lastCommittedNLE, prev != nle {
       let now = Date()
-      let coalesce = isContinuousSliderEdit(from: prev, to: nle)
-        && now.timeIntervalSince(lastContinuousEditAt) < 0.6
-      if !coalesce {
-        history.record(prev)
-      }
-      if isContinuousSliderEdit(from: prev, to: nle) {
-        lastContinuousEditAt = now
+      let isSlider = isContinuousSliderEdit(from: prev, to: nle)
+      if isSlider && now.timeIntervalSince(lastContinuousEditAt) < 0.6,
+        case .nle(let before, _) = undoStack.last
+      {
+        undoStack[undoStack.count - 1] = .nle(before: before, after: nle)
       } else {
-        lastContinuousEditAt = .distantPast
+        pushUndo(.nle(before: prev, after: nle))
       }
+      lastContinuousEditAt = isSlider ? now : .distantPast
       lastCommittedNLE = nle
     }
     rebuild()
@@ -325,7 +384,14 @@ final class VideoStudioViewModel {
 
   func discardDraft() {
     guard let saved else { return }
-    history.clear()
+    undoStack.removeAll { entry in
+      if case .nle = entry { return true }
+      return false
+    }
+    redoStack.removeAll { entry in
+      if case .nle = entry { return true }
+      return false
+    }
     lastCommittedNLE = saved
     nle = saved
     selected = nil
@@ -334,31 +400,75 @@ final class VideoStudioViewModel {
   }
 
   func undo() {
-    guard let previous = history.undo(current: nle) else {
+    guard let entry = undoStack.popLast() else {
       notify("Nothing to undo", tone: .info)
       return
     }
-    lastCommittedNLE = previous
-    nle = previous
-    if let sel = selected, !nle[keyPath: lane.path].contains(where: { $0.id == sel }) {
-      selected = nil
+    redoStack.append(entry)
+    switch entry {
+    case .nle(let before, _):
+      lastCommittedNLE = before
+      nle = before
+      if let sel = selected, !nle[keyPath: lane.path].contains(where: { $0.id == sel }) {
+        selected = nil
+      }
+      seek(min(time, duration), clear: false)
+      notify("Undid timeline change", tone: .info)
+    case .caption(let before, _):
+      guard !savingCaption else {
+        undoStack.append(entry)
+        _ = redoStack.popLast()
+        return
+      }
+      savingCaption = true
+      perform { [self] in
+        defer { savingCaption = false }
+        let response = try await api.restoreCaptionSnapshot(id: id, snapshot: before)
+        if response["timeline"] != .null {
+          detail["timeline"] = response["timeline"]
+        } else {
+          detail = try await api.get(route)
+        }
+        refresh += 1
+        notify("Undid caption change", tone: .info)
+      }
     }
-    seek(min(time, duration), clear: false)
-    notify("Undid last change", tone: .info)
   }
 
   func redo() {
-    guard let next = history.redo(current: nle) else {
+    guard let entry = redoStack.popLast() else {
       notify("Nothing to redo", tone: .info)
       return
     }
-    lastCommittedNLE = next
-    nle = next
-    if let sel = selected, !nle[keyPath: lane.path].contains(where: { $0.id == sel }) {
-      selected = nil
+    undoStack.append(entry)
+    switch entry {
+    case .nle(_, let after):
+      lastCommittedNLE = after
+      nle = after
+      if let sel = selected, !nle[keyPath: lane.path].contains(where: { $0.id == sel }) {
+        selected = nil
+      }
+      seek(min(time, duration), clear: false)
+      notify("Redid timeline change", tone: .info)
+    case .caption(_, let after):
+      guard !savingCaption else {
+        redoStack.append(entry)
+        _ = undoStack.popLast()
+        return
+      }
+      savingCaption = true
+      perform { [self] in
+        defer { savingCaption = false }
+        let response = try await api.restoreCaptionSnapshot(id: id, snapshot: after)
+        if response["timeline"] != .null {
+          detail["timeline"] = response["timeline"]
+        } else {
+          detail = try await api.get(route)
+        }
+        refresh += 1
+        notify("Redid caption change", tone: .info)
+      }
     }
-    seek(min(time, duration), clear: false)
-    notify("Redid change", tone: .info)
   }
 
   // Serialize writes so a slow PUT cannot replace a newer edit.
@@ -476,7 +586,68 @@ final class VideoStudioViewModel {
     }
   }
   var canCopyClip: Bool {
-    selected != nil || nle.timelineToSourceTime(min(time, max(0, duration - 0.0001))) != nil
+    selectedCaptionId != nil || selected != nil
+      || nle.timelineToSourceTime(min(time, max(0, duration - 0.0001))) != nil
+  }
+
+  func copyCaption(id captionId: String, label: String, duration capDuration: Double) {
+    let trimmed = label.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !trimmed.isEmpty else { return }
+    selected = nil
+    selectedCaptionId = captionId
+    let templateId = captionId.hasPrefix("cap-idx-") ? nil : captionId
+    clipboard = .caption(
+      CaptionClipboardItem(templateId: templateId, label: trimmed, duration: max(0.1, capDuration))
+    )
+    notify("Copied caption \"\(trimmed)\"", tone: .success)
+  }
+
+  func pasteCaption(_ item: CaptionClipboardItem, at targetTimelineTime: Double? = nil) {
+    guard !savingCaption else { return }
+    let timelineStart = max(0, targetTimelineTime ?? time)
+    let sourceStart = captionSourceTime(forTimeline: timelineStart)
+    savingCaption = true
+    perform { [self] in
+      defer { savingCaption = false }
+      let response = try await api.createCaption(
+        id: id,
+        label: item.label,
+        start: sourceStart,
+        duration: item.duration,
+        templateId: item.templateId
+      )
+      if response["beforeSnapshot"] != .null && response["afterSnapshot"] != .null {
+        pushUndo(.caption(before: response["beforeSnapshot"], after: response["afterSnapshot"]))
+      }
+      if response["timeline"] != .null {
+        detail["timeline"] = response["timeline"]
+      } else {
+        detail = try await api.get(route)
+      }
+      let newId = response["caption"]["id"].string
+      if !newId.isEmpty {
+        selected = nil
+        selectedCaptionId = newId
+      }
+      refresh += 1
+      seek(min(duration, timelineStart + item.duration), clear: false)
+      notify(
+        "Pasted caption at \(TimelineZoom.formatRulerTime(timelineStart, showMilliseconds: true))",
+        tone: .success
+      )
+    }
+  }
+
+  func duplicateCaption(id captionId: String, label: String, start: Double, duration capDuration: Double) {
+    let trimmed = label.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !trimmed.isEmpty else { return }
+    let item = CaptionClipboardItem(
+      templateId: captionId.hasPrefix("cap-idx-") ? nil : captionId,
+      label: trimmed,
+      duration: max(0.1, capDuration)
+    )
+    clipboard = .caption(item)
+    pasteCaption(item, at: start + max(0.05, capDuration))
   }
 
   func copyClip(id: String, lane targetLane: Lane) {
@@ -484,13 +655,20 @@ final class VideoStudioViewModel {
       notify("Select a clip on the timeline to copy.", tone: .info)
       return
     }
+    selectedCaptionId = nil
     selected = id
     lane = targetLane
-    clipboard = item
+    clipboard = .clip(item)
     notify("Copied \(targetLane.rawValue.lowercased()) clip (\(String(format: "%.2fs", item.clip.duration)))", tone: .success)
   }
 
   func copySelectedClip() {
+    if let capId = selectedCaptionId,
+      let block = blocks("captions").first(where: { $0["id"].string == capId })
+    {
+      copyCaption(id: capId, label: block["label"].string, duration: block["duration"].double)
+      return
+    }
     if let selected {
       copyClip(id: selected, lane: lane)
       return
@@ -499,30 +677,45 @@ final class VideoStudioViewModel {
       copyClip(id: clip.id, lane: .video)
       return
     }
-    notify("Select a clip on the timeline to copy.", tone: .info)
+    notify("Select a clip or caption on the timeline to copy.", tone: .info)
   }
 
   func pasteFromClipboard(at targetTime: Double? = nil) {
-    guard let item = clipboard else {
+    guard let entry = clipboard else {
       notify("Nothing copied yet.", tone: .info)
       return
     }
-    let at = max(0, targetTime ?? time)
-    let pasted = nle.pasteClip(item, at: at, ripple: ripple)
-    let targetLane = Lane(item.lane)
-    lane = targetLane
-    selected = pasted.id
-    seek(min(duration, pasted.timelineEnd), clear: false)
-    notify("Pasted \(targetLane.rawValue.lowercased()) clip at \(TimelineZoom.formatRulerTime(pasted.timelineStart, showMilliseconds: true))", tone: .success)
+    switch entry {
+    case .caption(let item):
+      pasteCaption(item, at: targetTime)
+    case .clip(let item):
+      let at = max(0, targetTime ?? time)
+      let pasted = nle.pasteClip(item, at: at, ripple: ripple)
+      let targetLane = Lane(item.lane)
+      selectedCaptionId = nil
+      lane = targetLane
+      selected = pasted.id
+      seek(min(duration, pasted.timelineEnd), clear: false)
+      notify("Pasted \(targetLane.rawValue.lowercased()) clip at \(TimelineZoom.formatRulerTime(pasted.timelineStart, showMilliseconds: true))", tone: .success)
+    }
   }
 
   func duplicateClip(id: String, lane targetLane: Lane) {
     guard let item = nle.copyClip(lane: targetLane.clipboardLane, id: id) else { return }
-    clipboard = item
+    clipboard = .clip(item)
     pasteFromClipboard(at: item.clip.timelineEnd)
   }
 
   func duplicateSelectedClip() {
+    if let capId = selectedCaptionId,
+      let block = blocks("captions").first(where: { $0["id"].string == capId })
+    {
+      duplicateCaption(
+        id: capId, label: block["label"].string,
+        start: block["start"].double, duration: block["duration"].double
+      )
+      return
+    }
     if let selected {
       duplicateClip(id: selected, lane: lane)
       return
@@ -531,10 +724,14 @@ final class VideoStudioViewModel {
       duplicateClip(id: clip.id, lane: .video)
       return
     }
-    notify("Select a clip on the timeline to duplicate.", tone: .info)
+    notify("Select a clip or caption on the timeline to duplicate.", tone: .info)
   }
 
   func deleteSelectedClip() {
+    if let capId = selectedCaptionId {
+      deleteCaption(id: capId) { [weak self] in self?.selectedCaptionId = nil }
+      return
+    }
     guard let selected else { return }
     if lane == .video && nle.videoClips.count == 1 {
       notify("Keep at least one video segment.", tone: .error)
@@ -639,6 +836,9 @@ final class VideoStudioViewModel {
       defer { savingCaption = false }
       let response = try await api.updateCaption(
         id: id, captionId: captionId, label: trimmed, start: start, duration: duration)
+      if response["beforeSnapshot"] != .null && response["afterSnapshot"] != .null {
+        pushUndo(.caption(before: response["beforeSnapshot"], after: response["afterSnapshot"]))
+      }
       if response["timeline"] != .null {
         detail["timeline"] = response["timeline"]
       } else {
@@ -657,11 +857,15 @@ final class VideoStudioViewModel {
     perform { [self] in
       defer { savingCaption = false }
       let response = try await api.deleteCaption(id: id, captionId: captionId)
+      if response["beforeSnapshot"] != .null && response["afterSnapshot"] != .null {
+        pushUndo(.caption(before: response["beforeSnapshot"], after: response["afterSnapshot"]))
+      }
       if response["timeline"] != .null {
         detail["timeline"] = response["timeline"]
       } else {
         detail = try await api.get(route)
       }
+      if selectedCaptionId == captionId { selectedCaptionId = nil }
       refresh += 1
       status = ""
       notify("Caption deleted", tone: .info)

@@ -29,7 +29,14 @@ import {
   stopActiveRun,
 } from "../agents/cli-bridge";
 import { importAudio, saveNLEState, transcribe } from "../video/nle";
-import { deleteCaptionBlock, updateCaptionBlock } from "../video/captions";
+import {
+  createCaptionBlock,
+  deleteCaptionBlock,
+  readCaptionSnapshot,
+  restoreCaptionSnapshot,
+  updateCaptionBlock,
+  type CaptionSnapshot,
+} from "../video/captions";
 import { EDITS_DIR } from "../paths";
 import { isInside, moveToTrash } from "../video/trash";
 import { appendChat, loadChat } from "../agents/chat-log";
@@ -486,6 +493,48 @@ editsRoutes.post("/:id/transcribe", async (c) => {
   }
 });
 
+editsRoutes.post("/:id/captions", async (c) => {
+  const row = await getEditRow(c.req.param("id"));
+  if (!row) return c.json({ error: "Edit not found" }, 404);
+  const projectDir = String(row.project_dir);
+  const body = await c.req.json().catch(() => ({}));
+  try {
+    const beforeSnapshot = readCaptionSnapshot(projectDir);
+    const caption = createCaptionBlock(projectDir, {
+      label: String(body.label ?? ""),
+      start: typeof body.start === "number" && Number.isFinite(body.start) ? body.start : 0,
+      duration: typeof body.duration === "number" && Number.isFinite(body.duration) ? body.duration : 0.8,
+      templateId: typeof body.templateId === "string" ? body.templateId : undefined,
+    });
+    const afterSnapshot = readCaptionSnapshot(projectDir);
+    const timeline = await buildTimelineData(projectDir);
+    return c.json({ ok: true, caption, beforeSnapshot, afterSnapshot, timeline });
+  } catch (error) {
+    return c.json({ error: error instanceof Error ? error.message : "Could not create caption." }, 400);
+  }
+});
+
+editsRoutes.put("/:id/captions/snapshot", async (c) => {
+  const row = await getEditRow(c.req.param("id"));
+  if (!row) return c.json({ error: "Edit not found" }, 404);
+  const projectDir = String(row.project_dir);
+  const body = (await c.req.json().catch(() => ({}))) as Partial<CaptionSnapshot>;
+  if (
+    (body.kind !== "inline-caps" && body.kind !== "plan-caps" && body.kind !== "words") ||
+    typeof body.raw !== "string"
+  ) {
+    return c.json({ error: "Invalid caption snapshot." }, 400);
+  }
+  try {
+    const restored = restoreCaptionSnapshot(projectDir, { kind: body.kind, raw: body.raw });
+    if (!restored) return c.json({ error: "Could not restore caption snapshot." }, 400);
+    const timeline = await buildTimelineData(projectDir);
+    return c.json({ ok: true, timeline });
+  } catch (error) {
+    return c.json({ error: error instanceof Error ? error.message : "Could not restore caption snapshot." }, 400);
+  }
+});
+
 editsRoutes.patch("/:id/captions/:captionId", async (c) => {
   const row = await getEditRow(c.req.param("id"));
   if (!row) return c.json({ error: "Edit not found" }, 404);
@@ -493,13 +542,15 @@ editsRoutes.patch("/:id/captions/:captionId", async (c) => {
   const captionId = decodeURIComponent(c.req.param("captionId"));
   const body = await c.req.json().catch(() => ({}));
   try {
+    const beforeSnapshot = readCaptionSnapshot(projectDir);
     const caption = updateCaptionBlock(projectDir, captionId, {
       label: String(body.label ?? ""),
       start: typeof body.start === "number" && Number.isFinite(body.start) ? body.start : undefined,
       duration: typeof body.duration === "number" && Number.isFinite(body.duration) ? body.duration : undefined,
     });
+    const afterSnapshot = readCaptionSnapshot(projectDir);
     const timeline = await buildTimelineData(projectDir);
-    return c.json({ ok: true, caption, timeline });
+    return c.json({ ok: true, caption, beforeSnapshot, afterSnapshot, timeline });
   } catch (error) {
     return c.json({ error: error instanceof Error ? error.message : "Could not update caption." }, 400);
   }
@@ -510,9 +561,11 @@ editsRoutes.delete("/:id/captions/:captionId", async (c) => {
   if (!row) return c.json({ error: "Edit not found" }, 404);
   const projectDir = String(row.project_dir);
   const captionId = decodeURIComponent(c.req.param("captionId"));
+  const beforeSnapshot = readCaptionSnapshot(projectDir);
   if (!deleteCaptionBlock(projectDir, captionId)) {
     return c.json({ error: "Caption not found" }, 404);
   }
+  const afterSnapshot = readCaptionSnapshot(projectDir);
   const timeline = await buildTimelineData(projectDir);
-  return c.json({ ok: true, timeline });
+  return c.json({ ok: true, beforeSnapshot, afterSnapshot, timeline });
 });
