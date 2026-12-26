@@ -243,22 +243,21 @@ struct DeskPage<Content: View>: View {
 
 extension View {
   func sessionFeedback(_ session: ModuleSession) -> some View {
-    overlay(alignment: session.ready ? .bottom : .center) {
+    overlay(alignment: session.ready ? .top : .center) {
       if let error = session.error {
-        HStack(spacing: DeskUI.gap) {
-          Image(systemName: "exclamationmark.triangle")
-          Text(error).textSelection(.enabled).lineLimit(4).help(error)
-          if session.ready {
-            Button("Dismiss") { session.error = nil }
-          } else {
-            Button("Retry") { session.retry() }
-          }
-        }.padding(DeskUI.panel)
-          .background(.regularMaterial, in: DeskUI.surface)
-          .overlay(DeskUI.surface.strokeBorder(.primary.opacity(0.12)))
-          .padding(DeskUI.section)
+        ToastBanner(
+          message: error,
+          tone: .error,
+          actionTitle: session.ready ? nil : "Retry",
+          action: session.ready ? nil : { session.retry() },
+          onDismiss: session.ready ? { session.error = nil } : nil
+        )
+        .padding(.top, session.ready ? 14 : 0)
+        .padding(.horizontal, DeskUI.section)
+        .transition(.move(edge: .top).combined(with: .opacity))
       }
     }
+    .animation(.spring(duration: 0.24, bounce: 0.12), value: session.error)
   }
 
   func insetPanel() -> some View {

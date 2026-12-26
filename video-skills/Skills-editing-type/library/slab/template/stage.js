@@ -29,8 +29,9 @@ const GLYPHS = {
 /** Width of every word at 1 px font size, measured once in the real font. */
 function measure(root, blocks) {
   const line = el(root, 'measure');
+  const k = root.getBoundingClientRect().width / W || 1;
   const probes = blocks.flatMap((b) => wordsOf(b).map((w) => ({ w, d: el(line, look(w, b), {}, w.text) })));
-  for (const { w, d } of probes) w.wide = (d.getBoundingClientRect().width / 100) * (w.bold ? BOLD : 1);
+  for (const { w, d } of probes) w.wide = (d.getBoundingClientRect().width / (100 * k)) * (w.bold ? BOLD : 1);
   line.remove();
 }
 const look = (w, block) => `w${w.bold ? ' b' : ''}${w.italic ? ' i' : ''}${w.label ? ' on-label' : ''}${block.medium ? ' m' : ''}${block.type === 'title' ? ' title' : ''}`;

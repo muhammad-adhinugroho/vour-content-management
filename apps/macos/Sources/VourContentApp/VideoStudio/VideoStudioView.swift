@@ -55,6 +55,7 @@ struct VideoStudioView: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var loadAttempt = 0
   @State private var confirmDelete = false
+  @State private var confirmUnsavedBack = false
   @State private var showProgress = true
   @State private var showInspector = true
   @State private var showFormatPopover = false
@@ -99,22 +100,42 @@ struct VideoStudioView: View {
           "\"\(studio.detail["edit"]["title"].string)\" and its project folder move to the Trash. You can restore them from Finder."
         )
       }
+      .confirmationDialog(
+        "Unsaved draft changes", isPresented: $confirmUnsavedBack, titleVisibility: .visible
+      ) {
+        Button("Save & Leave") {
+          studio.saveDraft { desk.back() }
+        }
+        Button("Discard Draft", role: .destructive) {
+          studio.discardDraft()
+          desk.back()
+        }
+        Button("Cancel", role: .cancel) {}
+      } message: {
+        Text("Your timeline edits are currently in draft. Save them before leaving or discard them?")
+      }
+      .overlay(alignment: .top) {
+        if let toast = studio.toast {
+          ToastBanner(
+            message: toast.message,
+            tone: toast.tone,
+            onDismiss: { studio.dismissToast() }
+          )
+          .padding(.top, DeskUI.toolbarHeight + 6)
+          .padding(.horizontal, DeskUI.panel)
+          .transition(.move(edge: .top).combined(with: .opacity))
+        }
+      }
+      .animation(
+        reduceMotion ? nil : .spring(duration: 0.24, bounce: 0.12),
+        value: studio.toast?.id
+      )
       .onReceive(NotificationCenter.default.publisher(for: .studioCommand)) { event in
         if studio.saved != nil, let name = event.object as? String { studio.command(name) }
       }
   }
 
   @ViewBuilder private var workspace: some View {
-    if !studio.status.isEmpty || !studio.playbackError.isEmpty {
-      HStack {
-        Text(
-          [studio.status, studio.playbackError].filter { value in !value.isEmpty }.joined(
-            separator: " · ")
-        )
-        .lineLimit(3).textSelection(.enabled)
-        Spacer()
-      }
-    }
     HStack(spacing: DeskUI.gap) {
       if showProgress {
         progress.studioPane().frame(width: 196)
@@ -192,7 +213,11 @@ struct VideoStudioView: View {
       .accessibilityLabel("Toggle progress sidebar")
 
       Button {
-        desk.back()
+        if studio.hasUnsavedDraft {
+          confirmUnsavedBack = true
+        } else {
+          desk.back()
+        }
       } label: {
         Image(systemName: "arrow.left")
       }
@@ -203,6 +228,21 @@ struct VideoStudioView: View {
       HStack(spacing: DeskUI.compact) {
         VourLogo(size: 18)
         EditableTitle(title: studio.detail["edit"]["title"].string) { studio.rename(to: $0) }
+        if studio.hasUnsavedDraft {
+          HStack(spacing: 5) {
+            Circle()
+              .fill(colors.warn)
+              .frame(width: 6, height: 6)
+            Text("Draft")
+              .font(.system(size: 11, weight: .semibold))
+              .foregroundStyle(colors.fg)
+          }
+          .padding(.horizontal, 8)
+          .padding(.vertical, 3)
+          .background(colors.elevated, in: Capsule())
+          .overlay(Capsule().strokeBorder(colors.warn.opacity(0.45)))
+          .help("Unsaved changes — press ⌘S or click Save to save")
+        }
       }
       .padding(.leading, 4)
 
@@ -239,6 +279,11 @@ struct VideoStudioView: View {
         .help("More actions")
         .accessibilityLabel("More actions")
         .deskPopover(isPresented: $showMorePopover) { morePopover }
+
+        Button(studio.savingDraft ? "Saving…" : "Save") { studio.saveDraft() }
+          .toolbarButton(active: studio.hasUnsavedDraft)
+          .disabled(studio.saved == nil || !studio.hasUnsavedDraft || studio.savingDraft)
+          .help(studio.hasUnsavedDraft ? "Save draft changes (⌘S)" : "All changes saved")
 
         Button("Export") { studio.exportDual() }
           .toolbarButton(prominent: true)
@@ -640,10 +685,19 @@ struct VideoStudioView: View {
                 Slider(value: $clip.fadeIn, in: 0...max(0.1, clip.duration)) { Text("Fade in") }
                 Slider(value: $clip.fadeOut, in: 0...max(0.1, clip.duration)) { Text("Fade out") }
               }
-              Button("Remove") {
-                studio.lane = lane
-                studio.selected = clip.id
-                studio.deleteSelectedClip()
+              HStack {
+                Button("Copy") {
+                  studio.copyClip(id: clip.id, lane: lane)
+                }
+                Button("Duplicate") {
+                  studio.duplicateClip(id: clip.id, lane: lane)
+                }
+                Spacer()
+                Button("Remove") {
+                  studio.lane = lane
+                  studio.selected = clip.id
+                  studio.deleteSelectedClip()
+                }
               }
             }.padding(DeskUI.gap).background(colors.card, in: DeskUI.control)
           }

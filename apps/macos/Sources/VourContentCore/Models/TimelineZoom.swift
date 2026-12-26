@@ -84,3 +84,71 @@ public enum TimelineZoom {
         return String(format: "%02d:%02d.%03d", mins, secs, ms)
     }
 }
+
+public struct FilmstripTile: Equatable, Sendable {
+    public let index: Int
+    public let x: Double
+    public let width: Double
+    public let frameIndex: Int
+
+    public init(index: Int, x: Double, width: Double, frameIndex: Int) {
+        self.index = index
+        self.x = x
+        self.width = width
+        self.frameIndex = frameIndex
+    }
+}
+
+public enum FilmstripLayout {
+    /// Constant tile width matching the video's aspect ratio at the lane height.
+    /// Zooming out or stretching the timeline adds more tiles rather than stretching thumbnails.
+    public static func tileWidth(
+        laneHeight: Double, videoWidth: Double, videoHeight: Double
+    ) -> Double {
+        let h = max(16.0, laneHeight)
+        let aspect = (videoWidth > 0 && videoHeight > 0) ? (videoWidth / videoHeight) : (9.0 / 16.0)
+        return min(84.0, max(24.0, h * aspect))
+    }
+
+    /// Computes only the filmstrip tiles intersecting [visibleMinX, visibleMaxX] in clip-local space.
+    public static func visibleTiles(
+        clipWidth: Double,
+        laneHeight: Double,
+        videoWidth: Double,
+        videoHeight: Double,
+        sourceIn: Double,
+        sourceOut: Double,
+        mediaDuration: Double,
+        frameCount: Int,
+        visibleMinX: Double,
+        visibleMaxX: Double,
+        overscan: Int = 2
+    ) -> (tileWidth: Double, tiles: [FilmstripTile]) {
+        let tileW = tileWidth(laneHeight: laneHeight, videoWidth: videoWidth, videoHeight: videoHeight)
+        guard clipWidth > 0, frameCount > 0 else { return (tileW, []) }
+        let clampedMin = max(0, visibleMinX)
+        let clampedMax = min(clipWidth, visibleMaxX)
+        guard clampedMax > clampedMin else { return (tileW, []) }
+
+        let totalTiles = max(1, Int(ceil(clipWidth / tileW)))
+        let first = max(0, Int(floor(clampedMin / tileW)) - overscan)
+        let last = min(totalTiles - 1, Int(ceil(clampedMax / tileW)) + overscan)
+        guard first <= last else { return (tileW, []) }
+
+        let clipSpan = max(0, sourceOut - sourceIn)
+        let safeDuration = max(0.001, mediaDuration)
+        var result: [FilmstripTile] = []
+        result.reserveCapacity(last - first + 1)
+
+        for i in first...last {
+            let x = Double(i) * tileW
+            let centerX = x + tileW * 0.5
+            let u = min(1.0, max(0.0, centerX / clipWidth))
+            let sourceTime = sourceIn + u * clipSpan
+            let rawIdx = Int(floor((sourceTime / safeDuration) * Double(frameCount)))
+            let frameIdx = min(frameCount - 1, max(0, rawIdx))
+            result.append(FilmstripTile(index: i, x: x, width: tileW, frameIndex: frameIdx))
+        }
+        return (tileW, result)
+    }
+}

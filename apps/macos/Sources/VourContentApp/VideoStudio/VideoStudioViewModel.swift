@@ -16,6 +16,22 @@ enum Lane: String, CaseIterable {
     case .sfx: \.sfxClips
     }
   }
+  var clipboardLane: NLEClipboardLane {
+    switch self {
+    case .video: .video
+    case .voice: .voice
+    case .music: .music
+    case .sfx: .sfx
+    }
+  }
+  init(_ clipboardLane: NLEClipboardLane) {
+    switch clipboardLane {
+    case .video: self = .video
+    case .voice: self = .voice
+    case .music: self = .music
+    case .sfx: self = .sfx
+    }
+  }
 }
 
 @MainActor @Observable
@@ -27,15 +43,24 @@ final class VideoStudioViewModel {
   var nle = NLEState()
   var saved: NLEState?
   var status = ""
+  struct ToastItem: Equatable, Identifiable {
+    let id = UUID()
+    let message: String
+    let tone: ToastTone
+  }
+  var toast: ToastItem?
+  var history = NLEHistory()
   var loadingEdit = true
   var loadingEffects = false
   var transcribing = false
   var approving = false
+  var savingDraft = false
   var uploading: String?
   var preparingPreview = false
   var playbackError = ""
   var selected: String?
   var lane = Lane.video
+  var clipboard: NLEClipboardItem?
   var ripple = true
   var time = 0.0
   var zoom = 1.0
@@ -59,6 +84,7 @@ final class VideoStudioViewModel {
   var recording = false
   var savingCaption = false
   var refresh = 0
+  var filmstripImages: [String: NSImage] = [:]
   let player = AVPlayer()
   let audition = AVPlayer()
   let mic = MicRecorderService()
@@ -66,8 +92,10 @@ final class VideoStudioViewModel {
   let activeBridge = CompositionBridge()
   private var observer: Any?
   private var builder: Task<Void, Never>?
-  private var debounce: Task<Void, Never>?
   private var pending: Task<Void, Error>?
+  private var toastTask: Task<Void, Never>?
+  private var lastCommittedNLE: NLEState?
+  private var lastContinuousEditAt = Date.distantPast
   private var recordStart = 0.0
   private var sourceLengths: [String: Double] = [:]
 
@@ -98,10 +126,67 @@ final class VideoStudioViewModel {
   }
   var scrubber: Binding<Double> { Binding(get: { self.time }, set: { t in self.seek(t) }) }
   var sourceTime: Double? { nle.timelineToSourceTime(min(time, duration - 0.0001))?.sourceTime }
+  var filmstripPaths: [String] { timeline["filmstrip"].array.map(\.string) }
+  var filmstripLoadKey: String { "\(directory.path)|\(refresh)|\(filmstripPaths.joined(separator: ","))" }
+
+  func loadFilmstripImages() async {
+    let paths = filmstripPaths
+    guard !paths.isEmpty else {
+      filmstripImages = [:]
+      return
+    }
+    let dir = directory
+    let baseURL = base
+    let mediaRoute = route
+    let loaded: [String: NSImage] = await Task.detached(priority: .userInitiated) {
+      var map: [String: NSImage] = [:]
+      map.reserveCapacity(paths.count)
+      for rel in paths {
+        if Task.isCancelled { return [:] }
+        let fileURL = dir.appending(path: rel)
+        if let image = NSImage(contentsOf: fileURL) {
+          map[rel] = image
+        } else {
+          let remote = baseURL.appending(path: mediaRoute + "/media/" + rel)
+          if let (data, _) = try? await URLSession.shared.data(from: remote),
+             let image = NSImage(data: data) {
+            map[rel] = image
+          }
+        }
+      }
+      return map
+    }.value
+    guard !Task.isCancelled else { return }
+    filmstripImages = loaded
+  }
+
+  var hasUnsavedDraft: Bool { saved != nil && saved != nle }
+
+  func notify(_ message: String, tone: ToastTone = .info, duration seconds: Double? = nil) {
+    let trimmed = message.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !trimmed.isEmpty else { return }
+    let item = ToastItem(message: trimmed, tone: tone)
+    toast = item
+    toastTask?.cancel()
+    let delay = seconds ?? (tone == .error ? 5.0 : 2.8)
+    toastTask = Task { [weak self] in
+      try? await Task.sleep(for: .seconds(delay))
+      guard !Task.isCancelled, let self, self.toast?.id == item.id else { return }
+      self.toast = nil
+    }
+  }
+
+  func dismissToast() {
+    toastTask?.cancel()
+    toast = nil
+  }
 
   func perform(_ action: @escaping @MainActor () async throws -> Void) {
     Task {
-      do { try await action() } catch { status = error.localizedDescription }
+      do { try await action() } catch {
+        status = error.localizedDescription
+        notify(error.localizedDescription, tone: .error)
+      }
     }
   }
 
@@ -118,6 +203,8 @@ final class VideoStudioViewModel {
       if run != .null { lastSteps = run["steps"] }
       nle = try await api.fetchNLE(id: id)
       try Task.checkCancellation()
+      history.clear()
+      lastCommittedNLE = nle
       saved = nle
       loadingEdit = false
       live = !entry.isEmpty
@@ -144,6 +231,8 @@ final class VideoStudioViewModel {
             if self.nle.videoClips.isEmpty {
               let seeded = try await self.api.fetchNLE(id: self.id)
               if !seeded.videoClips.isEmpty {
+                self.history.clear()
+                self.lastCommittedNLE = seeded
                 self.saved = seeded
                 self.nle = seeded
               }
@@ -172,8 +261,25 @@ final class VideoStudioViewModel {
       self.observer = nil
     }
     builder?.cancel()
-    debounce?.cancel()
-    if saved != nil && saved != nle { perform { try await self.persist() } }
+    toastTask?.cancel()
+  }
+
+  private func isContinuousSliderEdit(from prev: NLEState, to next: NLEState) -> Bool {
+    guard prev.aspectRatio == next.aspectRatio,
+      prev.autoDuckMusic == next.autoDuckMusic,
+      prev.videoClips == next.videoClips
+    else { return false }
+    func sameStructure(_ a: [NLEClip], _ b: [NLEClip]) -> Bool {
+      guard a.count == b.count else { return false }
+      return zip(a, b).allSatisfy { x, y in
+        x.id == y.id && x.source == y.source && x.sourceIn == y.sourceIn
+          && x.sourceOut == y.sourceOut && x.timelineStart == y.timelineStart
+          && x.muted == y.muted
+      }
+    }
+    return sameStructure(prev.voiceClips, next.voiceClips)
+      && sameStructure(prev.musicClips, next.musicClips)
+      && sameStructure(prev.sfxClips, next.sfxClips)
   }
 
   func changed() {
@@ -183,15 +289,76 @@ final class VideoStudioViewModel {
         sourceLengths[clip.source] = max(sourceLengths[clip.source] ?? 0, clip.sourceOut)
       }
     }
-    debounce?.cancel()
-    rebuild()
-    guard saved != nle || pending != nil else { return }
-    debounce = Task {
-      do {
-        try await Task.sleep(for: .milliseconds(350))
-        try await persist()
-      } catch is CancellationError {} catch { status = error.localizedDescription }
+    if let prev = lastCommittedNLE, prev != nle {
+      let now = Date()
+      let coalesce = isContinuousSliderEdit(from: prev, to: nle)
+        && now.timeIntervalSince(lastContinuousEditAt) < 0.6
+      if !coalesce {
+        history.record(prev)
+      }
+      if isContinuousSliderEdit(from: prev, to: nle) {
+        lastContinuousEditAt = now
+      } else {
+        lastContinuousEditAt = .distantPast
+      }
+      lastCommittedNLE = nle
     }
+    rebuild()
+  }
+
+  func saveDraft(onSaved: (@MainActor () -> Void)? = nil) {
+    guard saved != nil else { return }
+    guard hasUnsavedDraft else {
+      notify("All changes are already saved", tone: .info)
+      onSaved?()
+      return
+    }
+    guard !savingDraft else { return }
+    savingDraft = true
+    perform { [self] in
+      defer { savingDraft = false }
+      try await persist()
+      notify("Saved timeline", tone: .success)
+      onSaved?()
+    }
+  }
+
+  func discardDraft() {
+    guard let saved else { return }
+    history.clear()
+    lastCommittedNLE = saved
+    nle = saved
+    selected = nil
+    seek(min(time, duration), clear: false)
+    notify("Reverted to last saved version", tone: .info)
+  }
+
+  func undo() {
+    guard let previous = history.undo(current: nle) else {
+      notify("Nothing to undo", tone: .info)
+      return
+    }
+    lastCommittedNLE = previous
+    nle = previous
+    if let sel = selected, !nle[keyPath: lane.path].contains(where: { $0.id == sel }) {
+      selected = nil
+    }
+    seek(min(time, duration), clear: false)
+    notify("Undid last change", tone: .info)
+  }
+
+  func redo() {
+    guard let next = history.redo(current: nle) else {
+      notify("Nothing to redo", tone: .info)
+      return
+    }
+    lastCommittedNLE = next
+    nle = next
+    if let sel = selected, !nle[keyPath: lane.path].contains(where: { $0.id == sel }) {
+      selected = nil
+    }
+    seek(min(time, duration), clear: false)
+    notify("Redid change", tone: .info)
   }
 
   // Serialize writes so a slow PUT cannot replace a newer edit.
@@ -241,7 +408,10 @@ final class VideoStudioViewModel {
         seek(time, clear: false)
         if playing { player.rate = speed }
       } catch {
-        if !Task.isCancelled { playbackError = error.localizedDescription }
+        if !Task.isCancelled {
+          playbackError = error.localizedDescription
+          notify(error.localizedDescription, tone: .error)
+        }
       }
     }
   }
@@ -277,6 +447,12 @@ final class VideoStudioViewModel {
       drawing.toggle()
       inspector = "Chat"
     case "split": splitAtPlayhead()
+    case "copy": copySelectedClip()
+    case "paste": pasteFromClipboard()
+    case "duplicate": duplicateSelectedClip()
+    case "undo": undo()
+    case "redo": redo()
+    case "save": saveDraft()
     case "delete": deleteSelectedClip()
     case "fullscreen": fullscreen.toggle(self)
     case "zoomIn": zoom = TimelineZoom.stepIn(from: zoom)
@@ -293,14 +469,78 @@ final class VideoStudioViewModel {
       success = nle.splitVideoClip(at: time)
       selected = nle.timelineToSourceTime(time)?.clip.id
     }
-    status = success ? "" : "Leave at least 0.10 s on each side of the cut."
+    if success {
+      notify("Split clip at \(TimelineZoom.formatRulerTime(time, showMilliseconds: true))", tone: .info)
+    } else {
+      notify("Leave at least 0.10 s on each side of the cut.", tone: .error)
+    }
   }
+  var canCopyClip: Bool {
+    selected != nil || nle.timelineToSourceTime(min(time, max(0, duration - 0.0001))) != nil
+  }
+
+  func copyClip(id: String, lane targetLane: Lane) {
+    guard let item = nle.copyClip(lane: targetLane.clipboardLane, id: id) else {
+      notify("Select a clip on the timeline to copy.", tone: .info)
+      return
+    }
+    selected = id
+    lane = targetLane
+    clipboard = item
+    notify("Copied \(targetLane.rawValue.lowercased()) clip (\(String(format: "%.2fs", item.clip.duration)))", tone: .success)
+  }
+
+  func copySelectedClip() {
+    if let selected {
+      copyClip(id: selected, lane: lane)
+      return
+    }
+    if let clip = nle.timelineToSourceTime(min(time, max(0, duration - 0.0001)))?.clip {
+      copyClip(id: clip.id, lane: .video)
+      return
+    }
+    notify("Select a clip on the timeline to copy.", tone: .info)
+  }
+
+  func pasteFromClipboard(at targetTime: Double? = nil) {
+    guard let item = clipboard else {
+      notify("Nothing copied yet.", tone: .info)
+      return
+    }
+    let at = max(0, targetTime ?? time)
+    let pasted = nle.pasteClip(item, at: at, ripple: ripple)
+    let targetLane = Lane(item.lane)
+    lane = targetLane
+    selected = pasted.id
+    seek(min(duration, pasted.timelineEnd), clear: false)
+    notify("Pasted \(targetLane.rawValue.lowercased()) clip at \(TimelineZoom.formatRulerTime(pasted.timelineStart, showMilliseconds: true))", tone: .success)
+  }
+
+  func duplicateClip(id: String, lane targetLane: Lane) {
+    guard let item = nle.copyClip(lane: targetLane.clipboardLane, id: id) else { return }
+    clipboard = item
+    pasteFromClipboard(at: item.clip.timelineEnd)
+  }
+
+  func duplicateSelectedClip() {
+    if let selected {
+      duplicateClip(id: selected, lane: lane)
+      return
+    }
+    if let clip = nle.timelineToSourceTime(min(time, max(0, duration - 0.0001)))?.clip {
+      duplicateClip(id: clip.id, lane: .video)
+      return
+    }
+    notify("Select a clip on the timeline to duplicate.", tone: .info)
+  }
+
   func deleteSelectedClip() {
     guard let selected else { return }
     if lane == .video && nle.videoClips.count == 1 {
-      status = "Keep at least one video segment."
+      notify("Keep at least one video segment.", tone: .error)
       return
     }
+    let deletedLane = lane
     if lane == .video {
       nle.deleteVideoClip(id: selected, ripple: ripple)
     } else {
@@ -308,6 +548,7 @@ final class VideoStudioViewModel {
     }
     self.selected = nil
     lane = .video
+    notify("Deleted \(deletedLane.rawValue.lowercased()) clip", tone: .info)
   }
   func trim(_ clip: NLEClip, lane: Lane, start: Bool, delta: Double) {
     let limit = max(clip.sourceOut, sourceLengths[clip.source] ?? 0)
@@ -347,7 +588,7 @@ final class VideoStudioViewModel {
     } else {
       perform { [self] in
         guard await AVCaptureDevice.requestAccess(for: .audio) else {
-          status = "Allow the microphone in System Settings."
+          notify("Allow the microphone in System Settings.", tone: .error)
           return
         }
         recordStart = time
@@ -368,7 +609,7 @@ final class VideoStudioViewModel {
     perform { [self] in
       let length = try await AVURLAsset(url: url).load(.duration).seconds
       guard length.isFinite && length > 0 else {
-        status = "Unable to read effect duration."
+        notify("Unable to read effect duration.", tone: .error)
         return
       }
       nle.sfxClips.append(
@@ -383,7 +624,7 @@ final class VideoStudioViewModel {
       try await persist()
       let result = try await api.post(route + "/transcribe")
       detail = try await api.get(route)
-      status = "Transcribed \(result["wordCount"].int) words"
+      notify("Transcribed \(result["wordCount"].int) words", tone: .success)
     }
   }
 
@@ -405,6 +646,7 @@ final class VideoStudioViewModel {
       }
       refresh += 1
       status = ""
+      notify("Caption updated", tone: .success)
       onSuccess()
     }
   }
@@ -422,6 +664,7 @@ final class VideoStudioViewModel {
       }
       refresh += 1
       status = ""
+      notify("Caption deleted", tone: .info)
       onSuccess()
     }
   }
@@ -479,7 +722,7 @@ final class VideoStudioViewModel {
         nle.videoClips[i].source = "out/render.mp4"
       }
       detail = try await api.get(route)
-      status = "Exported final.mp4 and final-wa.mp4"
+      notify("Exported final.mp4 and final-wa.mp4", tone: .success)
       NSWorkspace.shared.activateFileViewerSelecting([directory.appending(path: "out/final.mp4")])
     }
   }
@@ -491,7 +734,7 @@ final class VideoStudioViewModel {
       try await persist()
       _ = try await api.patch(route, ["status": "approved"])
       detail = try await api.get(route)
-      status = "Approved"
+      notify("Approved", tone: .success)
     }
   }
 

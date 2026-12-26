@@ -14,30 +14,63 @@ final class CompositionBridge: NSObject, WKNavigationDelegate {
   }
 
   func update(_ view: WKWebView, url: URL, time: Double?, fit: FitMode) {
+    let timeValue = time ?? 0
+    let visibleLiteral = time == nil ? "false" : "true"
+    let fitLiteral = fit == .fit ? "fit" : "fill"
     let next = """
       (() => {
-        const root = document.querySelector('[data-composition-id]');
-        if (!root) return;
-        document.body.style.margin = '0';
-        document.body.style.overflow = 'hidden';
-        document.body.style.background = 'black';
-        const w = +root.dataset.width || 1080, h = +root.dataset.height || 1920;
-        const scale = Math.\(fit == .fit ? "min" : "max")(innerWidth/w,innerHeight/h);
-        Object.assign(root.style,{position:'absolute',width:w+'px',height:h+'px',left:(innerWidth-w*scale)/2+'px',
-          top:(innerHeight-h*scale)/2+'px', transformOrigin:'0 0',transform:'scale('+scale+')',
-          visibility:'\(time == nil ? "hidden" : "visible")'});
-        document.querySelectorAll('video,audio').forEach(e=>e.muted=true);
-        // Storyboard is served directly in WKWebView without the HyperFrames player.
-        if (root.dataset.compositionId === 'storyboard' && window.__timelines?.storyboard) {
-          const seconds = \(time ?? 0);
-          window.__timelines.storyboard.seek(seconds);
-          const take = root.querySelector('#take');
-          if (take && Math.abs(take.currentTime - seconds) > 0.015) take.currentTime = seconds;
-          return;
-        }
-        const control = {source:'hf-parent',type:'control'};
-        window.postMessage({...control,action:'set-muted',muted:true},'*');
-        window.postMessage({...control,action:'seek',timeSeconds:\(time ?? 0),seekMode:'commit'},'*');
+        window.__vcmStage = { time: \(timeValue), visible: \(visibleLiteral), fit: '\(fitLiteral)' };
+        const apply = () => {
+          const cur = window.__vcmStage;
+          const root = document.querySelector('[data-composition-id]');
+          if (!root) return;
+          document.body.style.margin = '0';
+          document.body.style.overflow = 'hidden';
+          document.body.style.background = 'black';
+          const w = +root.dataset.width || 1080, h = +root.dataset.height || 1920;
+          // Keep the composition unscaled while async setup measures fonts/DOM (e.g. Slab captions).
+          if (window.__hfTimelinesBuilding) {
+            Object.assign(root.style, {
+              position: 'absolute', width: w + 'px', height: h + 'px',
+              left: '0px', top: '0px', transformOrigin: '0 0', transform: 'none',
+              visibility: 'hidden'
+            });
+            if (!window.__vcmWaitBound) {
+              window.__vcmWaitBound = true;
+              let done = false;
+              const finish = () => {
+                if (done) return;
+                if (window.__hfTimelinesBuilding) { requestAnimationFrame(finish); return; }
+                done = true;
+                window.__vcmWaitBound = false;
+                setTimeout(apply, 0);
+              };
+              window.addEventListener('hf-timelines-built', finish, { once: true });
+              requestAnimationFrame(finish);
+            }
+            return;
+          }
+          const scale = Math[cur.fit === 'fit' ? 'min' : 'max'](innerWidth / w, innerHeight / h);
+          Object.assign(root.style, {
+            position: 'absolute', width: w + 'px', height: h + 'px',
+            left: (innerWidth - w * scale) / 2 + 'px',
+            top: (innerHeight - h * scale) / 2 + 'px',
+            transformOrigin: '0 0', transform: 'scale(' + scale + ')',
+            visibility: cur.visible ? 'visible' : 'hidden'
+          });
+          document.querySelectorAll('video,audio').forEach(e => e.muted = true);
+          // Storyboard is served directly in WKWebView without the HyperFrames player.
+          if (root.dataset.compositionId === 'storyboard' && window.__timelines?.storyboard) {
+            window.__timelines.storyboard.seek(cur.time);
+            const take = root.querySelector('#take');
+            if (take && Math.abs(take.currentTime - cur.time) > 0.015) take.currentTime = cur.time;
+            return;
+          }
+          const control = { source: 'hf-parent', type: 'control' };
+          window.postMessage({ ...control, action: 'set-muted', muted: true }, '*');
+          window.postMessage({ ...control, action: 'seek', timeSeconds: cur.time, seekMode: 'commit' }, '*');
+        };
+        apply();
       })()
       """
     command = next

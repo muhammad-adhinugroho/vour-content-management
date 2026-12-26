@@ -10,8 +10,9 @@ struct NLETimelineView: View {
   @State private var pinchBaseZoom: Double?
   @State private var scrollPos = ScrollPosition(edge: .leading)
   @State private var viewportWidth: Double = 600
+  @State private var scrollOffsetX: Double = 0
   private let rows = ["Time", "Video", "Scenes", "Captions", "Voice", "Music & SFX", "Notes"]
-  private let heights: [Double] = [22, 38, 22, 26, 30, 40, 20]
+  private let heights: [Double] = [22, 44, 22, 26, 30, 40, 20]
 
   var body: some View {
     VStack(spacing: 8) {
@@ -34,16 +35,17 @@ struct NLETimelineView: View {
           let viewW = max(1, proxy.size.width)
           let width = max(viewW, viewW * studio.zoom)
           let scale = width / studio.duration
+          let visibleRange = scrollOffsetX...(scrollOffsetX + viewW)
           ScrollView(.horizontal) {
             VStack(spacing: 3) {
               ruler(width, scale)
-              lane(.video, scale, height: 38)
+              lane(.video, scale, height: 44, visibleRange: visibleRange)
               blocks("scenes", scale, height: 22)
               captionsLane(scale)
-              lane(.voice, scale, height: 30)
+              lane(.voice, scale, height: 30, visibleRange: visibleRange)
               VStack(spacing: 0) {
-                lane(.music, scale, height: 20)
-                lane(.sfx, scale, height: 20)
+                lane(.music, scale, height: 20, visibleRange: visibleRange)
+                lane(.sfx, scale, height: 20, visibleRange: visibleRange)
               }
               ZStack(alignment: .leading) {
                 Color.primary.opacity(0.04)
@@ -67,6 +69,11 @@ struct NLETimelineView: View {
             }.clipped()
           }
           .scrollPosition($scrollPos)
+          .onScrollGeometryChange(for: Double.self) { geo in
+            Double(max(0, geo.contentOffset.x))
+          } action: { _, newX in
+            scrollOffsetX = newX
+          }
           .simultaneousGesture(
             MagnifyGesture()
               .onChanged { value in
@@ -86,11 +93,13 @@ struct NLETimelineView: View {
             let newWidth = max(viewportWidth, viewportWidth * newZoom)
             let newScale = newWidth / studio.duration
             let targetX = max(0, min(newWidth - viewportWidth, studio.time * newScale - viewportWidth * 0.5))
+            scrollOffsetX = targetX
             scrollPos.scrollTo(x: targetX)
           }
-        }.frame(height: 226)
+        }.frame(height: 232)
       }
     }.buttonStyle(VCMPressableButtonStyle()).monospacedDigit()
+      .task(id: studio.filmstripLoadKey) { await studio.loadFilmstripImages() }
   }
 
   private func ruler(_ width: Double, _ scale: Double) -> some View {
@@ -178,12 +187,31 @@ struct NLETimelineView: View {
     }.frame(height: 26)
   }
 
-  private func lane(_ lane: Lane, _ scale: Double, height: Double) -> some View {
+  private func lane(
+    _ lane: Lane, _ scale: Double, height: Double, visibleRange: ClosedRange<Double>
+  ) -> some View {
     ZStack(alignment: .leading) {
-      Color.primary.opacity(0.04).onTapGesture { point in studio.seek(point.x / scale) }
+      Color.primary.opacity(0.04)
+        .onTapGesture { point in
+          NSApp.keyWindow?.makeFirstResponder(nil)
+          studio.seek(point.x / scale)
+        }
+        .contextMenu {
+          if let item = studio.clipboard {
+            Button {
+              studio.pasteFromClipboard()
+            } label: {
+              Label("Paste \(Lane(item.lane).rawValue) clip at Playhead", systemImage: "doc.on.clipboard")
+            }
+          }
+        }
       ForEach(studio.nle[keyPath: lane.path]) { clip in
-        TimelineSegment(studio: studio, clip: clip, lane: lane, scale: scale, height: height)
-          .offset(x: clip.timelineStart * scale)
+        TimelineSegment(
+          studio: studio, clip: clip, lane: lane, scale: scale, height: height,
+          visibleRange: visibleRange
+        )
+        .zIndex(studio.selected == clip.id && studio.lane == lane ? 1 : 0)
+        .offset(x: clip.timelineStart * scale)
       }
     }.frame(width: studio.duration * scale, height: height, alignment: .leading).clipped()
   }
@@ -225,7 +253,17 @@ struct NLETimelineView: View {
       }
       Text(studio.clock).font(.caption)
       Divider().frame(height: 16)
+      icon("arrow.uturn.backward", "Undo (⌘Z)", "undo").disabled(!studio.history.canUndo)
+      icon("arrow.uturn.forward", "Redo (⇧⌘Z)", "redo").disabled(!studio.history.canRedo)
+      Divider().frame(height: 16)
       icon("scissors", "Split (⌘B)", "split")
+      icon("doc.on.doc", "Copy selected clip (⌘C)", "copy").disabled(!studio.canCopyClip)
+      icon(
+        "doc.on.clipboard",
+        studio.clipboard.map { "Paste \(Lane($0.lane).rawValue) clip at playhead (⌘V)" }
+          ?? "Paste clip at playhead (⌘V)",
+        "paste"
+      ).disabled(studio.clipboard == nil)
       icon("trash", "Delete clip", "delete").disabled(studio.selected == nil)
       Toggle("Ripple", isOn: $studio.ripple)
     }.frame(height: 24)
@@ -337,40 +375,24 @@ private struct TimelineSegment: View {
   let clip: NLEClip
   let lane: Lane
   let scale, height: Double
+  let visibleRange: ClosedRange<Double>
   @State private var shift = 0.0
   private var width: Double {
     max(3, min(clip.duration, studio.duration - clip.timelineStart) * scale - 1)
   }
-  private var thumbnails: [JSON] {
-    let frames = studio.timeline["filmstrip"].array
-    guard !frames.isEmpty else { return [] }
-    let fps = Double(frames.count) / max(0.1, studio.timeline["duration"].double)
-    let start = min(frames.count - 1, Int(clip.sourceIn * fps))
-    let end = min(frames.count, max(start + 1, Int(ceil(clip.sourceOut * fps))))
-    return Array(frames[start..<end])
-  }
 
   var body: some View {
-    ZStack {
+    ZStack(alignment: .leading) {
       Rectangle().fill(.primary.opacity(clip.muted ? 0.04 : 0.14))
       if lane == .video {
-        HStack(spacing: 0) {
-          ForEach(thumbnails, id: \.self) { image in
-            AsyncImage(url: studio.base.appending(path: studio.route + "/media/" + image.string)) {
-              phase in
-              phase.image?.resizable().scaledToFill()
-            }.frame(
-              width: width / Double(max(1, thumbnails.count)),
-              height: height
-            ).clipped()
-          }
-        }
+        videoFilmstrip
       } else {
         waveform
         Text(
           lane == .voice ? "\(Int(clip.gain*100))%" : (clip.source as NSString).lastPathComponent
         )
         .font(.caption2).lineLimit(1)
+        .frame(maxWidth: .infinity)
       }
     }.frame(width: width, height: height).clipShape(DeskUI.clip)
       .overlay(
@@ -379,9 +401,44 @@ private struct TimelineSegment: View {
       )
       .contentShape(Rectangle())
       .onTapGesture { point in
+        NSApp.keyWindow?.makeFirstResponder(nil)
         studio.selected = clip.id
         studio.lane = lane
         studio.seek(clip.timelineStart + point.x / scale)
+      }
+      .contextMenu {
+        Button {
+          studio.copyClip(id: clip.id, lane: lane)
+        } label: {
+          Label("Copy \(lane.rawValue) clip", systemImage: "doc.on.doc")
+        }
+        Button {
+          studio.duplicateClip(id: clip.id, lane: lane)
+        } label: {
+          Label("Duplicate \(lane.rawValue) clip", systemImage: "plus.square.on.square")
+        }
+        if let item = studio.clipboard {
+          Button {
+            studio.pasteFromClipboard()
+          } label: {
+            Label("Paste \(Lane(item.lane).rawValue) clip at Playhead", systemImage: "doc.on.clipboard")
+          }
+        }
+        Divider()
+        Button {
+          studio.selected = clip.id
+          studio.lane = lane
+          studio.splitAtPlayhead()
+        } label: {
+          Label("Split at Playhead", systemImage: "scissors")
+        }
+        Button(role: .destructive) {
+          studio.selected = clip.id
+          studio.lane = lane
+          studio.deleteSelectedClip()
+        } label: {
+          Label("Delete", systemImage: "trash")
+        }
       }
       .gesture(
         DragGesture().onChanged { value in
@@ -398,6 +455,73 @@ private struct TimelineSegment: View {
       .overlay(alignment: .leading) { handle(true) }
       .overlay(alignment: .trailing) { handle(false) }
       .offset(x: shift)
+  }
+
+  @ViewBuilder private var videoFilmstrip: some View {
+    let paths = studio.filmstripPaths
+    let clipOriginX = clip.timelineStart * scale
+    let localMinX = max(0, visibleRange.lowerBound - clipOriginX)
+    let localMaxX = min(width, visibleRange.upperBound - clipOriginX)
+    let layout = FilmstripLayout.visibleTiles(
+      clipWidth: width,
+      laneHeight: height,
+      videoWidth: studio.timeline["width"].double,
+      videoHeight: studio.timeline["height"].double,
+      sourceIn: clip.sourceIn,
+      sourceOut: clip.sourceOut,
+      mediaDuration: max(0.1, studio.timeline["duration"].double),
+      frameCount: paths.count,
+      visibleMinX: localMinX,
+      visibleMaxX: localMaxX
+    )
+    if let first = layout.tiles.first, let last = layout.tiles.last {
+      let sliceOriginX = first.x
+      let sliceWidth = max(1, min(width, last.x + last.width) - sliceOriginX)
+      let images = studio.filmstripImages
+      Canvas { context, size in
+        var resolvedCache: [Int: (GraphicsContext.ResolvedImage, CGSize)] = [:]
+        var seamPath = Path()
+        for tile in layout.tiles {
+          let localX = tile.x - sliceOriginX
+          let tileRect = CGRect(x: localX, y: 0, width: tile.width, height: size.height)
+          let pathKey = paths[tile.frameIndex]
+          if let nsImage = images[pathKey] {
+            let entry: (GraphicsContext.ResolvedImage, CGSize)
+            if let cached = resolvedCache[tile.frameIndex] {
+              entry = cached
+            } else {
+              let resolved = context.resolve(Image(nsImage: nsImage))
+              let imgSize = nsImage.size
+              entry = (resolved, imgSize)
+              resolvedCache[tile.frameIndex] = entry
+            }
+            let imgW = max(1, entry.1.width)
+            let imgH = max(1, entry.1.height)
+            let fillScale = max(tileRect.width / imgW, tileRect.height / imgH)
+            let drawW = imgW * fillScale
+            let drawH = imgH * fillScale
+            let drawRect = CGRect(
+              x: tileRect.midX - drawW * 0.5,
+              y: tileRect.midY - drawH * 0.5,
+              width: drawW,
+              height: drawH
+            )
+            context.drawLayer { layer in
+              layer.clip(to: Path(tileRect))
+              layer.draw(entry.0, in: drawRect)
+            }
+          }
+          if tile.index > 0 {
+            seamPath.move(to: CGPoint(x: localX, y: 0))
+            seamPath.addLine(to: CGPoint(x: localX, y: size.height))
+          }
+        }
+        context.stroke(seamPath, with: .color(.black.opacity(0.18)), lineWidth: 0.75)
+      }
+      .frame(width: sliceWidth, height: height)
+      .offset(x: sliceOriginX)
+      .allowsHitTesting(false)
+    }
   }
 
   @ViewBuilder private func handle(_ start: Bool) -> some View {

@@ -96,6 +96,60 @@ public extension Array where Element == NLEClip {
     }
 }
 
+public enum NLEClipboardLane: String, Codable, Equatable, Sendable {
+    case video, voice, music, sfx
+}
+
+public struct NLEClipboardItem: Codable, Equatable, Sendable {
+    public let lane: NLEClipboardLane
+    public let clip: NLEClip
+    /// Aligned dialogue stem copied alongside a video clip when present.
+    public let linkedVoice: NLEClip?
+
+    public init(lane: NLEClipboardLane, clip: NLEClip, linkedVoice: NLEClip? = nil) {
+        self.lane = lane
+        self.clip = clip
+        self.linkedVoice = linkedVoice
+    }
+}
+
+public struct NLEHistory: Equatable, Sendable {
+    public private(set) var past: [NLEState] = []
+    public private(set) var future: [NLEState] = []
+    public let limit: Int
+
+    public init(limit: Int = 80) {
+        self.limit = max(1, limit)
+    }
+
+    public var canUndo: Bool { !past.isEmpty }
+    public var canRedo: Bool { !future.isEmpty }
+
+    public mutating func record(_ previous: NLEState) {
+        if past.last == previous { return }
+        past.append(previous)
+        if past.count > limit { past.removeFirst(past.count - limit) }
+        future.removeAll()
+    }
+
+    public mutating func undo(current: NLEState) -> NLEState? {
+        guard let previous = past.popLast() else { return nil }
+        future.append(current)
+        return previous
+    }
+
+    public mutating func redo(current: NLEState) -> NLEState? {
+        guard let next = future.popLast() else { return nil }
+        past.append(current)
+        return next
+    }
+
+    public mutating func clear() {
+        past.removeAll()
+        future.removeAll()
+    }
+}
+
 public struct NLEState: Codable, Equatable, Sendable {
     public var aspectRatio = AspectRatio()
     public var videoClips: [NLEClip] = []
@@ -186,6 +240,98 @@ public struct NLEState: Codable, Equatable, Sendable {
             }
         }
         videoClips.delete(id: id, ripple: ripple)
+    }
+
+    public func copyClip(lane: NLEClipboardLane, id: String) -> NLEClipboardItem? {
+        switch lane {
+        case .video:
+            guard let clip = videoClips.first(where: { $0.id == id }) else { return nil }
+            let linked = dialogueIndex(for: clip).map { voiceClips[$0] }
+            return NLEClipboardItem(lane: .video, clip: clip, linkedVoice: linked)
+        case .voice:
+            guard let clip = voiceClips.first(where: { $0.id == id }) else { return nil }
+            return NLEClipboardItem(lane: .voice, clip: clip)
+        case .music:
+            guard let clip = musicClips.first(where: { $0.id == id }) else { return nil }
+            return NLEClipboardItem(lane: .music, clip: clip)
+        case .sfx:
+            guard let clip = sfxClips.first(where: { $0.id == id }) else { return nil }
+            return NLEClipboardItem(lane: .sfx, clip: clip)
+        }
+    }
+
+    @discardableResult
+    public mutating func pasteClip(_ item: NLEClipboardItem, at t: Double, ripple: Bool = true) -> NLEClip {
+        let target = max(0, t)
+        var copy = item.clip
+        copy.id = UUID().uuidString
+
+        switch item.lane {
+        case .video:
+            videoClips.sort { $0.timelineStart < $1.timelineStart }
+            let duration = copy.duration
+            var insertAt = target
+
+            if let containing = videoClips.first(where: { target > $0.timelineStart + 1e-6 && target < $0.timelineEnd - 1e-6 }) {
+                if target >= containing.timelineStart + 0.1 && target <= containing.timelineEnd - 0.1 {
+                    _ = splitVideoClip(at: target)
+                    insertAt = target
+                } else if target - containing.timelineStart < containing.timelineEnd - target {
+                    insertAt = containing.timelineStart
+                } else {
+                    insertAt = containing.timelineEnd
+                }
+            } else if let prior = videoClips.last(where: { $0.timelineEnd <= target + 1e-6 }),
+                      abs(target - prior.timelineEnd) < 0.02 {
+                insertAt = prior.timelineEnd
+            }
+
+            if let nextStart = videoClips.first(where: { $0.timelineStart >= insertAt - 1e-6 })?.timelineStart {
+                let overlapShift = max(0, (insertAt + duration) - nextStart)
+                let shift = ripple && nextStart <= insertAt + 1e-6 ? duration : overlapShift
+                if shift > 1e-8 {
+                    for i in videoClips.indices where videoClips[i].timelineStart >= nextStart - 1e-6 {
+                        videoClips[i].timelineStart += shift
+                    }
+                    for i in voiceClips.indices
+                    where !voiceClips[i].source.hasPrefix("work/audio/")
+                        && !voiceClips[i].source.hasPrefix("work/recordings/")
+                        && voiceClips[i].timelineStart >= nextStart - 1e-6 {
+                        voiceClips[i].timelineStart += shift
+                    }
+                }
+            }
+
+            copy.timelineStart = insertAt
+            videoClips.append(copy)
+            videoClips.sort { $0.timelineStart < $1.timelineStart }
+
+            if var linked = item.linkedVoice {
+                linked.id = UUID().uuidString
+                linked.timelineStart = insertAt
+                voiceClips.append(linked)
+                voiceClips.sort { $0.timelineStart < $1.timelineStart }
+            }
+            return copy
+
+        case .voice:
+            copy.timelineStart = target
+            voiceClips.append(copy)
+            voiceClips.sort { $0.timelineStart < $1.timelineStart }
+            return copy
+
+        case .music:
+            copy.timelineStart = target
+            musicClips.append(copy)
+            musicClips.sort { $0.timelineStart < $1.timelineStart }
+            return copy
+
+        case .sfx:
+            copy.timelineStart = target
+            sfxClips.append(copy)
+            sfxClips.sort { $0.timelineStart < $1.timelineStart }
+            return copy
+        }
     }
 }
 

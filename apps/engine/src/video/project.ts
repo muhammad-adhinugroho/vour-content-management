@@ -419,9 +419,11 @@ async function ensureFilmstrip(rootDir: string, videos: VideoFileMeta[], duratio
 
   if (existsSync(stripDir)) {
     const files = readdirSync(stripDir)
-      .filter((f) => f.endsWith(".jpg"))
+      .filter((f) => /^frame-\d{3}\.jpg$/.test(f))
       .sort();
-    if (files.length >= 4 && isCurrent(path.join(stripDir, files[0]), videoSrc && path.join(rootDir, videoSrc))) return files.map((f) => `.final-phase-lite/strip/${f}`);
+    if (files.length >= 4 && isCurrent(path.join(stripDir, files[0]), videoSrc && path.join(rootDir, videoSrc))) {
+      return files.map((f) => `.final-phase-lite/strip/${f}`);
+    }
   }
 
   if (!videoSrc || duration <= 0) {
@@ -434,7 +436,10 @@ async function ensureFilmstrip(rootDir: string, videos: VideoFileMeta[], duratio
 
   try {
     mkdirSync(stripDir, { recursive: true });
-    const count = 10;
+    for (const stale of readdirSync(stripDir)) {
+      if (stale.endsWith(".jpg")) rmSync(path.join(stripDir, stale), { force: true });
+    }
+    const count = Math.min(90, Math.max(20, Math.ceil(duration)));
     const fps = Math.max(0.1, count / Math.max(1, duration));
     await execFileAsync(resolveFfmpegBin(), [
       "-v",
@@ -443,15 +448,15 @@ async function ensureFilmstrip(rootDir: string, videos: VideoFileMeta[], duratio
       "-i",
       path.join(rootDir, videoSrc),
       "-vf",
-      `fps=${fps.toFixed(4)},scale=144:-1`,
+      `fps=${fps.toFixed(4)},scale=-2:160`,
       "-vframes",
       String(count),
       "-q:v",
       "5",
-      path.join(stripDir, "frame-%02d.jpg"),
+      path.join(stripDir, "frame-%03d.jpg"),
     ]);
     return readdirSync(stripDir)
-      .filter((f) => f.endsWith(".jpg"))
+      .filter((f) => /^frame-\d{3}\.jpg$/.test(f))
       .sort()
       .map((f) => `.final-phase-lite/strip/${f}`);
   } catch {

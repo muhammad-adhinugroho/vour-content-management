@@ -38,4 +38,33 @@ final class TimelineZoomTests: XCTestCase {
         XCTAssertEqual(ultra.minorStep, 0.01)
         XCTAssertEqual(TimelineZoom.formatTimecodeMs(65.325), "01:05.325")
     }
+
+    func testFilmstripLayoutKeepsConstantTileWidthAndDuplicatesFramesWhenStretchedOut() {
+        let portraitTile = FilmstripLayout.tileWidth(laneHeight: 44, videoWidth: 1080, videoHeight: 1920)
+        XCTAssertEqual(portraitTile, 24.75, accuracy: 0.01)
+
+        let landscapeTile = FilmstripLayout.tileWidth(laneHeight: 44, videoWidth: 1920, videoHeight: 1080)
+        XCTAssertEqual(landscapeTile, 78.22, accuracy: 0.05)
+
+        let normal = FilmstripLayout.visibleTiles(
+            clipWidth: 800, laneHeight: 44, videoWidth: 1080, videoHeight: 1920,
+            sourceIn: 0, sourceOut: 100, mediaDuration: 100, frameCount: 90,
+            visibleMinX: 0, visibleMaxX: 800, overscan: 0
+        )
+        let stretched = FilmstripLayout.visibleTiles(
+            clipWidth: 8000, laneHeight: 44, videoWidth: 1080, videoHeight: 1920,
+            sourceIn: 0, sourceOut: 100, mediaDuration: 100, frameCount: 90,
+            visibleMinX: 0, visibleMaxX: 800, overscan: 0
+        )
+
+        // Tile width stays constant instead of stretching images horizontally.
+        XCTAssertEqual(normal.tileWidth, stretched.tileWidth, accuracy: 0.001)
+        // Both viewports render only the visible slice (~33 tiles for 800pt), not 324 tiles.
+        XCTAssertLessThanOrEqual(stretched.tiles.count, 35)
+        // Stretched timeline spans early timestamps and duplicates adjacent frames frame-by-frame.
+        let stretchedFrames = stretched.tiles.map(\.frameIndex)
+        XCTAssertEqual(stretchedFrames.first, 0)
+        XCTAssertLessThan(stretchedFrames.last ?? 99, 15)
+        XCTAssertTrue(zip(stretchedFrames, stretchedFrames.dropFirst()).contains(where: ==))
+    }
 }

@@ -121,6 +121,73 @@ private struct StudioPane: ViewModifier {
   }
 }
 
+enum ToastTone: Equatable {
+  case info, success, error
+}
+
+struct ToastBanner: View {
+  let message: String
+  var tone: ToastTone = .info
+  var actionTitle: String? = nil
+  var action: (() -> Void)? = nil
+  var onDismiss: (() -> Void)? = nil
+  @Environment(\.colorScheme) private var scheme
+
+  private var iconName: String {
+    switch tone {
+    case .info: "info.circle.fill"
+    case .success: "checkmark.circle.fill"
+    case .error: "exclamationmark.triangle.fill"
+    }
+  }
+
+  var body: some View {
+    let colors: VCMTheme = scheme == .dark ? .dark : .light
+    let iconColor: Color = switch tone {
+    case .info: colors.muted
+    case .success: colors.ok
+    case .error: colors.bad
+    }
+    let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+    HStack(spacing: 10) {
+      Image(systemName: iconName)
+        .font(.system(size: 13.5, weight: .semibold))
+        .foregroundStyle(iconColor)
+      Text(message)
+        .font(.system(size: 12.5, weight: .medium))
+        .foregroundStyle(colors.fg)
+        .lineLimit(3)
+        .textSelection(.enabled)
+        .help(message)
+      if let actionTitle, let action {
+        Button(actionTitle, action: action)
+          .controlSize(.small)
+      }
+      if let onDismiss {
+        Button {
+          onDismiss()
+        } label: {
+          Image(systemName: "xmark")
+            .font(.system(size: 10, weight: .semibold))
+            .foregroundStyle(colors.muted)
+            .frame(width: 20, height: 20)
+        }
+        .buttonStyle(.plain)
+        .help("Dismiss")
+      }
+    }
+    .padding(.horizontal, 14)
+    .padding(.vertical, 9)
+    .background(.regularMaterial, in: shape)
+    .overlay(
+      shape.strokeBorder(tone == .error ? colors.bad.opacity(0.45) : colors.lineStrong)
+        .allowsHitTesting(false)
+    )
+    .shadow(color: .black.opacity(scheme == .dark ? 0.35 : 0.14), radius: 14, y: 6)
+    .frame(maxWidth: 520)
+  }
+}
+
 extension View {
   func deskControls(_ theme: VCMTheme) -> some View {
     buttonStyle(DeskButtonStyle())
