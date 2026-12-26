@@ -11,7 +11,7 @@
     "build": "npm run build --workspace=packages/carousel-engine && npm run build --workspace=apps/engine && bash scripts/build-macos-app.sh",
     "typecheck": "npm run typecheck --workspace=packages/carousel-engine && npm run typecheck --workspace=apps/engine && (cd apps/macos && swift build)",
     "test": "npm run test --workspace=packages/carousel-engine && npm run test --workspace=apps/engine && npm run test:video && (cd apps/macos && swift test)",
-    "test:video": "node --test video-skills/asset-kit/test/*.test.mjs video-skills/Skills-editing-type/library/slab/test/*.test.mjs",
+    "test:video": "node --test video-skills/asset-kit/test/*.test.mjs video-skills/faceless-kit/test/*.test.mjs video-skills/Skills-editing-type/library/slab/test/*.test.mjs video-skills/Skills-editing-type/library/life/test/*.test.mjs",
     "skills:relink": "node scripts/relink-skills.mjs",
     "doctor": "node scripts/relink-skills.mjs --check && cd video-skills/Skills-editing-type && python3 tools/status.py",
     "macos:open": "npm run build && open dist/VourContent.app"

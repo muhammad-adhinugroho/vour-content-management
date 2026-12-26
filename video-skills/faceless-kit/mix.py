@@ -1,6 +1,6 @@
 """The sound of an edit: the voice, one effect for every move, and a bed only when the creator gives one.
 
-    python mix.py <project dir> --kit <EditKit> --pack <71 SFX PACK> [--music file] [--music-db -24]
+    python mix.py <project dir> --sounds <sounds.json of the style> --kit <EditKit> --pack <71 SFX PACK> [--music file] [--music-db -24]
                   [--sfx full|soft|none] [--lufs -14]
 
 Reads work/voice.wav, work/cues.json ([{"t", "k"}]) and work/songs.json ([{"file", "t", "end", "from"}], the songs a scene plays),
@@ -12,28 +12,6 @@ import numpy as np
 import soundfile as sf
 
 SR = 48000
-# what is heard for each move: kit sounds (they take turns), the stand-in from the pack, dB under full scale, seconds
-SOUNDS = {
-    'slide': (['whoosh-soft', 'whoosh'], 'clean-fast-swooshaiff-14784.mp3', -21, 0.5),
-    'zoom': (['whoosh-air'], 'fast-whoosh-118248.mp3', -23, 0.8),
-    'dim': (['whoosh-deep'], 'mixkit-cinematic-wind-swoosh-1471.wav', -23, 0.9),
-    'land': (['pop', 'pop-soft'], 'Pop Bubble Sound Effect.mp3', -18, 0.25),
-    'drop': (['pop-soft'], 'Pop Bubble Sound Effect.mp3', -17, 0.25),
-    'item': (['tap'], 'mouse click.mp3', -21, 0.2),
-    'title': (['whoosh-air'], 'ES_Jump Swish - SFX Producer.mp3', -25, 0.6),
-    'label': (['whoosh-soft'], 'Fast Whoosh Sound Effect.mp3', -23, 0.35),
-    'under': (['paper'], 'smooth_pencil_sfx.MP3', -25, 0.3),
-    'move': (['whoosh-soft'], 'clean-fast-swooshaiff-14784.mp3', -26, 0.35),
-    'type': (['key'], 'keyboard press.mp3', -24, 0.16),
-    'click': (['click'], 'mouse click.mp3', -15, 0.2),
-    'crack': (['glass'], 'Heavy object Hit and body thud sound effect.mp3', -14, 0.7),
-    'cross': (['whip'], 'smooth_pencil_sfx.MP3', -19, 0.2),
-    'flip': (['paper'], 'Paper Flip Sound Effect.mp3', -20, 0.28),
-    'fill': (['whoosh-air'], 'ES_Riser Suction 5 - SFX Producer.mp3', -22, 0.9),
-    'roll': (['whoosh-air'], 'Digital counting.mp3', -22, 0.8),
-}
-SOFT = {'slide', 'zoom', 'dim', 'label'}
-REPEAT = {'type': (8, 0.078), 'flip': (4, 0.13)}             # played again and again: a hand typing, pages turning
 
 
 def decode(path, channels=2):
@@ -85,12 +63,13 @@ def played(s, n, speech):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('project'); ap.add_argument('--kit', default=''); ap.add_argument('--pack', default='')
+    ap.add_argument('project'); ap.add_argument('--sounds', required=True); ap.add_argument('--kit', default=''); ap.add_argument('--pack', default='')
     ap.add_argument('--music'); ap.add_argument('--music-db', type=float, default=-24)
     ap.add_argument('--sfx', choices=['full', 'soft', 'none'], default='full'); ap.add_argument('--lufs', type=float, default=-14)
     ap.add_argument('--length', type=float, default=0)
     a = ap.parse_args()
     work = os.path.join(a.project, 'work')
+    table = json.load(open(a.sounds, encoding='utf-8')); SOUNDS, SOFT, REPEAT = table['sounds'], table['soft'], table['repeat']
     voice = decode(os.path.join(work, 'voice.wav'), 1)[:, 0]
     cues = json.load(open(os.path.join(work, 'cues.json'), encoding='utf-8'))
     n = max(len(voice), int(a.length * SR)); voice = np.pad(voice, (0, n - len(voice)))

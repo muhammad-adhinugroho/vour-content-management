@@ -20,6 +20,11 @@ export type Attachment = {
   /** For a page: the file with what it says, and pictures of its text in a phone's width, where whole lines fit a vertical video. */
   text?: string;
   further?: string[];
+  /** For a page that says so itself: the name of the site, and the day it was published (YYYY-MM-DD). */
+  site?: string;
+  published?: string;
+  /** For a page: its headline alone, in the site's own letters, broken into short lines. */
+  headline?: string;
 };
 export type AttachmentUpload = { name: string; path: string };
 
@@ -92,7 +97,15 @@ export function parseLinks(text: string): string[] {
   return [...new Set(links)];
 }
 
-type Capture = (url: string) => Promise<{ buffer: Buffer; width: number; height: number; more?: Buffer[]; text?: string }>;
+/** The day a page names. One in UTC is what a server keeps, not what the reader sees: late in the evening there is the next day in Indonesia. One with a zone of its own is the day the page prints. */
+function dayOf(stamp?: string): string | undefined {
+  const day = /^\d{4}-\d{2}-\d{2}/.exec(stamp ?? "")?.[0];
+  if (!day || !/T\d{2}:\d{2}.*(Z|[+-]00:?00)$/.test(stamp!)) return day;
+  const at = new Date(stamp!);
+  return Number.isNaN(at.getTime()) ? day : new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Jakarta" }).format(at);
+}
+
+type Capture = (url: string) => Promise<{ buffer: Buffer; width: number; height: number; more?: Buffer[]; text?: string; site?: string; published?: string; headline?: Buffer }>;
 
 /** Screenshots each page, as a whole and as a phone shows it from its text down, and keeps what it says. A page that cannot be saved is reported and never stops the edit. */
 async function capturePages(links: string[], dir: string, taken: Set<string>, capture?: Capture): Promise<{ pages: Attachment[]; missed: string[] }> {
@@ -100,8 +113,8 @@ async function capturePages(links: string[], dir: string, taken: Set<string>, ca
   if (!links.length) return { pages, missed };
   const browser = capture ? null : await launchEvidenceBrowser().catch(() => null);
   const shoot: Capture | null = capture ?? (browser && (async (url) => {
-    const { buffer, more, text, meta } = await captureWebEvidence(browser, url, undefined, { cropRatio: "4:5", screens: SCREENS, text: true });
-    return { buffer, more, text, width: meta.width * 2, height: meta.height * 2 };
+    const { buffer, more, text, headline, meta } = await captureWebEvidence(browser, url, undefined, { cropRatio: "4:5", screens: SCREENS, text: true });
+    return { buffer, more, text, headline, width: meta.width * 2, height: meta.height * 2, site: meta.site, published: meta.published };
   }));
   try {
     const shots = await Promise.allSettled(links.map((url) => (shoot ? shoot(url) : Promise.reject(new Error("no browser")))));
@@ -109,14 +122,18 @@ async function capturePages(links: string[], dir: string, taken: Set<string>, ca
       if (shot.status === "rejected") return void missed.push(links[i]);
       const url = new URL(links[i]);
       const file = plainName(`${url.hostname}${url.pathname}`.replaceAll("/", "-").replaceAll(".", "-") + ".jpg", taken);
-      const { buffer, width, height, more = [], text } = shot.value;
+      const { buffer, width, height, more = [], text, site, headline } = shot.value;
+      const published = dayOf(shot.value.published);
       const save = (name: string, data: Buffer | string) => { const own = plainName(name, taken); writeFileSync(path.join(dir, own), data); return own; };
       writeFileSync(path.join(dir, file), buffer);
-      const stem = file.replace(/\.jpg$/, "");
+      const stem = file.replace(/\.jpg$/, "").slice(0, 76);      // or a long address would swallow what each file is called
       pages.push({
         file, kind: "page", width, height, url: links[i],
         ...(more.length ? { further: more.map((data, k) => save(`${stem}-part${k + 1}.jpg`, data)) } : {}),
         ...(text ? { text: save(`${stem}.txt`, text) } : {}),
+        ...(site ? { site } : {}),
+        ...(published ? { published } : {}),
+        ...(headline ? { headline: save(`${stem}-headline.jpg`, headline) } : {}),
       });
     });
   } finally {
@@ -153,7 +170,9 @@ export function describeMaterial({ attachments, missed, notes }: Material): stri
       const size = a.width ? `, ${a.width}x${a.height}` : "";
       const what = { video: `screen recording or video${size}, ${a.duration} s`, image: `picture${size}`, audio: `song or sound, ${a.duration} s: it is talked about, it is not the voice of this edit`, text: "text or code", page: `screenshot of ${a.url}${size}` }[a.kind];
       const further = a.further?.length ? `; its text in large letters, whole lines, from the beginning on: ${a.further.join(", ")}` : "";
-      return `- assets/media/${a.file} (${what})${further}${a.text ? `; everything it says: ${a.text}` : ""}`;
+      const origin = a.site || a.published ? `; from ${[a.site ?? new URL(a.url!).hostname, a.published && `published ${a.published}`].filter(Boolean).join(", ")}` : "";
+      const headline = a.headline ? `; its headline alone: ${a.headline}` : "";
+      return `- assets/media/${a.file} (${what})${origin}${headline}${further}${a.text ? `; everything it says: ${a.text}` : ""}`;
     });
     parts.push(
       `The user attached material for this edit. Look at each file, then show it at the moment the speaker talks about it, the way the style guide describes:\n${lines.join("\n")}`,

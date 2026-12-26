@@ -17,7 +17,7 @@ const { scaffoldProjectFromUpload } = await import("../src/video/scaffold");
 describe("skills without links in the home folder", () => {
   beforeAll(async () => {
     mkdirSync(process.env.HOME!, { recursive: true });
-    for (const dir of [`${library}/slab`, "Skills-editing-type/profiles/styles.txt", "VourEditor/skill/vour-editor/SKILL.md", "papercut/papercut/skill/papercut/SKILL.md",
+    for (const dir of [`${library}/slab`, `${library}/life`, "faceless-kit", "Skills-editing-type/profiles/styles.txt", "VourEditor/skill/vour-editor/SKILL.md", "papercut/papercut/skill/papercut/SKILL.md",
       `${library}/eyeshine/SKILL.md`, "faceless-reel/SKILL.md"]) {
       cpSync(path.join(repoRoot, "video-skills", dir), path.join(temp, "video-skills", dir), { recursive: true });
     }
@@ -47,6 +47,18 @@ describe("skills without links in the home folder", () => {
     const { edit, entries } = await (await app.request(`/api/edits/${id}`)).json();
     expect(edit.styleSlug).toBe("slab");
     expect(entries[0]).toMatchObject({ entry: "comp/index.html", width: 1080, height: 1920 });
+  });
+
+  it("opens a Life project as its own empty page, with its own guide, and keeps the user's notes for its build", async () => {
+    const life = path.join(temp, "video-skills", library, "life");
+    const { projectDir, initialPrompt } = await scaffoldProjectFromUpload({ title: "Susah tidur", mode: "faceless", styleSlug: "life", scriptText: "Badan capek", notes: "Foto sendiri" });
+    const page = readFileSync(path.join(projectDir, "comp/index.html"), "utf8");
+    expect(page).toContain("<title>Life</title>");
+    expect(page).toContain('data-composition-id="main"');
+    expect(initialPrompt).toContain(`Read "${path.join(life, "SKILL.md")}"`);
+    expect(initialPrompt).toContain('using style "life"');
+    expect(initialPrompt).not.toContain("slab");
+    expect(readFileSync(path.join(projectDir, "work/notes.md"), "utf8")).toBe("Foto sendiri");
   });
 
   it("puts a topic's video in Slab too", async () => {

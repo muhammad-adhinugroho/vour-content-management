@@ -82,18 +82,19 @@ describe("@vcm/engine API & integration", () => {
     expect(detail.edit).toMatchObject({styleSlug: "canvas", agent: "codex", modelId: "custom-model"});
   });
 
-  it("offers Graphite, Lightbox and AI first, short style names, and no retired style", async () => {
+  it("offers Graphite, Lightbox, AI and Life first, short style names, and no retired style", async () => {
     const {cpSync} = await import("node:fs");
     const repoRoot = path.resolve(import.meta.dirname, "../../..");
-    for (const rel of ["profiles/styles.txt", "library/graphite", "library/lightbox", "library/slab"]) {
+    for (const rel of ["profiles/styles.txt", "library/graphite", "library/lightbox", "library/slab", "library/life"]) {
       const file = path.join("video-skills/Skills-editing-type", rel);
       cpSync(path.join(repoRoot, file), path.join(tempDir, file), {recursive:true});
     }
     const {styles} = await (await app.request("/api/studio/styles")).json();
-    expect(styles.slice(0, 3)).toMatchObject([
+    expect(styles.slice(0, 4)).toMatchObject([
       {slug:"graphite", title:"Graphite", group:"Featured", modes:["footage"]},
       {slug:"lightbox", title:"Lightbox", group:"Featured", modes:["footage"]},
       {slug:"slab", title:"AI", group:"Featured", modes:["faceless"]},
+      {slug:"life", title:"Life", group:"Featured", modes:["faceless"]},
     ]);
     const titles = Object.fromEntries(styles.map((s: {slug: string; title: string}) => [s.slug, s.title]));
     expect(titles).toMatchObject({eyeshine: "Horor", "gym-edits": "Olahraga", skylight: "Podcast", "vlog-edits": "Vlog"});

@@ -1,0 +1,24 @@
+{
+  "about": "What is heard for each move: sounds of the kit (they take turns), the stand-in from the pack, dB under full scale, seconds. soft: the ones that stay with --sfx soft. repeat: times, seconds between them.",
+  "sounds": {
+    "slide": [["whoosh-soft", "whoosh"], "clean-fast-swooshaiff-14784.mp3", -21, 0.5],
+    "zoom": [["whoosh-air"], "fast-whoosh-118248.mp3", -23, 0.8],
+    "dim": [["whoosh-deep"], "mixkit-cinematic-wind-swoosh-1471.wav", -23, 0.9],
+    "land": [["pop", "pop-soft"], "Pop Bubble Sound Effect.mp3", -18, 0.25],
+    "drop": [["pop-soft"], "Pop Bubble Sound Effect.mp3", -17, 0.25],
+    "item": [["tap"], "mouse click.mp3", -21, 0.2],
+    "title": [["whoosh-air"], "ES_Jump Swish - SFX Producer.mp3", -25, 0.6],
+    "label": [["whoosh-soft"], "Fast Whoosh Sound Effect.mp3", -23, 0.35],
+    "under": [["paper"], "smooth_pencil_sfx.MP3", -25, 0.3],
+    "move": [["whoosh-soft"], "clean-fast-swooshaiff-14784.mp3", -26, 0.35],
+    "type": [["key"], "keyboard press.mp3", -24, 0.16],
+    "click": [["click"], "mouse click.mp3", -15, 0.2],
+    "crack": [["glass"], "Heavy object Hit and body thud sound effect.mp3", -14, 0.7],
+    "cross": [["whip"], "smooth_pencil_sfx.MP3", -19, 0.2],
+    "flip": [["paper"], "Paper Flip Sound Effect.mp3", -20, 0.28],
+    "fill": [["whoosh-air"], "ES_Riser Suction 5 - SFX Producer.mp3", -22, 0.9],
+    "roll": [["whoosh-air"], "Digital counting.mp3", -22, 0.8]
+  },
+  "soft": ["dim", "label", "slide", "zoom"],
+  "repeat": {"type": [8, 0.078], "flip": [4, 0.13]}
+}

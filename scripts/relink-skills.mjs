@@ -15,6 +15,7 @@ const BASE_STYLES = [
   "eyeshine",
   "graphite",
   "gym-edits",
+  "life",
   "lightbox",
   "skylight",
   "slab",

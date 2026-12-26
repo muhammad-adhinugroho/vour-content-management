@@ -27,7 +27,7 @@ export const studioRoutes = new Hono();
 studioRoutes.get("/providers", async c => c.json({providers: await providerCatalog(c.req.query("refresh") === "1")}));
 
 /** Shown first, in this order, each with an example. They are made for one kind of edit: a filmed talk, or a voice alone. */
-const FEATURED: Record<string, "footage" | "faceless"> = { graphite: "footage", lightbox: "footage", slab: "faceless" };
+const FEATURED: Record<string, "footage" | "faceless"> = { graphite: "footage", lightbox: "footage", slab: "faceless", life: "faceless" };
 const featured = Object.keys(FEATURED);
 
 studioRoutes.get("/styles", async (c) => {

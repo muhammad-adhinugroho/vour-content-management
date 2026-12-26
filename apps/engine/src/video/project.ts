@@ -280,7 +280,7 @@ function extractSfxBlocks(rootDir: string): TimelineBlock[] {
 }
 
 function extractScenesBlocks(rootDir: string, entries: CompositionMeta[], totalDur: number): TimelineBlock[] {
-  // Slab's build writes its scenes out: they are tied to words, so their times are not in scenes.js.
+  // The builds of Slab and Life write their scenes out: they are tied to words, so their times are not in scenes.js.
   const built = readJsonSafe<Array<{ id?: unknown; label?: unknown; start?: unknown; end?: unknown }>>(path.join(rootDir, "work", "scenes.json"), []);
   if (Array.isArray(built) && built.length) {
     return built.map((s, i) => ({

@@ -1,9 +1,8 @@
 // How things move in this style, measured frame by frame on the references (reference/style.md).
 // Pure functions of time in seconds, so every frame can be drawn on its own.
-export const FPS = 30;
+import { FPS, onFrame } from '../../../../faceless-kit/words.js';
+export { FPS, onFrame };
 
-/** Rounds a time to the frame grid, so a cut and the curves around it land on whole frames. */
-export const onFrame = (t) => Math.round(t * FPS) / FPS;
 export const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 
 /** A curve given as one value per frame; between two frames it is read in a straight line. */

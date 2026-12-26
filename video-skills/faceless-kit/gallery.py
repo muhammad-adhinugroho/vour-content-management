@@ -5,7 +5,7 @@
 import json, sys
 from PIL import Image, ImageDraw, ImageFont
 
-ACROSS, IN = 8, 6                                  # stills in a row here, and on the sheet of `slab.mjs look`
+ACROSS, IN = 8, 6                                  # stills in a row here, and on the sheet of the `look` command
 W, H, BAR, GAP = 260, 462, 34, 8
 
 

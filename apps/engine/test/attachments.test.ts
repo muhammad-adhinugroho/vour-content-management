@@ -123,4 +123,20 @@ describe("material attached to a new edit", () => {
     expect(brief).toContain("its text in large letters, whole lines, from the beginning on: github-com-a-b-part1.jpg, github-com-a-b-part2.jpg; everything it says: github-com-a-b.txt");
     expect(brief).toMatch(/examples, comparisons, numbers/);
   });
+
+  it("keeps the name of the site and the day a page was published, when the page says them", async () => {
+    const dir = at("news"); mkdirSync(dir);
+    const shot = { buffer: Buffer.from("top"), width: 2048, height: 2560 };
+    const news = await saveMaterial(dir, { files: [], links: ["https://news.example.com/ump"], notes: "" }, async () => ({ ...shot, site: "Contoh News", published: "2026-12-03T09:00:00+07:00", headline: Buffer.from("judul") }));
+    expect(news.attachments[0]).toMatchObject({ site: "Contoh News", published: "2026-12-03", headline: "news-example-com-ump-headline.jpg" });
+    expect(readFileSync(path.join(dir, "assets/media/news-example-com-ump-headline.jpg"), "utf8")).toBe("judul");
+    expect(describeMaterial(news)).toContain("from Contoh News, published 2026-12-03; its headline alone: news-example-com-ump-headline.jpg");
+    const plain = await saveMaterial(dir, { files: [], links: ["https://b.example.com/x"], notes: "" }, async () => ({ ...shot, published: "kemarin" }));
+    expect(plain.attachments[0]).not.toHaveProperty("site");
+    expect(plain.attachments[0]).not.toHaveProperty("published");
+    const late = await saveMaterial(dir, { files: [], links: ["https://c.example.com/x"], notes: "" }, async () => ({ ...shot, published: "2026-12-02T20:00:00Z" }));
+    expect(late.attachments[0].published).toBe("2026-12-03");
+    const abroad = await saveMaterial(dir, { files: [], links: ["https://d.example.com/x"], notes: "" }, async () => ({ ...shot, published: "2026-12-02T15:00:00-05:00" }));
+    expect(abroad.attachments[0].published).toBe("2026-12-02");
+  });
 });

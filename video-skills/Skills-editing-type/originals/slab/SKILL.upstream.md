@@ -238,5 +238,5 @@ shadow. For a cube, turn its corners yourself and draw the sides you see as SVG 
 
 ## Files, for whoever changes the style
 
-`scripts/slab.mjs` the command · `build.mjs` checks and page · `voice.py` pauses and word times · `mix.py` sound · `draft.mjs` first scenes · `page.mjs` advice from the page · `gallery.py` the sheet of `reference/scenes.jpg` · `objects.py` cuts new objects from a sheet ·
-`template/` `slab.js` pictures, `plan.js` words to times, `motion.js` curves, `type.js` line breaks, `stage.js` scenes and the checks (`inspect`, `watch`), `visuals.js` drawing · `assets/` font, GSAP, objects · `reference/style.md` the measurements · `test/`.
+`scripts/slab.mjs` the command · `build.mjs` checks and page · `draft.mjs` first scenes · `sounds.json` what is heard for each move · `objects.py` cuts new objects from a sheet ·
+`template/` `slab.js` pictures, `plan.js` words to times, `motion.js` curves, `type.js` line breaks, `stage.js` scenes, `visuals.js` drawing · `assets/` font, GSAP, objects · `reference/style.md` the measurements · `test/` · `video-skills/faceless-kit/` what every faceless style shares, without a look: `words.js` words to times, `checks.js` (`inspect`, `watch`, `late`), `numbers.mjs`, `voice.py`, `mix.py`, `steps.mjs`, `tool.mjs`, `page.mjs`, `phrases.mjs`, `gallery.py` (the sheet of `reference/scenes.jpg`).

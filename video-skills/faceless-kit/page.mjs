@@ -28,18 +28,26 @@ export async function askPage(comp, seconds = 90) {
   if (!chrome) return null;
   let answer;
   const said = new Promise((ok) => { answer = ok; });
-  const ask = `<script>(()=>{const go=setInterval(()=>{const a=window.__slab||(window.__hfStartupError&&{error:window.__hfStartupError});if(!a)return;clearInterval(go);fetch('/__said',{method:'POST',body:JSON.stringify(a)})},60)})()</script>`;
+  const ask = `<script>(()=>{const go=setInterval(()=>{const a=window.__edit||(window.__hfStartupError&&{error:window.__hfStartupError});if(!a)return;clearInterval(go);fetch('/__said',{method:'POST',body:JSON.stringify(a)})},60)})()</script>`;
   const server = createServer((req, res) => {
     if (req.url === '/__said') { let body = ''; req.on('data', (d) => { body += d; }); req.on('end', () => { res.end(); answer(JSON.parse(body)); }); return; }
     const file = resolve(root, `.${decodeURIComponent(req.url.split('?')[0])}`);
     if (!file.startsWith(root + sep) || !existsSync(file) || !statSync(file).isFile()) { res.writeHead(404); return void res.end(); }
     res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' });
-    if (file === join(root, 'index.html')) res.end(readFileSync(file, 'utf8').replace('<head>', '<head><script>window.__slabInspect = true</script>').replace('</body>', `${ask}</body>`)); else createReadStream(file).pipe(res);
+    if (file === join(root, 'index.html')) res.end(readFileSync(file, 'utf8').replace('<head>', '<head><script>window.__editInspect = true</script>').replace('</body>', `${ask}</body>`)); else createReadStream(file).pipe(res);
   });
   await new Promise((ok) => { server.listen(0, '127.0.0.1', ok); });
-  const profile = mkdtempSync(join(tmpdir(), 'slab-'));
-  const child = spawn(chrome, ['--headless=new', '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--mute-audio', '--window-size=1080,1920', `--user-data-dir=${profile}`, `http://127.0.0.1:${server.address().port}/index.html`], { stdio: 'ignore' });
-  child.on('error', () => answer({ error: `could not start ${chrome}` }));
+  const profile = mkdtempSync(join(tmpdir(), 'edit-'));
+  // some agents run their commands in a sandbox. Inside one the browser cannot make its own and starts without ever loading a page: then it
+  // is started again without it, the one around it holds. The page is our own and comes from this computer.
+  let child;
+  const open = (more = []) => {
+    child = spawn(chrome, [...more, '--headless=new', '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--mute-audio', '--window-size=1080,1920', `--user-data-dir=${profile}`, `http://127.0.0.1:${server.address().port}/index.html`], { stdio: ['ignore', 'ignore', 'pipe'] });
+    const mine = child; let again = more.length > 0;
+    mine.on('error', () => answer({ error: `could not start ${chrome}` }));
+    mine.stderr.on('data', (d) => { if (!again && /sandbox initialization failed|Failed to initialize sandbox/i.test(d)) { again = true; mine.once('exit', () => open(['--no-sandbox'])); mine.kill('SIGKILL'); } });
+  };
+  open();
   const late = setTimeout(() => answer({ error: `the page did not finish loading in ${seconds} s; open comp/index.html in a browser and read its console` }), seconds * 1000);
   const result = await said;
   clearTimeout(late); server.close(); server.closeAllConnections?.();

@@ -1,0 +1,36 @@
+hp | hp ponsel handphone smartphone telepon gawai phone
+bantal | bantal pillow
+kopi | kopi ngopi kafein coffee
+jam | jam pukul alarm weker clock
+laptop | laptop komputer computer
+map-lamaran | lamaran cv berkas resume dokumen map-lamaran
+kartu-karyawan | karyawan pegawai pekerja badge employee kartu-karyawan kartu-pegawai id-card
+kursi-kantor | kursi chair !kursi-dpr !kursi-menteri !kursi-presiden
+kardus | kardus dus cardboard
+amplop | amplop envelope surat
+uang | uang duit gaji upah rupiah cash money wage
+dompet | dompet wallet
+koin | koin receh tabungan menabung nabung coins savings
+koper | koper tas briefcase
+surat-kontrak | kontrak perjanjian formulir surat contract
+palu-hakim | hukum pengadilan sidang hakim undang-undang denda sanksi court law
+nasi-bungkus | nasi nasi-bungkus makan-siang bekal warteg rice
+mi-instan | mi mie mi-instan mie-instan noodles
+gorengan | gorengan digoreng fried
+sayur | sayur sayuran salad vegetables
+buah | buah buah-buahan apel pisang fruit !dua-buah !tiga-buah !empat-buah !lima-buah !buah-hati !buah-bibir !buah-dari
+gula | gula pemanis sugar manis-manis minuman-manis makanan-manis
+gelas-air | air air-putih segelas water !air-mata !air-terjun
+obat | obat pil vitamin suplemen medicine pills
+termometer | termometer demam fever suhu-badan suhu-tubuh body-temperature
+tensimeter | tensi tekanan-darah hipertensi darah-tinggi cek-darah blood-pressure
+timbangan | timbangan berat-badan menimbang weight
+sepatu-lari | sepatu shoes
+ranjang | ranjang kasur tempat-tidur bed
+koran | koran berita newspaper news
+rumah | rumah kontrakan kos kost house home !rumah-sakit !rumah-makan !rumah-tangga !pekerjaan-rumah
+motor | motor ojek ojol motorcycle
+lampu-tidur | lampu lamp cahaya-lampu !lampu-merah !lampu-hijau
+payung | payung hujan umbrella rain !payung-hukum
+kunci | kunci-rumah keys kunci-motor kunci-mobil kunci-pintu kunci-kamar kunci-kos house-key
+helm-proyek | helm pabrik buruh proyek konstruksi helmet

@@ -1,11 +1,11 @@
 # Life: gaya video tanpa wajah untuk topik sehari-hari
 
-Tanggal: 26 Desember 2026 · Status: menunggu persetujuan pengguna
+Tanggal: 26 Desember 2026 · Status: disetujui pengguna
 
 ## Tujuan dan alasannya
 
 Pengguna ingin dua gaya faceless yang terpisah. Gaya AI (`slab`) sudah jadi. Life adalah yang kedua: video 9:16 dari
-rekaman suara saja, tentang topik sehari-hari yang dikaitkan dengan berita terbaru. Tampilannya mengikuti video di
+rekaman suara saja, tentang topik sehari-hari dan berita terbaru yang menyentuhnya. Tampilannya mengikuti video di
 `~/Downloads/Faceless/Life`, dengan L05 dan L03 sebagai patokan.
 
 Hasil bedah videonya ada di `workspace/references/FacelessLifeAI/` (hanya lokal): `laporan.html`, `data/adegan.json`,
@@ -40,15 +40,18 @@ Hasil bedah videonya ada di `workspace/references/FacelessLifeAI/` (hanya lokal)
    kalimatnya). Tanda untuk satu kata ditolak. Contohnya di `workspace/life/kiasan-di-referensi.png`.
 3. **Tepi layar: utuh dulu, lalu dekat.** Benda boleh melewati tepi layar hanya setelah tampil utuh, dan bagian yang
    sedang disebut selalu terlihat penuh. Contohnya baris A di `workspace/life/potongan-di-referensi.png`.
-4. **Berita: kliping wajib, foto boleh.** Foto hanya dari lampiran pengguna. Sketsanya di
-   `workspace/life/sketsa-bukti-berita.png`.
+4. **Berita: kliping wajib, foto boleh.** Foto hanya berkas yang dilampirkan pengguna sendiri. Foto di dalam artikel tidak
+   diambil, karena biasanya ada hak ciptanya. Sketsanya di `workspace/life/sketsa-bukti-berita.png`; tulisan "foto dari
+   halaman" di sketsa itu sudah tidak berlaku.
 5. **Mesin: alat bersama** tanpa tampilan, dipakai AI dan Life.
+6. **Topik pertama: kerja dan karier, lalu kesehatan dan kebiasaan.** Aset awal dibuat untuk dua topik ini.
+7. **Berita dibahas khusus dalam satu video, tidak dicampur.** Jadi ada dua jenis video Life: *berita* (seluruh videonya
+   tentang satu berita) dan *keseharian* (tanpa berita).
 
 Usulan saya yang sudah disampaikan dan belum dikoreksi:
 
 - Gaya yang dipilih di Studio selalu dipakai. Agen tidak mengganti gaya, hanya boleh menyebutkannya di balasan.
-- Video Life boleh tanpa berita. Kalau beritanya disebut, buktinya wajib tampil.
-- Tokoh siluetnya beragam: pekerja, ibu yang belanja, pengemudi ojek, pelajar, pedagang.
+- Tokoh siluetnya beragam, bukan hanya pebisnis berjas.
 - Teks tidak pernah terpotong. Judul lama hilang dulu sebelum kamera pindah.
 - Ornamen sudut boleh keluar dari layar, karena tidak membawa isi.
 - Judul berita tetap dalam bahasa aslinya.
@@ -101,7 +104,8 @@ Dari `laporan.html` dan `gerak.json`, pada 1080×1920 dan 30 fps.
 - **Kisi titik** lingkaran 700-800 px yang memudar ke tepi, pada pembuka, layar teks, dan momen penting.
 - **Ornamen sudut**: duri, bercak, atau pita hitam di dua sudut berseberangan, berputar 20-29 derajat per detik. Satu
   bentuk per video, sekitar sepertiga adegan.
-- **Pembagian waktu**: benda dan siluet bersama 50-70% (L05 53%, L03 71%). Teks saja paling banyak seperlima.
+- **Pembagian waktu**: benda dan siluet bersama 50-70% (L05 53%, L03 71%). Di video berita, kliping dan foto ikut dihitung.
+  Angka ini dilaporkan di setiap build, bukan alasan menolak. Teks saja paling banyak seperlima, dan ini ditolak.
 - **Nama** kecil di bawah, dari `video-skills/watermark.txt`.
 
 Yang membedakannya dari gaya AI: tanpa warna, tanpa papan layar, tanpa maskot, tanpa label hitam, kata utama jauh lebih
@@ -113,11 +117,15 @@ Sama seperti gaya AI, karena pembacanya sama: `comp/scenes.js` berisi kata dan g
 menjadi kotak putus-putus.
 
 ```js
+export const kind = 'keseharian';
 export const scenes = [
-  { id: 'buka', say: `Gaji baru masuk, **udah habis** lagi`, show: person('terima-uang', { act: ['terbang', 'habis'] }) },
-  { id: 'berita', say: `Harga beras naik **12 persen**`, show: clip('beras-part1.jpg', { title: 'Harga beras naik', proof: ['naik 12 persen', 'persen'] }) },
-  { id: 'isi', say: `Yang kena duluan: **makan siang** kamu`, show: thing('nasi-bungkus', { when: 'makan' }) },
+  { id: 'buka', say: `Capek, tapi **susah tidur** juga?`, show: person('susah-tidur', { act: 'gelisah' }) },
+  { id: 'hp', say: `Coba lihat **HP** kamu semalam`, show: thing('hp', { when: 'HP' }) },
+  { id: 'aturan', say: `Malam ini, taruh **di luar kamar**`, show: boxes([['di luar kamar', 'luar']]) },
 ];
+
+// di video dengan kind = 'berita':
+//   show: clip('situs-part1.jpg', { title: 'judul di halaman', proof: ['kata buktinya', 'bukti'] })
 ```
 
 Contoh di atas karangan. Nama dan pilihannya boleh berubah saat dibangun.
@@ -139,20 +147,44 @@ Teks saja tetap boleh, tetapi tidak di adegan pertama.
 
 ## Berita
 
+`comp/scenes.js` menulis jenisnya: `export const kind = 'berita'` atau `'keseharian'`. Draf otomatis memilih `'berita'` bila ada
+halaman yang dilampirkan.
+
+- **Berita**: satu peristiwa per video. Beberapa halaman boleh dilampirkan bila membahas peristiwa yang sama. Video final
+  tidak dibuat tanpa kliping, sumber, dan tanggal; agen meminta tautannya di balasan. Pratinjaunya tetap bisa ditonton.
+- **Keseharian**: tidak menyelipkan berita. Halaman yang dilampirkan, misalnya hasil penelitian atau halaman lembaga
+  kesehatan, tetap boleh tampil sebagai kliping sumber.
+
+Jenis video ini tafsiran saya atas keputusan 7, termasuk penolakan video berita tanpa bukti.
+
 1. Pengguna melampirkan tautan atau tangkapan layar. Engine sudah menyimpan tampilan halaman, potongan selebar ponsel,
    dan teksnya.
 2. `clip` mencari judulnya lewat pembaca teks, memotong bagian itu, dan membuatnya hitam putih. Teks dan huruf halamannya
    asli, tidak disusun ulang.
 3. Pada kata yang disebut, kamera mendekat, kursor menarik kotak putus-putus di bukti, dan baris lain memudar.
-4. Nama media dan tanggal tampil di kotak putus-putus. Keduanya harus ada di halaman lampiran atau diucapkan. Lampiran
-   gambar tanpa teks dibaca lewat pembaca teks yang sama.
-5. Setiap halaman yang dilampirkan harus tampil sebagai kliping minimal sekali.
-6. Halaman yang gagal disimpan (berbayar, terblokir) disebut di balasan. Agen tidak mengarang isinya.
+4. Nama media dan tanggal tampil di kotak putus-putus. Keduanya harus ada di lampiran atau diucapkan. Engine ikut
+   menyimpan nama situs dan tanggal terbit dari data halamannya ke `attachments.json` (tambahan saja, gaya lain tidak
+   terpengaruh). Tangkapan layar tanpa teks dibaca lewat pembaca teks yang sama.
+5. Setiap halaman yang dilampirkan harus tampil sebagai kliping minimal sekali. Halaman yang bukan berita dan tidak punya
+   tanggal cukup memakai nama situsnya.
+6. Halaman yang gagal disimpan, atau hanya berisi layar berbayar atau verifikasi, dianggap tidak ada dan disebut di
+   balasan. Agen tidak mengarang isinya.
+7. Foto milik pengguna tidak wajib punya sumber dan tanggal. Kalau ditulis, isinya harus diucapkan atau ada di catatannya.
+8. `photo` menolak potongan halaman, dan kliping tidak memuat foto beritanya.
 
 ## Aturan yang ditolak saat build
 
 Dari alat bersama: kata yang berbeda dari suara, terpotong, bertumpuk, berkedip, angka yang tidak diucapkan atau
-dilampirkan. Aturan umum di `AGENTS.md` 1.7 dan `docs/pelajaran-gaya-ai.md` berlaku semua. Khusus Life:
+dilampirkan. Aturan umum di `AGENTS.md` 1.7 dan `docs/pelajaran-gaya-ai.md` berlaku, kecuali tiga hal yang bertentangan
+dengan L05 dan L03:
+
+| Aturan umum | Di Life | Sebabnya |
+|---|---|---|
+| Benda paling banyak sepertiga video | Tidak berlaku | Benda dan siluet mengisi 53% dan 71% video patokan |
+| Adegan benda diam paling banyak satu dari delapan, tidak berurutan | Diganti: setiap benda atau siluet harus bergerak atau berubah pada katanya | L05 menahan satu gembok selama empat adegan |
+| Semua hal buram sampai disebut | Benda utama jernih sejak potongan. Butir daftar, label, angka, dan kotak belum tampil sampai katanya diucapkan | Buram lalu jernih adalah ciri gaya AI |
+
+Khusus Life:
 
 | Aturan | Pesannya memuat |
 |---|---|
@@ -160,7 +192,7 @@ dilampirkan. Aturan umum di `AGENTS.md` 1.7 dan `docs/pelajaran-gaya-ai.md` berl
 | Pose siluet hanya bila kalimatnya memuat salah satu kata pemicunya | pose yang cocok dengan kalimat itu |
 | Dua benda berdampingan | satu gambar pengganti |
 | Benda melewati tepi sebelum tampil utuh, atau bagian yang disebut tidak penuh | urutan `close` yang benar |
-| Berita tanpa kliping, sumber, atau tanggal | berkas dan kalimat yang bisa dipakai |
+| Video berita tanpa kliping, sumber, atau tanggal | berkas dan kalimat yang bisa dipakai, atau tautan yang perlu diminta |
 | Warna di frame mana pun | adegan dan berkasnya |
 | Teks lebih dari tiga baris, atau teks saja lebih dari seperlima video | tempat memotongnya |
 
@@ -171,15 +203,23 @@ Setiap aturan punya tes untuk yang salah dan yang benar. Semua kesalahan disebut
 Semua dibuat dengan ChatGPT lewat ego-browser (sudah diizinkan), dalam satu percakapan supaya satu keluarga, lalu
 dipotong dan diberi bayangan Life. Ikut masuk Git sebagai `.webp` kecil di folder gaya.
 
-- **Siluet, sekitar 20 pose**: menerima uang, dompet kosong, belanja, berdagang, naik motor ojek, belajar, menatap HP,
-  menelepon, bekerja di meja, antre, berjabat tangan, bingung di papan arah, berlutut lelah, memanggul beban, mendorong
-  batu, ditarik tali, tenggelam, mengejar, naik tangga, senang.
-- **Benda, sekitar 36**: beras, minyak goreng, telur, tabung gas, galon, struk, dompet, uang, koin, celengan, motor, bus,
-  rumah, bantal, obat, kopi, mi instan, HP, tas sekolah, koper, paket, koran, dan sejenisnya. Daftar akhirnya diambil dari
-  naskah uji.
+- **Siluet, sekitar 22 pose.** Kerja: bekerja di meja, lembur malam, tertidur di meja, wawancara, antre melamar, berjabat
+  tangan, menunduk di depan atasan, membawa kardus barang sendiri, naik tangga, bingung di papan arah. Kesehatan: tidur, duduk
+  susah tidur di tepi ranjang, menatap HP, makan, lari, memegang kepala. Umum: memanggul beban, mendorong batu, ditarik tali,
+  mengejar, berlutut lelah, senang.
+- **Benda, sekitar 36.** Kerja: laptop, map lamaran, kartu karyawan, kursi kantor, kardus, amplop, slip gaji, jam dinding,
+  koper, uang, dompet, koin, kopi, dan sejenisnya. Kesehatan: bantal, ranjang, HP, gelas air, nasi bungkus, mi instan,
+  gorengan, sayur, buah, gula, obat, termometer, tensimeter, timbangan, sepatu lari, dan sejenisnya. Umum: koran, rumah,
+  motor, payung, kunci. Daftar akhirnya diambil dari naskah uji.
 - **Ornamen**: digambar dengan kode.
 - Uang kertasnya generik, bukan tiruan rupiah asli. Tidak ada merek atau logo di benda mana pun.
+- **Satu tokoh utama untuk semua pose umum** (bingung, lelah, mengejar, dan seterusnya): orang yang sama,
+  berpakaian biasa, supaya penonton mengikuti satu orang. Peran lain (atasan, pewawancara, pelamar) dibedakan dari pakaian dan
+  posisinya. Pengemudi ojek, pedagang, ibu yang belanja, dan pelajar menyusul saat topiknya dikerjakan.
 - Setiap aset punya kata pemicu dalam bahasa Indonesia dan Inggris.
+- **Kalau tidak ada benda atau pose yang cocok**, `boxes`, `points`, `amount`, dan `ribbon` selalu boleh, juga di adegan
+  pertama. Pesan galatnya menawarkan itu, dan agen menyebut aset yang kurang di balasannya. Aset baru tidak dibuat saat
+  mengedit, melainkan sebagai pekerjaan terpisah.
 - Benda milik gaya AI tidak dipakai.
 
 **Logo produk tidak ditampilkan di Life; nama mereknya ditulis.** Referensi membuat logo menjadi hitam, sedangkan
@@ -197,10 +237,14 @@ waktunya dihitung dari naskah seperti gaya AI, dan videonya bisa ditonton tanpa 
 dan Swift, serta contoh untuk picker di `workspace/references/Styles/Life.mp4`. Bawaan faceless di `routes/edits.ts`,
 `routes/topics.ts`, dan `EditsLandingView.swift` tidak berubah.
 
-`AGENTS.md` mendapat dua tambahan: pengecualian "utuh dulu, lalu dekat" khusus Life di 1.7, dan `faceless-kit` sebagai
-utilitas bersama di 1.1.
+`AGENTS.md` mendapat dua tambahan: pengecualian khusus Life di 1.7 ("utuh dulu, lalu dekat", dan tiga baris di tabel
+aturan di atas), dan `faceless-kit` sebagai utilitas bersama di 1.1.
 
 ## Urutan kerja dan titik persetujuan
+
+Dikerjakan di worktree terpisah di komputer yang sama, karena beberapa sesi memakai folder repo utama dan commit mereka bisa
+ikut membawa pekerjaan yang belum jadi. `assets/` dan `workspace/` dibaca lewat path penuh. Penggabungan ke `main` menunggu
+permintaan pengguna.
 
 1. Alat bersama, dengan bukti gaya AI tidak berubah.
 2. **Cuplikan 10 detik dengan empat siluet dan empat benda. Pengguna melihat tampilannya sebelum aset lain dibuat.**
@@ -211,8 +255,8 @@ utilitas bersama di 1.1.
 
 ## Bukti bahwa ini selesai
 
-- Naskah uji: satu berita dan satu keseharian, ditulis saat pengerjaan. Suara Damayanti milik macOS dipakai untuk uji.
-  Video contoh terakhir memakai rekaman pengguna dan berita asli yang tautannya disetujui pengguna.
+- Naskah uji: satu berita tentang kerja dan satu keseharian tentang kebiasaan atau kesehatan, ditulis saat
+  pengerjaan. Suara Damayanti milik macOS dipakai untuk uji. Video contoh terakhir memakai rekaman pengguna dan berita asli yang tautannya disetujui pengguna.
 - Kurva gerak, ukuran teks, dan pembagian waktu diukur dari hasil render dan dibandingkan dengan L05 dan L03.
 - Diperiksa di awal, tengah, dan akhir setiap adegan, dan setiap frame pada animasi teks.
 - `npm run typecheck`, `npm test`, `npm run doctor`, selftest AI dan Life, dan `node scripts/verify-git-tree.mjs` lolos.
@@ -225,8 +269,8 @@ efek suara, dan ambang angka di pemeriksa selama cocok dengan referensi.
 
 ## Hal yang bisa menghambat
 
-- Berkas di repo ini juga diubah pihak lain. Saat dokumen ini ditulis: `routes/edits.ts`, `captions.ts`, dan
-  `EngineAPIClient.swift`. Ketiganya tidak disentuh.
+- Repo ini juga diubah sesi lain. Draf pertama dokumen ini ikut masuk ke commit mereka, `93b50fd`. Bila gaya AI berubah
+  selama alat bersama dipindah, perubahannya diambil dulu sebelum dibandingkan.
 - Musik dan efek referensi dibaca dari spektrogram, belum didengarkan.
 - `~/.cache/vour-editor` menunjuk ke folder yang hilang. Transkripsi masih jalan lewat Python gaya lain. Memasangnya perlu
   izin unduhan.

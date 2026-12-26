@@ -52,10 +52,10 @@ const STYLE_COMMANDS: Record<string, [StepDescription["type"], string, number]> 
 /** The furthest style command in a shell script, or null. Agents keep the tool in a variable, node "$G" build "$V", or
  *  in a function, SL() { node slab.mjs "$@"; }; SL build . */
 export function styleCommand(script: string): (Pick<StepDescription, "type" | "label"> & { step: number }) | null {
-  if (!/\b(graphite|lb|slab)\.mjs\b/.test(script)) return null;
+  if (!/\b(graphite|lb|slab|life)\.mjs\b/.test(script)) return null;
   let last: ReturnType<typeof styleCommand> = null;
-  const wrappers = [...script.matchAll(/\b(\w+)\s*\(\)\s*\{[^}]*\b(?:graphite|lb|slab)\.mjs\b/g)].map(([, name]) => `|\\b${name}`).join("");
-  for (const [, tool, name] of script.matchAll(new RegExp(`(?:\\b(graphite|lb|slab)\\.mjs|\\$\\{?\\w+\\}?${wrappers})["']?\\s+([a-z]+)\\b`, "g"))) {
+  const wrappers = [...script.matchAll(/\b(\w+)\s*\(\)\s*\{[^}]*\b(?:graphite|lb|slab|life)\.mjs\b/g)].map(([, name]) => `|\\b${name}`).join("");
+  for (const [, tool, name] of script.matchAll(new RegExp(`(?:\\b(graphite|lb|slab|life)\\.mjs|\\$\\{?\\w+\\}?${wrappers})["']?\\s+([a-z]+)\\b`, "g"))) {
     if (!Object.hasOwn(STYLE_COMMANDS, name)) continue;
     const [type, label, step] = STYLE_COMMANDS[name];
     if (last?.step === 5) continue;                       // a render takes nearly all the time of a chain it is in

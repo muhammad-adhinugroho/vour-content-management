@@ -13,7 +13,7 @@ Panduan arsitektur, katalog modul, alur kerja, dan aturan wajib bagi seluruh AI 
 - **DILARANG keras mencampur atau menggabungkan editing style** — jangan meminjam adegan, objek 3D, palet warna, tipografi, gaya caption, transisi, atau template dari editing style lain.
 - **Jangan membuat atau menghidupkan kembali meta-style hybrid** yang menggabungkan beberapa editing style dalam satu komposisi (gaya hybrid `vour-adaptive` telah dihapus secara permanen karena melanggar prinsip ini).
 - Akses ke folder skill lain **hanya diperbolehkan** jika `SKILL.md` dari gaya aktif secara eksplisit memanggil utilitas/aset tingkat rendah (misalnya `video-skills/VourEditor/skill/vour-editor/scripts/transcribe.py` untuk transkripsi Parakeet atau `sfx/71 SFX PACK` untuk efek suara).
-- `video-skills/asset-kit` adalah utilitas bersama yang sah, bukan editing style: berisi logo, bentuk objek 3D tanpa material, jendela kode/browser, dan pembaca teks screenshot. Material, latar, tipografi, gerak, dan suara tetap milik gaya yang memakainya. Stabilo hanya milik Lightbox; Graphite menyorot baris dengan memudarkan baris lain.
+- `video-skills/asset-kit` adalah utilitas bersama yang sah, bukan editing style: berisi logo, bentuk objek 3D tanpa material, jendela kode/browser, dan pembaca teks screenshot. Material, latar, tipografi, gerak, dan suara tetap milik gaya yang memakainya. `video-skills/faceless-kit` sama kedudukannya: alat bersama gaya faceless (kata dan waktunya, suara, pemeriksa halaman) tanpa warna, huruf, gambar, atau gerak. Tampilan tidak pernah dipindah ke sana. Stabilo hanya milik Lightbox; Graphite menyorot baris dengan memudarkan baris lain.
 - Saat melakukan scaffolding atau menulis prompt agen di `apps/engine/src/video/scaffold.ts`, pertahankan instruksi eksplisit: *"Use only this editing style. Do not take scenes, objects, colours or templates from another one."*
 
 ### 1.2 Editing Style yang Dihapus & Dipensiunkan
@@ -49,7 +49,7 @@ Panduan arsitektur, katalog modul, alur kerja, dan aturan wajib bagi seluruh AI 
 - Jalankan `node scripts/verify-git-tree.mjs` setelah staging sebelum commit.
 
 ### 1.7 Mutu Video Faceless & Cara Memperbaikinya
-Berlaku untuk gaya AI (`slab`) dan setiap gaya faceless baru. Sebab dan penjaga tiap aturan: [`docs/pelajaran-gaya-ai.md`](docs/pelajaran-gaya-ai.md). Baca dokumen itu sebelum mengubah atau membuat gaya.
+Berlaku untuk gaya AI (`slab`), Life (`life`), dan setiap gaya faceless baru. Sebab dan penjaga tiap aturan: [`docs/pelajaran-gaya-ai.md`](docs/pelajaran-gaya-ai.md). Baca dokumen itu sebelum mengubah atau membuat gaya.
 
 **Hasil yang benar:**
 1. Gambar menjelaskan kalimatnya: hal itu sendiri, apa yang dilakukannya, atau apa yang berubah. Ditonton tanpa suara, isinya tetap dipahami.
@@ -59,11 +59,16 @@ Berlaku untuk gaya AI (`slab`) dan setiap gaya faceless baru. Sebab dan penjaga 
 5. Tidak ada kedipan atau lompatan; teks lama hilang sebelum teks baru masuk.
 6. Bukti dan angka diambil dari halaman aslinya, bukan dikarang.
 
+**Pengecualian khusus Life** (disetujui pengguna, 26 Desember 2026; tidak berlaku untuk gaya lain):
+- Benda boleh melewati tepi layar setelah tampil utuh dan kameranya mendekat (`close`, `clip`). Teks tetap tidak pernah terpotong.
+- Benda utama jernih sejak potongan. Label, kotak, daftar, dan angka tetap menunggu katanya.
+- Benda dan siluet boleh mengisi sebagian besar video, asal masing-masing bergerak pada katanya dan artinya cocok (`strays()` di `scripts/meaning.mjs`).
+
 **Saat memperbaiki masalah video:**
 1. Tentukan jenis kesalahannya, lalu cari di semua adegan. Satu keluhan pengguna hampir selalu punya kembaran.
 2. Perbaiki di gaya, bukan hanya di video itu. Tambahkan pemeriksa yang menolak build, bukan peringatan, dan buktikan ia menangkap kesalahan aslinya serta tidak menuduh video yang benar.
 3. Yang tidak dikenali kode adalah galat. Jangan jadikan ia lolos diam-diam. Pesan galatnya menyebut adegan, sebab, dan tulisan yang benar untuk disalin, karena model murah hanya punya pesan itu.
-4. Perubahan aturan belum selesai sebelum empat berkas ini cocok dengan kodenya: komentar fungsinya di `template/slab.js`, panduan `originals/slab/SKILL.upstream.md` (lalu jalankan `tools/manage.py`), `examples/gallery` (lalu `slab.mjs gallery`, yang membuat ulang `reference/scenes.jpg`), dan satu baris di `docs/pelajaran-gaya-ai.md`. Agen meniru contoh lebih kuat daripada membaca larangan.
+4. Perubahan aturan belum selesai sebelum empat berkas ini cocok dengan kodenya: komentar fungsinya di `template/slab.js` atau `template/life.js`, panduan `originals/<gaya>/SKILL.upstream.md` (lalu jalankan `tools/manage.py`), `examples/gallery` (lalu `slab.mjs gallery` atau `life.mjs gallery`, yang membuat ulang `reference/scenes.jpg`), dan satu baris di `docs/pelajaran-gaya-ai.md`. Agen meniru contoh lebih kuat daripada membaca larangan.
 5. Sebelum bilang selesai, periksa gerak dan angka, bukan satu gambar per adegan: awal, tengah, dan akhir setiap adegan, setiap frame pada animasi teks, dan pembagian waktu dibanding referensi.
 6. Setelah `npm run build`, tutup aplikasi **dan** mesinnya (`dist/server.js`), baru buka lagi. Mesin lama yang masih berjalan membuat uji Anda memakai kode lama.
 
@@ -96,7 +101,8 @@ Berdasarkan pemetaan Graphify (**5.023 node, 11.942 edge, 197 komunitas, 0 siklu
 ├── packages/
 │   └── carousel-engine/              # @vcm/carousel-engine — Carousel DS, AI adapters, topics, export
 ├── video-skills/
-│   ├── Skills-editing-type/          # Pustaka 9 base style + profil terkelola + canvas & storyboard
+│   ├── faceless-kit/                 # Alat bersama gaya faceless (AI dan Life), tanpa tampilan
+│   ├── Skills-editing-type/          # Pustaka 10 base style + profil terkelola + canvas & storyboard
 │   ├── faceless-reel/                # Diganti library/slab; hanya untuk dua proyek lama
 │   ├── VourEditor/                   # Pipeline 16:9 dokumenter + Parakeet transcribe + 71 SFX PACK
 │   ├── papercut/                     # Gaya kolase kertas grafik, stiker halftone & SFX sintetis
@@ -122,7 +128,7 @@ Server HTTP lokal (`127.0.0.1:4801`, Hono + `@hono/node-server`) yang dibundel v
   - `cli-bridge.ts`: Peluncuran & streaming NDJSON dari `claude`, `codex`, `opencode`, `antigravity`, serta staging prompt `freebuff`; melacak 6 `PROGRESS_STEPS`. **Penting (terdeteksi Graphify):** memanggil langsung `modelArgs()`, `freeOpenCodeModels()`, dan `requireFreeModel()` dari `@vcm/carousel-engine`.
   - `models.ts`, `steps.ts`, `chat-log.ts`: Penemuan model CLI, pemetaan langkah manusiawi, dan log percakapan per proyek.
 - **`src/video/`**:
-  - `attachments.ts`: Lampiran edit baru (rekaman layar, gambar, lagu, kode, tautan yang ditangkap jadi screenshot) ke `assets/media/`, dan penjelasannya di prompt agen.
+  - `attachments.ts`: Lampiran edit baru (rekaman layar, gambar, lagu, kode, tautan yang ditangkap jadi screenshot, beserta judul, nama situs, dan tanggal terbitnya) ke `assets/media/`, dan penjelasannya di prompt agen.
   - `scaffold.ts`: Pembuatan proyek dari sample atau upload (`TALKING_HEAD` guard untuk `graphite` dan `lightbox`, prompt awal yang memaksa aturan satu editing style).
   - `nle.ts`, `project.ts`, `stream.ts`, `trash.ts`: Skema NLE non-destruktif, probe metadata FFprobe, range streaming media, penghapusan aman ke Trash.
 - **`src/reverse-engineer/`**: `orchestrator.ts`, `scaffold-style.mjs`, dan `py/{fetch,measure,score}.py`.
@@ -151,6 +157,8 @@ Semua editing style berada di `video-skills/` dan di-symlink ke `~/.claude/skill
   - Sumber kebenaran metadata: `profiles/styles.txt`, `profiles/assets.txt`, `profiles/references.txt`, `profiles/cues.txt`.
   - Generator: `tools/manage.py` memvalidasi seluruh 80 aset lokal (`assets/Cutouts`, `Background`, `Models`) dan 125 penanda frame (`TH01`–`TH08`), lalu membangun ulang `asset-map.csv`, `REFERENCES.md`, `index.html`, serta `library/<style>/{SKILL.md,LOCAL.md}` dari `originals/<style>/SKILL.upstream.md`. **Ubah berkas di `profiles/` lalu jalankan `tools/manage.py`, jangan edit berkas turunan secara manual.**
 - **`video-skills/Skills-editing-type/library/slab/`** (judul "AI"): gaya faceless 9:16. Adegan ditulis sebagai kata dan gambar tanpa detik di `comp/scenes.js`; `template/plan.js` mencocokkannya kata demi kata dengan `work/words.json`, menghitung waktu, potongan, dan suara. Satu perintah: `scripts/slab.mjs` (`doctor`, `new`, `voice`, `fix`, `draft`, `read`, `build`, `look`, `final`, `selftest`). **Aturan ketat (build menolak, tidak ada pengecualian):** gambar, logo, atau kata tidak boleh terpotong atau saling menutupi (`inspect()` di `template/stage.js`); teks paling banyak tiga baris (`template/type.js`); setiap hal tetap buram atau belum tampil sampai suara menyebutnya (`turns()` dan `due()` di `template/slab.js`), dan yang terakhir berdiri cukup lama (`pointOf()` di `template/plan.js`); tidak ada kedipan, lompatan, atau teks bertumpuk (`watch()` di `template/stage.js`); dua benda berdampingan dilarang; benda sendirian hanya boleh bila ia hal yang diucapkan (`ALONE` di `scripts/env.mjs`), dan pose maskot harus sesuai kalimatnya (`strays()` di `scripts/build.mjs`); gambar, rekaman, dan lagu lampiran harus tampil; adegan yang hanya berisi benda diam paling banyak satu dari delapan dan tidak boleh berurutan (`rules()` di `template/plan.js`). Nama kreator tampil otomatis di bawah setiap video dari `video-skills/watermark.txt` (satu video tanpa nama: `export const handle = ''` di `comp/scenes.js`). Setiap gambar harus menjelaskan kalimatnya: `versus`, `chat`, `cards`, `timeline`, `trend`, `compare`, `guess`, `call`, `sheet`, `site`, `hub`, `song`, daftar poin, atau layar asli, bukan simbol dari sebuah kata. Topik menentukan gambarnya ("The topic decides" di panduan); gaya ini tidak hanya untuk repo dan skills. Topik baru yang belum terlayani: buat naskah uji, lihat hasil model murah, lalu tambah gambar atau aturannya. Angka, tanggal, dan tanda silang di layar harus diucapkan atau ada di lampiran. Panduannya diubah di `originals/slab/SKILL.upstream.md`, lalu jalankan `tools/manage.py`. Tes: `node --test video-skills/Skills-editing-type/library/slab/test/*.test.mjs`. Benda putih-grafit di `assets/objects/` dibuat dengan generator gambar; tambahkan yang baru lewat `scripts/objects.py`.
+- **`video-skills/Skills-editing-type/library/life/`** (judul "Life"): gaya faceless 9:16 hitam putih untuk topik sehari-hari dan beritanya (kerja, uang, tidur, kesehatan, kebiasaan). Batasnya dengan AI: dari pokok videonya. AI, aplikasi, dan kode memakai `slab`; selain itu Life. Ditulis sama seperti gaya AI di `comp/scenes.js`. Satu perintah: `scripts/life.mjs` (`doctor`, `new`, `voice`, `fix`, `draft`, `read`, `kit`, `pictures`, `build`, `look`, `final`, `gallery`, `selftest`). `export const kind` memisahkan **berita** (satu peristiwa per video, halaman aslinya wajib tampil sebagai kliping beserta sumber dan tanggalnya; `final` menolak tanpa itu) dan **keseharian** (tidak menyelipkan berita). Aturan yang menolak build ada di `scripts/rules.mjs` dan `scripts/meaning.mjs`: benda hanya untuk hal yang diucapkan, siluet hanya untuk yang dilakukan atau dialami, angka dan ukuran harus diucapkan atau dilampirkan, teks saja paling banyak seperlima. Siluet di `assets/figures` dan benda di `assets/things`, kata pemicunya di `words.txt` masing-masing (satu kata hanya untuk satu pose). Aset baru dibuat empat per lembar di ChatGPT, dipotong dengan `scripts/assets.py`; tidak ada merek, tulisan, atau orang yang terpotong. Logo tidak ditampilkan, nama mereknya ditulis. Tes: `node --test video-skills/Skills-editing-type/library/life/test/*.test.mjs`.
+- **`video-skills/faceless-kit/`**: dipakai `slab` dan `life`. `words.js` (baca `say`, cocokkan dengan transkrip, waktu tiap kata), `checks.js` (`inspect()`, `watch()`, `late()`), `numbers.mjs`, `phrases.mjs`, `voice.py`, `mix.py`, `steps.mjs`, `tool.mjs`, `page.mjs`, `gallery.py`. Setelah mengubahnya, jalankan tes dan selftest **kedua** gaya. Berkas `.js` di sini disalin ke `comp/` saat build. Tes: `node --test video-skills/faceless-kit/test/*.test.mjs`.
 - **`video-skills/faceless-reel/`**: diganti `slab`. Disimpan hanya untuk proyek Antigravity lama; jangan dipakai untuk video baru.
 - **`video-skills/VourEditor/`**: Gaya dokumenter 16:9 + utilitas bersama (`scripts/env.sh`, `scripts/transcribe.py`, `sfx/71 SFX PACK`).
 - **`video-skills/papercut/`**: Kolase kertas grafik + stiker halftone + SFX sintetis.
@@ -168,6 +176,7 @@ Ingat **Aturan 1.1**: pilih tepat **satu** gaya per video, jangan pernah menggab
 | `graphite` | Graphite | **Featured** (Footage) | 9:16 & 16:9 talking head + kartu abu-abu berkisi dengan 1 objek 3D, teks putih & 1 kata merah menyala | `video-skills/Skills-editing-type/library/graphite` |
 | `lightbox` | Lightbox | **Featured** (Footage) | 9:16 talking head warna asli (75–80% wajah), caption 2 kata, lingkaran putih membuka panggung objek tunggal | `video-skills/Skills-editing-type/library/lightbox` |
 | `slab` | AI | **Featured** (Faceless, bawaan) | 9:16 video tanpa wajah untuk topik AI dan tech apa pun (berita, cara kerja, tips, perbandingan, kerja dan keseharian, tool, repo): layar asli di papan 3D, logo yang disambung garis, kata naik mengikuti suara, potongan bermomentum | `video-skills/Skills-editing-type/library/slab` |
+| `life` | Life | **Featured** (Faceless) | 9:16 video tanpa wajah untuk topik sehari-hari dan beritanya: hitam putih, satu siluet atau benda per adegan, kata utama sangat besar, judul berita sebagai kliping dengan sumber dan tanggal | `video-skills/Skills-editing-type/library/life` |
 | `skylight` | Podcast | Base Style (Aktif) | 9:16 klip podcast dengan tracking pembicara, langit/B-roll & headline putih | `video-skills/Skills-editing-type/library/skylight` |
 | `eyeshine` | Horor | Base Style (Aktif) | 9:16 cerita horor faceless berbasis Blender & MakeHuman | `video-skills/Skills-editing-type/library/eyeshine` |
 | `gym-edits` | Olahraga | Base Style (Aktif) | Montase latihan fisik sinkron ketukan musik & cutout atlet | `video-skills/Skills-editing-type/library/gym-edits` |
@@ -194,8 +203,9 @@ npm run macos:open
 
 # Verifikasi wajib sebelum selesai / commit
 npm run typecheck                  # tsc (carousel-engine + engine) + swift build
-npm test                           # vitest (carousel-engine + engine) + tes gaya AI & asset-kit + swift test
+npm test                           # vitest (carousel-engine + engine) + tes gaya AI, Life, faceless-kit & asset-kit + swift test
 node video-skills/Skills-editing-type/library/slab/scripts/slab.mjs selftest   # setelah mengubah gaya AI: semua jenis gambar lewat aturannya
+node video-skills/Skills-editing-type/library/life/scripts/life.mjs selftest   # setelah mengubah Life atau faceless-kit
 npm run doctor                     # cek symlink skill + status pustaka editing
 node scripts/verify-git-tree.mjs   # audit index Git (ukuran blob, aset/font/workspace)
 

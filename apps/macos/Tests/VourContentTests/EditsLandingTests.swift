@@ -24,7 +24,8 @@ final class EditsLandingTests: XCTestCase {
         {"slug":"lightbox","title":"Lightbox","group":"Featured","modes":["footage"]},
         {"slug":"skylight","title":"Skylight"},
         {"slug":"storyboard","title":"Storyboard"},
-        {"slug":"slab","title":"AI","modes":["faceless"]}
+        {"slug":"slab","title":"AI","modes":["faceless"]},
+        {"slug":"life","title":"Life","modes":["faceless"]}
       ]}
       """
     return try JSONDecoder().decode(JSON.self, from: Data(body.utf8))["styles"].array
@@ -43,7 +44,7 @@ final class EditsLandingTests: XCTestCase {
       EditsLandingView.visibleStyles(styles, mode: mode).map { $0.text("slug") }
     }
     XCTAssertEqual(slugs("footage"), ["graphite", "lightbox", "skylight", "storyboard"])
-    XCTAssertEqual(slugs("faceless"), ["skylight", "slab"])
+    XCTAssertEqual(slugs("faceless"), ["skylight", "slab", "life"])
   }
 
   func testStyleAfterModeChange() throws {
@@ -54,6 +55,8 @@ final class EditsLandingTests: XCTestCase {
       EditsLandingView.styleAfterModeChange(current: current, to: mode, styles: list ?? styles)
     }
     XCTAssertEqual(next("slab", "footage"), "graphite")
+    XCTAssertEqual(next("life", "faceless"), "life")
+    XCTAssertEqual(next("life", "footage"), "graphite")
     XCTAssertEqual(next("graphite", "faceless"), "slab")
     XCTAssertEqual(next("lightbox", "faceless"), "slab")
     XCTAssertEqual(next("skylight", "footage"), "skylight")
@@ -95,6 +98,7 @@ final class EditsLandingTests: XCTestCase {
     }
     XCTAssertTrue(EditsLandingView.accepts(audio, mode: "footage", style: "skylight"))
     XCTAssertTrue(EditsLandingView.accepts(audio, mode: "faceless", style: "slab"))
+    XCTAssertTrue(EditsLandingView.accepts(audio, mode: "faceless", style: "life"))
     XCTAssertEqual(
       EditsLandingView.acceptedTypes(for: "footage", style: "skylight"), [.movie, .audio])
   }

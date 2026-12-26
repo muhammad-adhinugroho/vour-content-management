@@ -8,7 +8,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { draftScenes, named, phrases } from '../scripts/draft.mjs';
 import { attachedAdvice, keepCaptionEdits, logoOnWhite, objectFiles, objectSizes } from '../scripts/build.mjs';
-import { ALONE, mascotWords, objectWords, python, watermark } from '../scripts/env.mjs';
+import { ALONE, FACELESS_KIT, mascotWords, objectWords, python, watermark } from '../scripts/env.mjs';
 import { flatIcons } from '../scripts/build.mjs';
 import { fixWords } from '../scripts/slab.mjs';
 import { makePlan } from '../template/plan.js';
@@ -164,11 +164,11 @@ words = [{'w': w, 's': i, 'e': i + 0.8} for i, w in enumerate(${JSON.stringify(h
 done = voice.follow(words, voice.written(${JSON.stringify(script)}))
 print(json.dumps(done and [' '.join(w['w'] for w in done[0]), done[1], [[w['s'], w['e']] for w in done[0]]]))`;
   const script = '# Judul\nKenalan sama Claude Skills—fitur baru. Nomor lima: tipografi yang gila, pakai meta-skill ini ya!';
-  const [text, , times] = py(join(SKILL, 'scripts'), lines('Kenalan sama cloud skills. Fitur baru. Nomor 5. typografi yang keren pakai meta skill ini banget ya', script));
+  const [text, , times] = py(FACELESS_KIT, lines('Kenalan sama cloud skills. Fitur baru. Nomor 5. typografi yang keren pakai meta skill ini banget ya', script));
   assert.equal(text, 'Kenalan sama Claude Skills, fitur baru. Nomor lima: tipografi yang keren pakai meta-skill ini banget ya!');
   assert.deepEqual(times[2], [2, 2.8], 'a corrected word keeps its time');
   assert.deepEqual(times.at(-4), [12, 13.8], 'two words that are one in the script share their time');
-  assert.equal(py(join(SKILL, 'scripts'), lines('Kenalan sama cloud skills fitur baru', 'Buat video tentang lima skill yang berguna untuk developer')), null, 'a description is not a script');
+  assert.equal(py(FACELESS_KIT, lines('Kenalan sama cloud skills fitur baru', 'Buat video tentang lima skill yang berguna untuk developer')), null, 'a description is not a script');
 });
 
 test('speech that was skipped is found, and a word heard twice at the seam stays once', { skip: noPython }, () => {
@@ -330,8 +330,8 @@ test('a song is heard where it is shown: full in the silence, soft under the voi
   spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', "aevalsrc='0.3*sin(2*PI*150*t)*between(t,0,3)':s=48000:d=8", '-ac', '1', join(dir, 'work/voice.wav')]);
   assert.doesNotMatch(build(`{ id: 'a', say: '${say}', show: song('lagu.mp3', { title: 'Hujan sore', when: 'dengarkan' }) }`), /  x /);
   assert.equal(JSON.parse(readFileSync(join(dir, 'work/songs.json'), 'utf8')).length, 1);
-  const loud = py(join(SKILL, 'scripts'), `import subprocess, soundfile as sf, numpy as np
-subprocess.run([sys.executable, ${JSON.stringify(join(SKILL, 'scripts/mix.py'))}, ${JSON.stringify(dir)}, '--sfx', 'none', '--length', '8.4'], check=True, stdout=subprocess.DEVNULL)
+  const loud = py(FACELESS_KIT, `import subprocess, soundfile as sf, numpy as np
+subprocess.run([sys.executable, ${JSON.stringify(join(FACELESS_KIT, 'mix.py'))}, ${JSON.stringify(dir)}, '--sounds', ${JSON.stringify(join(SKILL, 'scripts/sounds.json'))}, '--sfx', 'none', '--length', '8.4'], check=True, stdout=subprocess.DEVNULL)
 x, sr = sf.read(${JSON.stringify(join(dir, 'work/mix.wav'))}); x = x.mean(1)
 def at(a, b):
     p = np.abs(np.fft.rfft(x[int(a*sr):int(b*sr)])); f = np.fft.rfftfreq(int(b*sr)-int(a*sr), 1/sr); return float(20*np.log10(p[(f > 420) & (f < 460)].max() + 1e-9))
@@ -340,7 +340,7 @@ print(json.dumps([at(1, 2.5), at(5, 6.5)]))`);
 }));
 
 test('a pause that is meant for a song stays, and "(jeda 3 detik)" in a script is one', { skip: noPython }, () => {
-  const [words, gap, kept, cut] = py(join(SKILL, 'scripts'), `import numpy as np, voice
+  const [words, gap, kept, cut] = py(FACELESS_KIT, `import numpy as np, voice
 w = voice.paced('Hasilnya begini. (jeda 3 detik) Belum cocok?')
 t = np.arange(voice.SR) / voice.SR; beep = (0.3 * np.sin(2 * np.pi * 200 * t)).astype(np.float32); quiet = lambda s: np.random.default_rng(1).normal(0, 1e-4, int(s * voice.SR)).astype(np.float32)
 x = np.concatenate([beep, quiet(1.0), beep, quiet(3.0), beep])
@@ -369,7 +369,7 @@ test('the draft says what comes next, so nobody goes looking for it in the code'
 }));
 
 test('a pause of the script gets its full length, however short the voice made it', { skip: noPython }, () => {
-  const [words, long, silent, same] = py(join(SKILL, 'scripts'), `import numpy as np, voice
+  const [words, long, silent, same] = py(FACELESS_KIT, `import numpy as np, voice
 said = [{'w': w, 's': 0.1 + i * 0.5, 'e': 0.5 + i * 0.5} for i, w in enumerate('Hasilnya begini. Belum cocok?'.split())]
 x = np.full(int(2.4 * voice.SR), 0.2, np.float32)
 w, y, more = voice.rests(said, x, 'Hasilnya begini.\\n\\n(jeda 3 detik)\\n\\nBelum cocok?')

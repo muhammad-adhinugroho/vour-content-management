@@ -3,14 +3,19 @@ import { spawnSync } from 'node:child_process';
 import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { ALONE, ASSET_KIT, KIT_DIR, MASCOTS, SKILL, die, isMain, mascotWords, objectWords, probe, run, watermark } from './env.mjs';
+import { ALONE, ASSET_KIT, FACELESS_KIT, KIT_DIR, MASCOTS, SKILL, die, isMain, mascotWords, objectWords, probe, run, watermark } from './env.mjs';
+import { measured, numbersIn } from '../../../../faceless-kit/numbers.mjs';
+import { keepCaptionEdits } from '../../../../faceless-kit/words.js';
 import { PlanError, bare, makePlan, plain, propose, readSay, withWord } from '../template/plan.js';
+export { keepCaptionEdits, measured, numbersIn };
 import { KINDS, isFigure, isSound, misspelt, needs, spotOf } from '../template/slab.js';
 import { named } from './draft.mjs';
-import { askPage } from './page.mjs';
+import { askPage } from '../../../../faceless-kit/page.mjs';
 const { BRAND_CATALOG, brandInfo, findBrands } = await import(pathToFileURL(join(ASSET_KIT, 'brands.mjs')).href);
 const { isPicture, logoOf, readLines, stageTech } = await import(pathToFileURL(join(ASSET_KIT, 'tech.mjs')).href);
 
+/** Where the template finds what the faceless styles share. In a project it lies beside it. */
+const SHARED = '../../../../faceless-kit/';
 const RUNTIME = ['motion.js', 'plan.js', 'slab.js', 'visuals.js', 'stage.js', 'type.js', 'slab.css'];
 const json = (file, fallback) => (existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : fallback);
 /** Words that point at a product only by the way ("repo", "next"): no advice about a missing logo for these. */
@@ -48,23 +53,6 @@ function stageMark(id, comp, tech, objects) {
   return objects[name] && kind !== 'icon' ? { type: 'object', ...objects[name] } : { type: 'icon', id: name };
 }
 
-/* ------------------------------------------------------------ the creator's caption edits */
-
-/** What was changed or deleted in the Studio timeline since the last build, moved onto the new captions. */
-export function keepCaptionEdits(fresh, was, now) {
-  if (!was || !now) return { caps: fresh, kept: 0, lost: [] };
-  const left = new Map(now.map((c) => [c.i, c]));
-  const edits = was.map((from) => ({ from, cap: left.get(from.i) ?? null })).filter(({ from, cap }) => !cap || ['w', 's', 'e'].some((k) => from[k] !== cap[k]));
-  let kept = 0;
-  const caps = fresh.flatMap((cap) => {
-    const n = edits.findIndex(({ from }) => from.w === cap.w && Math.abs(from.s - cap.s) < 1.5);
-    if (n < 0) return [cap];
-    const [{ from, cap: to }] = edits.splice(n, 1);
-    kept++;
-    return to ? [{ ...cap, w: to.w, s: Math.max(0, cap.s + to.s - from.s), e: cap.e + to.e - from.e, last: cap.e + to.e - from.e }] : [];
-  });
-  return { caps, kept, lost: edits.map((e) => e.cap?.w ?? `(deleted) ${e.from.w}`) };
-}
 /** Line icons in a picture although the style has a solid object for the same word. ids: the marks as written. */
 export const flatIcons = (ids, isFlat) => ids.filter((id) => !id.startsWith('icon:') && isFlat(id)).flatMap((id) => {
   const solid = objectWords().find((o) => id.split('-').some((w) => o.words.includes(w)));
@@ -126,40 +114,6 @@ export function strays(scenes, known, poses) {
 
 /* ------------------------------------------------------------ build */
 
-/** Every number in a text, in digits or in Indonesian or English words: "dua puluh lima" is 25, "100 juta" is 100 and 100000000. */
-const ONES = { nol: 0, kosong: 0, satu: 1, dua: 2, tiga: 3, empat: 4, lima: 5, enam: 6, tujuh: 7, delapan: 8, sembilan: 9, sepuluh: 10, sebelas: 11, zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
-const TIMES = { puluh: 10, ratus: 100, hundred: 100 }, GREAT = { ribu: 1e3, thousand: 1e3, rb: 1e3, juta: 1e6, million: 1e6, jt: 1e6, miliar: 1e9, billion: 1e9, triliun: 1e12, trillion: 1e12 };
-export function numbersIn(text) {
-  const out = new Set(); let sum = 0, part = null;
-  const end = () => { if (part !== null) { out.add(part); out.add(sum + part); } else if (sum) out.add(sum); sum = 0; part = null; };
-  for (const raw of String(text).toLowerCase().split(/[\s/–—-]+/)) {
-    const digits = /^[^\d\p{L}]*(\d[\d.,]*)/u.exec(raw)?.[1].replace(/[.,]+$/, ''), word = raw.replace(/[^\p{L}]/gu, '');
-    if (digits) {
-      end();
-      // 1.200 and 1,200 are thousands, 4,5 and 4.5 a fraction
-      part = /^\d{1,3}([.,]\d{3})+$/.test(digits) ? Number(digits.replace(/[.,]/g, '')) : Number(digits.replace(',', '.')); if (Number.isNaN(part)) part = null; else out.add(part);
-      if (GREAT[word]) { out.add(part * GREAT[word]); end(); }
-    } else if (word in ONES) part = part !== null && part >= 20 && part % 10 === 0 && ONES[word] < 10 ? part + ONES[word] : part !== null && part >= 100 && part % 100 === 0 ? part + ONES[word] : (end(), ONES[word]);
-    else if (word === 'belas' && part !== null) part = part - (part % 10) + 10 + (part % 10);
-    else if (word === 'seratus') part = 100; else if (word === 'seribu') { sum += 1000; part = null; out.add(1000); }
-    else if (TIMES[word] && part !== null) { const last = TIMES[word] === 10 ? part % 10 : part; part = part - last + last * TIMES[word]; }
-    else if (GREAT[word] && part !== null) { out.add(part); sum += part * GREAT[word]; out.add(sum); part = null; }
-    else if (!/^(dan|and|koma)$/.test(word)) end();
-  }
-  end(); return out;
-}
-
-/** What is measured in a text, a number with its unit, in digits or in words: "dua kali", "3 jam", "Rp50.000" -> [{text, key: '2 kali'}]. */
-const UNIT = { '%': '%', persen: '%', percent: '%', detik: 's', second: 's', seconds: 's', menit: 'min', minute: 'min', minutes: 'min', jam: 'h', hour: 'h', hours: 'h', hari: 'd', day: 'd', days: 'd', minggu: 'w', week: 'w', weeks: 'w', bulan: 'mo', month: 'mo', months: 'mo', tahun: 'y', year: 'y', years: 'y', kali: 'x', x: 'x', times: 'x', token: 'tok', tokens: 'tok', rupiah: 'rp', dolar: '$', dollar: '$', dollars: '$' };
-export function measured(text) {
-  const out = [], all = String(text).toLowerCase().replace(/(rp|\$)\s*(\d[\d.,]*)/g, (_, c, n) => ` ${n.replace(/[.,]$/, '')} ${c === '$' ? 'dolar' : 'rupiah'} `).replace(/(\d)\s*(%|x\b|[a-z])/g, '$1 $2').split(/\s+/).map((w) => w.replace(/^[^\p{L}\d%]+|[^\p{L}\d%]+$/gu, '')).filter(Boolean);
-  all.forEach((w, i) => {
-    const unit = Object.hasOwn(UNIT, w) && UNIT[w]; if (!unit) return;
-    for (let k = Math.min(5, i); k > 0; k--) { const part = all.slice(i - k, i), n = [...numbersIn(part.join(' '))]; if (n.length && part.every((x) => numbersIn(x).size || /^(puluh|belas|ratus|ribu|juta|miliar|hundred|thousand|million|billion)$/.test(x))) { out.push({ text: [...part, w].join(' '), key: `${Math.max(...n)} ${unit}` }); break; } }
-  });
-  return out;
-}
-
 /** Ends the build with everything that is wrong, one line each. */
 const refuse = (list) => die(`${list.length > 1 ? `${list.length} things have` : 'one thing has'} to change before this can be rendered:\n${list.map((p) => `  x ${p}`).join('\n')}`);
 
@@ -169,7 +123,8 @@ export async function build(dir) {
   if (!words?.length) die('no work/words.json yet. Run  slab.mjs voice <dir>  first.');
   if (!existsSync(scenesFile)) die('no comp/scenes.js yet. Run  slab.mjs draft <dir>  or copy one from examples/.');
   mkdirSync(assets, { recursive: true });
-  for (const f of RUNTIME) copyFileSync(join(SKILL, 'template', f), join(comp, f));
+  for (const f of RUNTIME) writeFileSync(join(comp, f), readFileSync(join(SKILL, 'template', f), 'utf8').replaceAll(SHARED, './'));
+  for (const f of ['words.js', 'checks.js']) copyFileSync(join(FACELESS_KIT, f), join(comp, f));
   for (const d of ['fonts', 'vendor']) cpSync(join(SKILL, 'assets', d), join(d === 'fonts' ? comp : assets, d), { recursive: true });
   writeFileSync(join(comp, 'package.json'), JSON.stringify({ name: 'slab-edit', private: true, type: 'module' }));
 

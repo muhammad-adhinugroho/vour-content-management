@@ -22,6 +22,7 @@ describe("describeStep", () => {
     expect(describeStep("bash", { command: "GRAPHITE_LANG=id node graphite.mjs listen /p --take a.mp4" })).toMatchObject({ type: "run", label: "Transcribing the voice (graphite listen)" });
     expect(describeStep("bash", { command: "node lb.mjs final /p final" })).toMatchObject({ type: "render", label: "Rendering and mixing the final video (lb final)" });
     expect(describeStep("Bash", { command: 'node "/s/slab/scripts/slab.mjs" voice /p' })).toMatchObject({ type: "run", label: "Transcribing the voice (slab voice)" });
+    expect(describeStep("Bash", { command: 'node "/s/life/scripts/life.mjs" build /p' })).toMatchObject({ type: "run", label: "Building the page (life build)" });
     expect(describeStep("Bash", { command: "npx hyperframes render comp -q delivery" })).toMatchObject({ type: "render", label: "Rendering with HyperFrames" });
     expect(describeStep("Bash", { command: "npx hyperframes snapshot comp --at 1,2" })).toMatchObject({ type: "check", label: "Taking preview snapshots" });
     expect(describeStep("Bash", { command: "python transcribe.py /p --src work/voice.wav" })).toMatchObject({ type: "run", label: "Transcribing the voice" });
@@ -52,6 +53,8 @@ describe("describeStep", () => {
   it("follows an agent that wraps the style's tool in a shell function, as the guide shows it", () => {
     const step = (command: string, description = "") => describeStep("Bash", { command: `SL() { node /s/slab/scripts/slab.mjs "$@"; }; ${command}`, description });
     expect(["SL fix . a=b", "SL pictures hub", "SL read .", "SL build . 2>&1 | tail -50", "SL look .", "SL final . 2>&1 | tail -15"].map((c) => progressStep(step(c)))).toEqual([2, 1, 2, 4, 4, 5]);
+    const life = (command: string) => describeStep("Bash", { command: `LF() { node /s/life/scripts/life.mjs "$@"; }; ${command}` });
+    expect(["LF voice .", "LF draft .", "LF build . | tail -30", "LF look .", "LF final ."].map((c) => progressStep(life(c)))).toEqual([2, 2, 4, 4, 5]);
     expect(step("SL final .", "Render final video with sound")).toMatchObject({ type: "render", label: "Render final video with sound" });
     expect(progressStep(step("SL kit logos \"build a page\""))).toBe(1);
     expect(progressStep(step("cat work/words.txt; echo build done"))).toBe(1);

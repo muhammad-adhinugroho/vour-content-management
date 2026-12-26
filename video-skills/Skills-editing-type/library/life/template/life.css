@@ -1,0 +1,51 @@
+@font-face { font-family: 'InterTight'; src: url('fonts/InterTight-Var.woff2') format('woff2'); font-weight: 100 900; }
+:root { --ink: #434343; --black: #0b0b0b; --canvas: #ffffff; }
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { overflow: hidden; background: var(--canvas); }
+#root { position: relative; width: 1080px; height: 1920px; overflow: hidden; background: var(--canvas); color: var(--ink); font-family: 'InterTight', sans-serif; }
+#media { position: absolute; inset: 0; visibility: hidden; overflow: hidden; }
+#scenes, .scene { position: absolute; inset: 0; }
+.scene { transform-origin: 50% 46%; }
+.handle { position: absolute; left: 50%; top: 1664px; transform: translateX(-50%); white-space: nowrap; font-size: 46px; line-height: 56px; font-weight: 600; letter-spacing: -.02em; color: #333; mix-blend-mode: exclusion; z-index: 9; }
+
+/* text */
+.measure { position: absolute; visibility: hidden; font-size: 100px; white-space: nowrap; }
+.measure .w { position: static; display: inline-block; font-size: 100px; padding: 0; margin: 0; }
+/* room at both sides, or Safari cuts off what leans out of the last letter */
+.w { position: absolute; white-space: pre; line-height: 1; font-weight: 420; letter-spacing: -.03em; padding: 0 .16em; margin-left: -.16em; }
+.w.b { font-weight: 720; }
+.w.big { font-weight: 720; letter-spacing: -.026em; }
+.w.boxed { font-weight: 640; }
+.letter { position: absolute; top: 0; transform-origin: 50% 78%; }
+.star { position: absolute; } .star svg { display: block; width: 100%; height: 100%; }
+
+/* dashed boxes and the pointer that draws them */
+.dash { position: absolute; } .dash svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; } .dash rect { fill: none; stroke: #6b6b6b; stroke-width: 4; stroke-dasharray: 15 11; }
+.boxed-text { position: absolute; white-space: nowrap; text-align: center; font-weight: 720; letter-spacing: -.022em; line-height: 1; }
+.cursor { position: absolute; transform-origin: 6% 4%; filter: drop-shadow(5px 8px 6px rgba(0,0,0,.3)); } .cursor svg { display: block; width: 100%; height: 100%; }
+
+/* what is shown */
+.visual { position: absolute; transform-origin: 50% 50%; }
+.body { position: absolute; left: 0; top: 0; transform-origin: 50% 60%; }
+.picture, .cast { position: absolute; left: 0; top: 0; background-size: 100% 100%; background-repeat: no-repeat; }
+
+.hands { position: absolute; } .hands svg { display: block; width: 100%; height: 100%; fill: #171717; filter: drop-shadow(1.5px 2.5px 1.5px rgba(0,0,0,.35)); }
+
+/* labels, numbers, what was attached */
+.world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.tie { position: absolute; } .w.tie-title { position: static; display: block; margin: 0; padding: 0; white-space: normal; text-wrap: balance; font-weight: 740; line-height: 1.24; letter-spacing: -.025em; color: #262626; }
+.tie-text { margin-top: 2px; font-size: 46px; line-height: 1.2; letter-spacing: -.02em; font-weight: 420; text-wrap: balance; }
+.amount { position: absolute; left: 0; top: 0; text-align: center; white-space: nowrap; font-weight: 780; letter-spacing: -.045em; font-variant-numeric: tabular-nums; color: #2b2b2b; transform-origin: 50% 55%; }
+.ribbon { position: absolute; left: 0; top: 0; filter: drop-shadow(18px 28px 20px rgba(0,0,0,.34)); } .ribbon svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.ribbon-value { position: absolute; white-space: nowrap; line-height: 1.1; font-weight: 780; letter-spacing: -.035em; color: #2b2b2b; } .ribbon-name { position: absolute; font-size: 44px; line-height: 1; font-weight: 520; letter-spacing: -.02em; }
+.card { position: absolute; overflow: hidden; border-radius: 16px; background: #1c1c1c; box-shadow: 10px 14px 24px rgba(0,0,0,.2), 34px 50px 80px rgba(0,0,0,.38); }
+.shot { position: absolute; left: 0; top: 0; background-size: cover; background-position: center; filter: grayscale(1) contrast(1.08); }
+.rec { position: absolute; left: 0; top: 0; filter: grayscale(1) contrast(1.08); } .rec video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; }
+.pane { position: absolute; } .cutting { position: absolute; border-radius: 6px; } .paper { position: absolute; left: 0; top: 0; background: #fff; border-radius: 6px; overflow: hidden; }
+.print { position: absolute; left: 0; top: 0; background-repeat: no-repeat; filter: grayscale(1) contrast(1.12); } .veil { position: absolute; left: 0; top: 0; background: #fff; opacity: 0; }
+.dash.thin rect { stroke-width: 2.6; stroke-dasharray: 10 7; stroke: #3a3a3a; }
+.origin { position: absolute; text-align: center; white-space: nowrap; line-height: 88px; font-weight: 620; letter-spacing: -.02em; }
+
+/* round a scene */
+.dots { position: absolute; border-radius: 50%; -webkit-mask-image: radial-gradient(#000 34%, transparent 70%); mask-image: radial-gradient(#000 34%, transparent 70%); } .dots svg { display: block; width: 100%; height: 100%; }
+.ornament { position: absolute; width: 0; height: 0; filter: drop-shadow(26px 40px 34px rgba(0,0,0,.6)); } .ornament svg { position: absolute; overflow: visible; }

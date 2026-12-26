@@ -42,6 +42,9 @@ export interface WebEvidenceMeta {
   target: string;
   width: number;
   height: number;
+  /** What the page says about itself in its own data: the name of the site, and when it was published. */
+  site?: string;
+  published?: string;
 }
 
 export interface WebEvidenceShot {
@@ -51,11 +54,43 @@ export interface WebEvidenceShot {
   more: Buffer[];
   /** What the page says, when `text` asked for it. */
   text: string;
+  /** The headline alone, in the page's own letters, broken into short lines so that it reads on a phone; with `text`, when the page has one. */
+  headline?: Buffer;
 }
 
 const MAX_TEXT = 60_000;
 /** Narrow enough that a line of text fills a vertical video from edge to edge and still reads. */
 const NARROW = { width: 420, height: 1050 };
+
+/** The headline by itself, over the page and as narrow as a phone would set it, on its own background. Changes the page, so it comes last. */
+async function captureHeadline(page: Page): Promise<Buffer | undefined> {
+  const found = await page.evaluate(() => {
+    const title = [...document.querySelectorAll<HTMLElement>("h1")].filter((h) => h.offsetHeight > 0 && h.innerText.trim().length > 14 && h.innerText.trim().length < 260).sort((a, b) => b.innerText.length - a.innerText.length)[0];
+    if (!title) return false;
+    const ink = getComputedStyle(title).color;
+    let ground = "rgb(255, 255, 255)";
+    for (let n: HTMLElement | null = title; n; n = n.parentElement) {
+      const c = getComputedStyle(n).backgroundColor;
+      if (c && !/^(transparent|rgba\(.*, 0\))$/.test(c)) { ground = c; break; }
+      n.style.setProperty("transform", "none", "important");                       // a moved parent would carry the fixed headline with it
+    }
+    // white letters that stood on a photo get a dark ground of their own, dark ones a white one: in the top layer the photo is gone
+    const [letters, behind] = [ink, ground].map((c) => { const [r, g, b] = (c.match(/[\d.]+/g) ?? ["0", "0", "0"]).map(Number); return (0.299 * r + 0.587 * g + 0.114 * b) / 255; });
+    if (Math.abs(letters - behind) < 0.35) ground = letters > 0.5 ? "rgb(27, 27, 27)" : "rgb(255, 255, 255)";
+    for (const [k, v] of Object.entries({ position: "fixed", left: "20px", top: "20px", right: "auto", bottom: "auto", width: "480px", "max-width": "480px", "max-height": "none", height: "auto", margin: "0", padding: "22px", "box-sizing": "border-box", "z-index": "2147483647", background: ground, "white-space": "normal", overflow: "visible", opacity: "1", "text-align": "left" })) title.style.setProperty(k, v, "important");
+    // into the browser's top layer: nothing of the page can lie over it there, whatever its z-index
+    title.style.setProperty("color", ink, "important"); title.style.setProperty("border", "0", "important");
+    title.setAttribute("popover", "manual"); title.showPopover();
+    title.dataset.evidence = "headline";
+    return true;
+  });
+  if (!found) return undefined;
+  await page.waitForTimeout(150);
+  const box = await page.evaluate(() => { const r = document.querySelector("[data-evidence=headline]")!.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; });
+  // set large it would not be a headline any more but a banner; hidden by something on top it would be a picture of that
+  if (box.width < 300 || box.height < 30 || box.height > 620) return undefined;
+  return page.screenshot({ type: "jpeg", quality: 94, clip: box });
+}
 
 /** A page as a phone lays it out: whole lines, large letters. */
 async function captureNarrow(browser: Browser, url: string, screens: number, userAgent: string): Promise<Buffer[]> {
@@ -74,6 +109,11 @@ async function captureNarrow(browser: Browser, url: string, screens: number, use
       for (const d of document.querySelectorAll<HTMLElement>("table, pre")) {
         const room = Math.min(d.clientWidth, d.parentElement?.clientWidth ?? d.clientWidth);
         if (room > 0 && d.scrollWidth > room + 1) d.style.setProperty("zoom", String(Math.max(0.62, (room / d.scrollWidth) * 0.985)));
+      }
+      // a site that lays itself out for a desktop all the same: its paragraphs are brought back to what a phone shows
+      if (document.documentElement.scrollWidth > window.innerWidth + 8) for (const d of document.querySelectorAll<HTMLElement>("p, li, blockquote, h1, h2, h3")) {
+        const { left, right } = d.getBoundingClientRect();
+        if (left >= 0 && left < window.innerWidth * 0.5 && right > window.innerWidth) { d.style.maxWidth = `${window.innerWidth - left - 12}px`; d.style.whiteSpace = "normal"; }
       }
       const body = [...document.querySelectorAll<HTMLElement>("article")].sort((a, b) => b.innerText.length - a.innerText.length)[0];
       return { from: body ? Math.max(0, body.getBoundingClientRect().top + window.scrollY - 24) : 0, height: document.documentElement.scrollHeight };
@@ -332,11 +372,21 @@ export async function captureWebEvidence(
     const text = opts.text
       ? await page.evaluate(() => (document.querySelector<HTMLElement>("main, [role=main], article") ?? document.body).innerText).catch(() => "")
       : "";
+    // no named functions in here: a bundler wraps their names in a helper the page does not have
+    const about = await page.evaluate(([names, days]) => {
+      let site = "", published = "";
+      for (const n of names) site ||= document.querySelector<HTMLMetaElement>(`meta[property="${n}"], meta[name="${n}"]`)?.content.trim() ?? "";
+      for (const n of days) published ||= document.querySelector<HTMLMetaElement>(`meta[property="${n}"], meta[name="${n}"], meta[itemprop="${n}"]`)?.content.trim() ?? "";
+      for (const s of document.querySelectorAll('script[type="application/ld+json"]')) published ||= /"datePublished"\s*:\s*"([^"]+)"/.exec(s.textContent ?? "")?.[1] ?? "";
+      return { site, published: published || (document.querySelector("article time[datetime]")?.getAttribute("datetime") ?? "") };
+    }, [["og:site_name", "application-name"], ["article:published_time", "datePublished", "publishdate", "pubdate"]]).catch(() => ({ site: "", published: "" }));
+    const headline = opts.text ? await captureHeadline(page).catch(() => undefined) : undefined;
     const more = opts.screens ? await captureNarrow(browser, url, opts.screens, USER_AGENT).catch(() => []) : [];
 
     return {
       buffer,
       more,
+      ...(headline ? { headline } : {}),
       text: text.replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim().slice(0, MAX_TEXT),
       meta: {
         url,
@@ -346,6 +396,8 @@ export async function captureWebEvidence(
         target: target.label,
         width,
         height,
+        ...(about.site ? { site: about.site.replace(/\s+/g, " ").trim().slice(0, 80) } : {}),
+        ...(about.published ? { published: about.published.slice(0, 40) } : {}),
       },
     };
   } finally {

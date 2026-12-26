@@ -237,11 +237,11 @@ export async function scaffoldProjectFromUpload(opts: {
       }
     }
   } else if (opts.mode === "faceless") {
-    const slabScript = path.join(EDITING_LIBRARY_ROOT, "library", "slab", "scripts", "slab.mjs");
-    // Only its own style gets this empty page: another style builds its own.
-    if (opts.styleSlug === "slab" && existsSync(slabScript)) {
-      await execFileAsync("node", [slabScript, "new", projectDir], { env })
-        .catch((error) => console.error(`slab page failed: ${describeFailure(error)}`));
+    // Slab and Life open as an empty page of their own; another style builds its own.
+    const ownScript = path.join(EDITING_LIBRARY_ROOT, "library", opts.styleSlug, "scripts", `${opts.styleSlug}.mjs`);
+    if (["slab", "life"].includes(opts.styleSlug) && existsSync(ownScript)) {
+      await execFileAsync("node", [ownScript, "new", projectDir], { env })
+        .catch((error) => console.error(`${opts.styleSlug} page failed: ${describeFailure(error)}`));
     }
     if (upload) {
       const ext = path.extname(upload).toLowerCase();
@@ -250,6 +250,10 @@ export async function scaffoldProjectFromUpload(opts: {
     }
     if (opts.scriptText) {
       writeFileSync(path.join(projectDir, "work", "script.md"), opts.scriptText);
+    }
+    // The build of a style checks what a video claims against these too: a source or a date the user wrote down is known.
+    if (opts.notes?.trim()) {
+      writeFileSync(path.join(projectDir, "work", "notes.md"), opts.notes.trim());
     }
   }
 

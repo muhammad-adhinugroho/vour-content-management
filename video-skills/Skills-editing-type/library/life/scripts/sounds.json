@@ -1,0 +1,16 @@
+{
+  "about": "What is heard for each move, all of it soft: sounds of the kit (they take turns), the stand-in from the pack, dB under full scale, seconds. soft: the ones that stay with --sfx soft. repeat: times, seconds between them.",
+  "sounds": {
+    "slide": [["whoosh-soft"], "clean-fast-swooshaiff-14784.mp3", -24, 0.6],
+    "zoom": [["whoosh-air"], "fast-whoosh-118248.mp3", -25, 0.9],
+    "blur": [["whoosh-deep"], "mixkit-cinematic-wind-swoosh-1471.wav", -25, 1.0],
+    "heavy": [["pop-soft"], "Pop Bubble Sound Effect.mp3", -26, 0.2],
+    "nudge": [["tap"], "mouse click.mp3", -25, 0.2],
+    "drop": [["hit"], "Heavy object Hit and body thud sound effect.mp3", -23, 0.4],
+    "shake": [["bubble"], "Pop Bubble Sound Effect.mp3", -24, 0.25],
+    "point": [["tap"], "mouse click.mp3", -23, 0.2],
+    "box": [["paper"], "smooth_pencil_sfx.MP3", -22, 0.35]
+  },
+  "soft": ["blur", "slide", "zoom"],
+  "repeat": {}
+}

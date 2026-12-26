@@ -25,7 +25,7 @@ Semua masalah yang ditemukan saat gaya AI (`slab`) dipakai untuk video sungguhan
 
 | Yang terlihat | Sebab aslinya | Aturan | Penjaga |
 |---|---|---|---|
-| Petir dan buku terpangkas di lingkarannya | Gambar digambar 112% dari bingkainya | Gambar, logo, dan kata selalu utuh | `inspect()` di `template/stage.js` |
+| Petir dan buku terpangkas di lingkarannya | Gambar digambar 112% dari bingkainya | Gambar, logo, dan kata selalu utuh | `inspect()` di `faceless-kit/checks.js` |
 | Logo di belakang tertutup ubin depan | Jarak lebih kecil dari ubinnya | Tidak ada gambar yang menutupi gambar lain atau teks | `inspect()` |
 | Kalimat di tangkapan layar terpenggal di kanan | Halaman ditangkap selebar desktop | Yang dibaca memakai tangkapan selebar ponsel | `read()` di `template/visuals.js` |
 | Zoom ke baris riwayat commit, bukan judul repo | Memilih huruf tertinggi, padahal selisih tinggi hanya derau pembaca teks | Di antara yang hampir sama besar, judul menang | `spotOf()` dan tesnya |
@@ -40,19 +40,19 @@ Satu pengecualian yang disengaja: di layar pembuka bab, watermark melintas di at
 |---|---|---|---|
 | Ubin Word jernih sebelum disebut | Hanya nama lengkap "Microsoft Word" yang dikenali; yang tidak dikenali dianggap boleh tampil | Tidak ada yang jernih sebelum disebut. Yang tidak dikenali berarti galat, bukan izin | `namedAt()`, `turns()` di `template/slab.js` |
 | Pesan kedua di percakapan muncul satu detik sebelum disebut | Tanpa kata, sembilan jenis gambar memakai waktu cadangan "sebentar setelah potongan" dan tidak memberi tahu siapa pun | Tidak ada waktu cadangan untuk hal yang diungkap: katanya tidak diketahui berarti build berhenti | `due()` di `template/slab.js` |
-| Kata berkedip saat diketik | Baris dihitung ulang di setiap huruf | Susun seluruh teks dulu, lalu tampilkan hurufnya satu per satu | `watch()` di `template/stage.js` |
+| Kata berkedip saat diketik | Baris dihitung ulang di setiap huruf | Susun seluruh teks dulu, lalu tampilkan hurufnya satu per satu | `watch()` di `faceless-kit/checks.js` |
 | Tanda tanya di kepala maskot dan jumlah bintang repo muncul di awal adegan | `says`, `thinks`, dan `facts` juga punya waktu cadangan | Sama seperti di atas | `due()` |
 | Dua baris di atas gambar: kata baris kedua jatuh menembus baris pertama | Semua kata di atas gambar turun dari atas | Baris kedua masuk dari samping | `watch()` dan tesnya |
 | Teks lama dan baru bertumpuk | Yang lama masih memudar saat yang baru masuk | Yang lama hilang dulu | `watch()` |
 | Kartu "20 tokens", hasil rumus, dan ubin PDF hanya tampil 0,2-0,6 detik | Muncul pada kata terakhir adegan | Poin terakhir berdiri cukup lama; potongan menunggu sebentar | `pointOf()` di `template/plan.js` |
-| Nama bab hilang sebelum terbaca | Kalimat berikutnya langsung menyambung | Sama seperti di atas | `HOLD` di `template/plan.js` |
+| Nama bab hilang sebelum terbaca | Kalimat berikutnya langsung menyambung | Sama seperti di atas | `HOLD` di `faceless-kit/words.js` |
 
 ## Suara dan alat
 
 | Yang terjadi | Sebab aslinya | Aturan | Penjaga |
 |---|---|---|---|
 | Lima detik suara tidak tertulis | Model suara melompati satu bagian; hanya ada peringatan | Bagian bersuara tanpa kata didengar ulang | `unheard()` di `hear.py` |
-| "Claude" menjadi "cloud" | Naskah pengguna tidak dipakai | Ejaan mengikuti naskah; kata yang benar-benar berbeda tetap seperti yang diucapkan | `follow()` di `scripts/voice.py` |
+| "Claude" menjadi "cloud" | Naskah pengguna tidak dipakai | Ejaan mengikuti naskah; kata yang benar-benar berbeda tetap seperti yang diucapkan | `follow()` di `faceless-kit/voice.py` |
 | Teks adegan tertukar setelah build gagal | Catatan keadaan ditulis sebelum build berhasil | Tulis keadaan hanya bersama hasil yang jadi | Tes "a build that fails leaves nothing behind" |
 | Status aplikasi macet di "Planning the edit" | Aplikasi mengenali satu bentuk perintah, panduan menyarankan bentuk lain | Panduan dan pembacanya diuji bersama | `apps/engine/test/steps.test.ts` |
 | Aplikasi baru memakai kode lama | Mesin lama masih berjalan di port yang sama | Setelah `npm run build`, tutup aplikasi dan mesinnya, baru buka lagi | Aturan 1.7 |
@@ -66,8 +66,8 @@ Diuji pada 25 Desember 2026 dengan Gemini Hydrogen, DeepSeek Flash, dan Nemotron
 | Kalimat yang jelas ada di halaman dianggap tidak ada | Pembaca teks membaca "AI" sebagai "Al", kadang memberi huruf Kiril yang tampak sama | Huruf yang mirip dianggap sama; bila tetap tidak ada, pesan menyebut baris yang paling mirip | `findPhrases()`, `notThere()` di `asset-kit/screen.js` |
 | Model tersesat ke berkas lain setelah satu argumen lupa ditulis | Yang muncul jejak galat Node | Semua tulisan diperiksa dulu; pesannya memuat tulisan yang benar | `misspelt()` di `template/slab.js` |
 | Pilihan yang dikarang tidak berpengaruh dan tidak ada yang tahu | Pilihan asing diabaikan | Pilihan yang tidak dikenal menghentikan build | `misspelt()` |
-| Kata contoh `'kata'` disalin mentah ke adegan | Pesan memakai kata pengganti | Contoh di pesan memakai kata sungguhan dari adegan itu, jadi bisa disalin | `withWord()` di `template/plan.js` |
-| Tujuh kali build untuk satu kalimat yang terlewat | Pesan hanya bilang teksnya berbeda | Pesan menyebut apa yang terlewat, terulang, atau tidak pernah diucapkan | `repair()` di `template/plan.js` |
+| Kata contoh `'kata'` disalin mentah ke adegan | Pesan memakai kata pengganti | Contoh di pesan memakai kata sungguhan dari adegan itu, jadi bisa disalin | `withWord()` di `faceless-kit/words.js` |
+| Tujuh kali build untuk satu kalimat yang terlewat | Pesan hanya bilang teksnya berbeda | Pesan menyebut apa yang terlewat, terulang, atau tidak pernah diucapkan | `repair()` di `faceless-kit/words.js` |
 | Build diulang untuk setiap kesalahan | Build berhenti di kesalahan pertama | Semua kesalahan disebut sekaligus | `refuse()` di `scripts/build.mjs` |
 | Halaman yang sama mengisi empat adegan tanpa menunjuk apa pun | Tidak ada aturannya | Halaman harus menunjuk kata yang membuktikan kalimatnya, dan titik yang sama tidak diulang | `template/visuals.js`, `rules()` |
 | Kartu kredit, laptop, dan gembok mengisi 44% video | Benda yang "memegang" benda lain dianggap menjelaskan; "terlalu banyak benda" hanya saran | Hanya maskot yang bisa memegang; benda dan maskot paling banyak sepertiga video (referensi paling tinggi 31%) | `bare()`, `rules()` |
@@ -77,7 +77,7 @@ Diuji pada 25 Desember 2026 dengan Gemini Hydrogen, DeepSeek Flash, dan Nemotron
 | Model bekerja di folder yang salah selama 12 menit | "no folder" tidak menjelaskan apa yang kurang | Pesan menyebut letak folder proyek yang benar | `slab.mjs` |
 | Bukti diambil dari daftar "Archived" | Mesin tidak bisa menilainya | Baca judul di atas kata yang ditunjuk | Panduan, "Before you hand it over" |
 | Label diagram terpotong oleh `zoom`, dilaporkan "utuh" | Model tidak melihatnya di gambar kecil | Build menghitungnya dan memberi angka pengganti | `close()` di `template/visuals.js` |
-| Tiga model ditolak dengan "terpotong tepi layar" padahal kartunya sedang melayang masuk | Pemeriksa menilai benda yang masih bergerak | Tepi layar hanya diperiksa untuk benda yang sudah diam | `inspect()` di `template/stage.js` |
+| Tiga model ditolak dengan "terpotong tepi layar" padahal kartunya sedang melayang masuk | Pemeriksa menilai benda yang masih bergerak | Tepi layar hanya diperiksa untuk benda yang sudah diam | `inspect()` di `faceless-kit/checks.js` |
 | "10%" tampil di penghitung dan sekali lagi di teks | Hanya saran, jadi dilewati | Yang bisa dipastikan mesin menjadi aturan, bukan saran | `rules()` |
 | Draf otomatis melanggar aturan tiga baris | Draf tidak mengenal aturannya | Draf mulai dari keadaan lolos | `pages()` di `scripts/draft.mjs` |
 
@@ -88,7 +88,7 @@ Diuji dengan enam naskah: sejarah AI, cara kerja, tips prompt, perbandingan apli
 | Yang terlihat | Sebab aslinya | Aturan | Penjaga |
 |---|---|---|---|
 | Claude dan Gemini menempel di logo ChatGPT untuk "ikut masuk" | Tidak ada gambar untuk urutan waktu | Urutan waktu memakai `timeline`, angka yang berubah memakai `trend` | Panduan, "The topic decides" |
-| Batang peluang 59, 8, dan 4 yang dikarang | Tidak ada gambar untuk cara AI menebak | Angka di grafik harus diucapkan atau ada di lampiran; menebak kata memakai `guess` | `numbersIn()` di `scripts/build.mjs` |
+| Batang peluang 59, 8, dan 4 yang dikarang | Tidak ada gambar untuk cara AI menebak | Angka di grafik harus diucapkan atau ada di lampiran; menebak kata memakai `guess` | `numbersIn()` di `faceless-kit/numbers.mjs` |
 | "Kata 1", "Kata 2", "Hasil 1" | Contoh kosong dibiarkan | Tulis kata, langkah, atau contoh sungguhan | `misspelt()` |
 | Hati untuk "empati", amplop untuk "keputusan" | Kata abstrak digambar | Kata abstrak ditulis, atau tunjukkan contohnya | `scripts/build.mjs` |
 | Kalender "Minggu Ini 1" | Kalender dipakai untuk kata "minggu" | Kalender hanya untuk tanggal yang disebut | `misspelt()` |
@@ -107,21 +107,42 @@ Diuji dengan enam naskah: sejarah AI, cara kerja, tips prompt, perbandingan apli
 | "Kerja manual" lawan "Lebih cepat" | Kartu perbandingan boleh berisi slogan | Perbandingan memuat contoh tugas yang sama, angka, atau gambar | `misspelt()` |
 | Kotak prompt kosong hampir dua detik, kode terlalu kecil | Hanya saran, jadi dilewati | Menjadi aturan | `rules()`, `misspelt()` |
 | Gambar hasil AI terpotong di papan, atau diganti teks "Ini gambarnya" | Papan selalu 380-560 px tingginya, dan percakapan hanya menerima teks | Gambar yang tidak dibaca tampil utuh; hasil bisa menjadi jawaban di `chat` atau berdampingan di `versus` | `isWhole()` di `template/slab.js` |
-| Topik musik hanya punya gambar headphone | Lagu tidak bisa dilampirkan maupun diperdengarkan | `song` memutar lagu lampiran dengan gelombang aslinya, pelan di bawah suara. Jeda 2 detik atau lebih dibiarkan untuknya | `played()` di `scripts/mix.py`, `tighten()` di `scripts/voice.py` |
+| Topik musik hanya punya gambar headphone | Lagu tidak bisa dilampirkan maupun diperdengarkan | `song` memutar lagu lampiran dengan gelombang aslinya, pelan di bawah suara. Jeda 2 detik atau lebih dibiarkan untuknya | `played()` di `faceless-kit/mix.py`, `tighten()` di `faceless-kit/voice.py` |
 | Hasil yang dilampirkan pengguna tidak muncul di video | Hanya saran | Gambar, rekaman, dan lagu lampiran harus tampil | `scripts/build.mjs` |
 | Maskot yang sama terus, atau pose yang tidak sesuai kalimatnya | Panduan hanya menunjuk ke gambar daftar pose, dan model murah tidak selalu melihatnya | Panduan menulis setiap pose dan artinya; pose yang tidak ada di kalimat ditolak dan yang cocok disebutkan | `strays()` |
-| "Jeda 3 detik" di naskah hanya 1,6 detik di rekaman, lalu ikut dipotong | Suara buatan memendekkan jeda, dan perapih jeda memotong sisanya | Jeda yang tertulis di naskah dipenuhi panjangnya oleh alat | `rests()` di `scripts/voice.py` |
+| "Jeda 3 detik" di naskah hanya 1,6 detik di rekaman, lalu ikut dipotong | Suara buatan memendekkan jeda, dan perapih jeda memotong sisanya | Jeda yang tertulis di naskah dipenuhi panjangnya oleh alat | `rests()` di `faceless-kit/voice.py` |
 | "12 tests passed" di terminal, padahal tidak ada yang dijalankan | Hanya grafik yang diperiksa angkanya | Angka di keluaran terminal juga harus diucapkan atau ada di lampiran | `scripts/build.mjs` |
 | Daftar jernih di satu adegan lalu buram lagi di adegan berikutnya, atau poin terakhir tidak pernah jernih | `done` ditulis per adegan, tidak ada yang melihat daftarnya sebagai satu kesatuan | Daftar yang berlanjut buram sejak adegan pertama dan jernih semua di adegan terakhir | `makePlan()` dan `rules()` di `template/plan.js` |
 | "2 jam" di penghitung dan "dua jam" di teks | Yang dibandingkan hurufnya, bukan angkanya | Satu angka tampil satu kali, juga bila dieja | `scripts/build.mjs` |
 | Video dibuka dengan teks saja | Panduan memintanya, tidak ada yang menolak | Adegan pertama selalu punya gambar | `scripts/build.mjs` |
 | Layar hampir kosong saat jawaban di percakapan belum keluar | Tempatnya sudah dipesan, isinya belum boleh terlihat | Tiga titik "sedang mengetik" sampai jawabannya datang | `chat` di `template/visuals.js` |
-| Kartu "Satu syarat" baru muncul di kata terakhir, jadi 2,5 detik hanya ada teks | Hanya gambar buatan tangan yang diperiksa isinya di awal adegan | Semua gambar sudah ada paling lambat 0,8 detik setelah potongan; yang belum disebut tampil buram | `start()` di `template/stage.js` |
-| "Alat musik" jernih saat "aplikasi musik" diucapkan | "musiknya" tidak dikenali sebagai "musik", jadi dipakai kata yang lebih awal | Akhiran -nya, -mu, -ku dikenali | `moments()` di `template/plan.js` |
+| Kartu "Satu syarat" baru muncul di kata terakhir, jadi 2,5 detik hanya ada teks | Hanya gambar buatan tangan yang diperiksa isinya di awal adegan | Semua gambar sudah ada paling lambat 0,8 detik setelah potongan; yang belum disebut tampil buram | `late()` di `faceless-kit/checks.js` |
+| "Alat musik" jernih saat "aplikasi musik" diucapkan | "musiknya" tidak dikenali sebagai "musik", jadi dipakai kata yang lebih awal | Akhiran -nya, -mu, -ku dikenali | `moments()` di `faceless-kit/words.js` |
 | "3 jam" lawan "15 menit" dan "dua kali lebih cepat" di kartu perbandingan, padahal tidak ada yang mengukurnya | Hanya angka di grafik dan terminal yang diperiksa | Ukuran di kartu (waktu, persen, harga), angka beserta satuannya, juga harus diucapkan atau ada di lampiran | `scripts/build.mjs` |
 | Tanda `---` ikut tampil di layar | Hanya dikenali bila berdiri di barisnya sendiri; di tengah kalimat dianggap kata | Dikenali juga di tengah baris; bentuk lain yang mirip ditolak | `readSay()` di `template/plan.js`, `misspelt()` |
 | Gembok di tengah diagram, maskot memakai logonya sendiri | Pusat diagram dan lencana tidak diperiksa | Yang di tengah adalah yang dibicarakan; maskot sudah berarti Claude Code | `strays()` |
 | DeepSeek membaca kode empat menit sebelum mulai | Keluaran perintah tidak menyebut langkah berikutnya | Setiap perintah menutup dengan langkah berikutnya | `draft` di `scripts/slab.mjs` |
+
+## Dari gaya Life
+
+Ditemukan saat gaya Life dibangun, 26 Desember 2026.
+
+| Yang terlihat | Sebab aslinya | Aturan | Penjaga |
+|---|---|---|---|
+| Suara bilang "jam dua pagi", jam di gambar menunjuk pukul sepuluh | Waktu di foto benda tidak ada yang memilih | Benda yang menunjukkan nilai (jam, layar, timbangan) kosong; nilainya digambar kode dari yang diucapkan | `DIALS` di `life/template/life.js` |
+| Kliping berisi judul artikel lain | Kata yang sama juga ada di daftar "Baca juga" | Judul diambil dari halaman judulnya dulu, dan potongan yang memuat buktinya didahulukan | `best` di `life/scripts/build.mjs` |
+| Judul berita tertimpa ikon menu atau iklan | Situs menaruh lapisan di atas isinya | Judul dipotret sendiri di lapisan teratas browser | `captureHeadline()` di `packages/carousel-engine/src/evidence/capture-web.ts` |
+| Baris berita terpotong di kanan pada potongan selebar ponsel | Situs tetap memakai tata letak desktop | Paragrafnya dikembalikan ke lebar ponsel sebelum dipotret; baris yang tetap terpotong ditolak | `captureNarrow()`, `excerpt()` di `life/scripts/news.mjs` |
+| Siluet terpotong rapi di paha | Generator gambar berhenti di pinggang | Setiap aset dilihat dari dekat sebelum dipakai, dan diminta ulang dengan "full length" | Panduan, "Files" di `originals/life/SKILL.upstream.md` |
+| Tulisan sempat keluar dari kotaknya yang masih terbuka | Kotak dan isinya mulai bersamaan | Isi muncul setelah kotaknya terbuka | `boxes()` di `life/template/visuals.js` |
+| "satu buat sisanya": sisa kalimat di layar terbaca lain | Kata di tengah kalimat dipindah ke gambar, dan kata di kiri kanannya jadi menyambung | Kata yang disembunyikan di tengah memerlukan halaman baru; hanya angka yang boleh tetap di antara teksnya | "would be read as one" di `life/scripts/rules.mjs` |
+| "Berhenti ngopi" diberi gambar orang berhenti kerja | Kata pemicu gambar terlalu luas | Pemicu ditulis bersama kata penentunya (`berhenti-kerja`), dan artinya yang lain dikecualikan (`!rumah-sakit`) | `words.txt` di `life/assets`, `matches()` di `life/scripts/meaning.mjs` |
+| Kata besar di layar "Biasanya", padahal kabarnya "belanja besar" | Draf membesarkan kata terpanjang, dan model murah membiarkan drafnya | Draf membesarkan kata isi terakhir, tempat kalimat menyebut hal barunya | `draftScenes()` di `life/scripts/draft.mjs` |
+| "45 menit" sempat terbaca "45 jam", dan "7 juta" lolos padahal yang diucapkan "tujuh jam" | Angka diperiksa tanpa satuannya | Angka dibaca bersama skala dan satuannya; angka lama tampil apa adanya sampai yang baru diucapkan | `life/scripts/amounts.mjs`, `counted()` di `life/template/visuals.js` |
+| Kliping bertanggal "1 Januari 2027", padahal itu tanggal aturannya mulai berlaku | Tanggal pertama di halaman dianggap tanggal terbit | Tanggal hanya diambil dari baris penulis di bawah judul dan tidak pernah dari masa depan; kalau tidak ada, pengguna ditanya | `dateIn()` di `life/scripts/news.mjs`, `before()` di `life/scripts/rules.mjs` |
+| Rekaman ponsel yang berdiri tampil terpotong mendatar | Ponsel menyimpannya rebah dengan catatan "putar" | Catatan putar dibaca sebelum ukurannya dipakai | `turned()` di `life/scripts/build.mjs` |
+| Label dan poin tidak terbaca di ponsel | Ruang di samping gambar hanya cukup untuk huruf kecil | Label daftar berdiri di atas dan bawah gambar; poin memakai ukuran terbesar yang muat | `map()` di `life/template/visuals.js`, `compose()` di `life/template/type.js` |
+| Dua render dari kode yang sama berbeda | Browser mengambil frame terlambat saat komputer sibuk, dan huruf yang membesar tidak selalu dirender sama | Bandingkan isi halaman per frame, bukan hanya gambar hasil rendernya | Cara menguji saat alat bersama diubah |
 
 ## Menambah pelajaran
 

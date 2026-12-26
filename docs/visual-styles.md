@@ -20,6 +20,14 @@ Setiap gambar harus menjelaskan kalimatnya, bukan sekadar melambangkan sebuah ka
 
 Lampirkan tangkapan atau rekaman layar bila ada, karena itulah buktinya. Untuk topik gambar, video, atau musik buatan AI, lampirkan hasilnya: gambar tampil utuh di samping prompt-nya, dan lagu benar-benar terdengar. Tulis `(jeda 3 detik)` di naskah pada tempat lagunya diputar. Tautan ke repo atau dokumen disimpan sebagai tampilan utuh, potongan selebar ponsel yang barisnya terbaca, dan teksnya, supaya contoh dan angka aslinya bisa dipakai. Tanpa rekaman suara, videonya tetap bisa disusun dari naskah dengan tempo perkiraan, lalu mengikuti rekaman Anda begitu ditambahkan. Ukuran dan kurvanya ada di `video-skills/Skills-editing-type/library/slab/reference/style.md`.
 
+## Life
+
+Untuk video tanpa wajah di luar AI, aplikasi, dan kode: kerja, uang, tidur, kesehatan, kebiasaan, aturan. Cukup rekaman suara. Kanvas putih, tanpa warna, satu orang berbaju hitam yang mengalami isi kalimatnya, dan benda sehari-hari dalam foto hitam putih. Kata yang penting tampil sangat besar, hurufnya merapat saat diucapkan. Ukurannya ada di `video-skills/Skills-editing-type/library/life/reference/style.md`.
+
+Ada dua jenis video, dan keduanya tidak dicampur. **Keseharian** membahas kebiasaan atau masalah penonton, tanpa berita. **Berita** membahas satu peristiwa dari awal sampai akhir, dan halaman aslinya wajib dilampirkan: judulnya tampil sebagai kliping dengan nama media dan tanggal, lalu kamera mendekat ke kata yang membuktikan kalimatnya. Tanpa halaman itu videonya bisa ditonton di pratinjau, tetapi tidak dirender final. Foto di dalam artikel tidak diambil; foto sendiri boleh dilampirkan.
+
+Benda hanya dipakai untuk hal yang diucapkan, dan siluet hanya untuk yang dilakukan atau dialami. Bila tidak ada gambar yang cocok, kalimatnya tampil di kotak putus-putus dan agen menyebut gambar yang kurang.
+
 ## Canvas
 
 Untuk esai visual, tampilkan wajah saat menyatakan gagasan, lalu beri bukti berupa foto, layar, lukisan atau grafik. Pilih satu bentuk utama per gagasan. Paket memakai kertas #eeecf0, tinta #121212, bidang gelap #161818, biru #2148e0 dan garis #1466e0. Gunakan Inter Black untuk kata utama dan Playfair Display italic untuk perubahan nada. Tempatkan kata pendukung kecil pada ruang kosong.
